@@ -60,7 +60,7 @@ func dropRig(t *testing.T, bound time.Duration, opts ...rigOption) (*directRig, 
 	table := r.l.targets.services
 	old := table.direct
 	ep := &DirectEndpoint{pc: dc, tr: &quic.Transport{Conn: dc}, loopback: true}
-	d, err := newDirectServerOn(ep, old.org, old.services, old.modes)
+	d, err := newDirectServerOn(ep, old.org, old.services, old.modes, old.logger)
 	if err != nil {
 		t.Fatal(err)
 	}

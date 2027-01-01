@@ -9,6 +9,7 @@ package agent
 
 import (
 	"fmt"
+	"log/slog"
 	"maps"
 	"net"
 	"os"
@@ -39,7 +40,7 @@ func nf1DirectPin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rogue, err := newDirectServer(nil, nil, map[string]DirectMode{"blob": DirectOn}, r.host.listen(t))
+	rogue, err := newDirectServer(nil, nil, map[string]DirectMode{"blob": DirectOn}, r.host.listen(t), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

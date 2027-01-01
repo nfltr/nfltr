@@ -10,6 +10,16 @@ lead: "What changed in each release, newest first. A behaviour change that can s
 
 <!-- nfltr-doccheck: skip-file historical -->
 
+## v2.1.168 {#v2-1-168}
+
+### Improvements {#v2-1-168-improvements}
+
+- **Build a peer-to-peer app: the guide is on this site.** The Go package `send/peer` connects two copies of your app with a code, with no account and no server of yours. [The guide](/docs/guides/peer-to-peer-app) shows a whole chat program, every call you need and the limits. The README of the public repository shows the program too.
+
+### Fixes {#v2-1-168-fixes}
+
+- **The Go packages are silent when you give them no logger.** The direct path wrote a line to your program's own log, for example when a connection was made before the search for a direct path had ended.
+
 ## v2.1.167 {#v2-1-167}
 
 ### Fixes {#v2-1-167-fixes}

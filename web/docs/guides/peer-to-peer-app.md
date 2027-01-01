@@ -4,7 +4,6 @@ head_title: Build a Peer-to-Peer App in Go | NFLTR
 description: "Connect two users of your Go app with a code: no account, no server of yours. Many encrypted streams, on a direct path when one is found and through the relay otherwise."
 section: Guides
 lead: "Your Go app can connect two of its users on any two machines, behind any routers. One side gets a code, the other enters it, and both have an encrypted session. Nobody signs in, and you run no server."
-robots: noindex, follow
 og_type: article
 theme_color: "#0d1117"
 ---

@@ -94,7 +94,7 @@ func targetsRig(t *testing.T) (r *directRig, client, agent *sentTo, agentEP *Dir
 	deaf.drop.Store(true)
 	agent = &sentTo{PacketConn: deaf, at: map[netip.AddrPort]time.Time{}}
 	ep := &DirectEndpoint{pc: agent, tr: &quic.Transport{Conn: agent}, loopback: true}
-	d, err := newDirectServerOn(ep, old.org, old.services, old.modes)
+	d, err := newDirectServerOn(ep, old.org, old.services, old.modes, old.logger)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -44,7 +44,7 @@ func serveDirectOn(t *testing.T, r *nf1Rig, c net.PacketConn) *directServer {
 	table := r.l.targets.services
 	old := table.direct
 	ep := &DirectEndpoint{pc: c, tr: &quic.Transport{Conn: c}, loopback: true}
-	d, err := newDirectServerOn(ep, old.org, old.services, old.modes)
+	d, err := newDirectServerOn(ep, old.org, old.services, old.modes, old.logger)
 	if err != nil {
 		t.Fatal(err)
 	}

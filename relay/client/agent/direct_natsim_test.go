@@ -261,7 +261,7 @@ func natRun(t *testing.T, c natCell, seed uint64) (e PathEvent, took time.Durati
 	pc := sock(agent, 0)
 	ep := &DirectEndpoint{pc: pc, tr: &quic.Transport{Conn: pc}}
 	ready(ep, agent)
-	d, err := newDirectServerOn(ep, old.org, old.services, old.modes)
+	d, err := newDirectServerOn(ep, old.org, old.services, old.modes, old.logger)
 	if err != nil {
 		t.Fatal(err)
 	}

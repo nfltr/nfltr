@@ -40,6 +40,90 @@ Then reach a service in another network:
 The client uses the relay at nfltr.xyz unless you name
 [your own](web/docs/guides/own-relay.md).
 
+## Build a peer-to-peer app
+
+The Go package `send/peer` connects two copies of your app on any two
+machines, with no account and no server of yours. This is a whole chat:
+
+```go
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"log"
+	"os"
+
+	"github.com/nfltr/nfltr/send/peer"
+)
+
+func main() {
+	relay := flag.String("relay", "", "a relay of your own (host or host:port)")
+	relayOnly := flag.Bool("relay-only", false, "never show the other side this machine's address")
+	flag.Parse()
+	if err := chat(context.Background(), flag.Arg(0), peer.Options{Relay: *relay, RelayOnly: *relayOnly}); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// chat runs until either person ends their input (Ctrl+D).
+func chat(ctx context.Context, code string, o peer.Options) error {
+	st, err := connect(ctx, code, o)
+	if err != nil {
+		return err
+	}
+	fmt.Println("connected; type to talk")
+	go func() {
+		_, _ = io.Copy(st, os.Stdin)
+		_ = st.Session.Close()
+	}()
+	_, err = io.Copy(os.Stdout, st)
+	return err
+}
+
+// connect is the one stream the two talk on: who joins opens it.
+func connect(ctx context.Context, code string, o peer.Options) (*peer.Stream, error) {
+	if code != "" {
+		s, err := peer.Join(ctx, code, o)
+		if err != nil {
+			return nil, err
+		}
+		return s.Open(ctx, "chat")
+	}
+	code, s, err := peer.Offer(ctx, o)
+	if err != nil {
+		return nil, err
+	}
+	fmt.Println("give the other person this code:", code)
+	return s.Accept(ctx)
+}
+```
+
+Run it on one machine, and give the code it prints to the other:
+
+```sh
+go mod init chat && go get github.com/nfltr/nfltr@main && go mod tidy
+go run .              # prints a code, and waits
+go run . <code>       # on the other machine: joins
+```
+
+| Call | What it does |
+|---|---|
+| `peer.Offer(ctx, opts)` | opens a session and returns the code to show |
+| `peer.Join(ctx, code, opts)` | joins the session of that code |
+| `s.Open(ctx, name)` | opens a named stream to the other side, up to 1,024 at once |
+| `s.Accept(ctx)` | waits for the other side's next stream |
+| `st.Read`, `st.Write`, `st.CloseWrite` | a stream is a `net.Conn` that can also end its writing alone |
+| `s.Direct()` | whether the bytes go directly now, or through the relay |
+| `s.Done()`, `s.Err()` | when the session ended, and why |
+| `peer.Options{Relay, RelayOnly, Logger}` | a relay of your own; never show the other side this machine's address |
+
+The session is end-to-end encrypted and survives a change of network. It lasts
+an hour; then the two pair again. [The guide](web/docs/guides/peer-to-peer-app.md)
+has every error, the limits and an example with several kinds of stream.
+
 ## Build
 
 You need the Go version that `go.mod` names. The dependencies are in `vendor/`.

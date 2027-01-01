@@ -17,14 +17,14 @@ import (
 	"github.com/nfltr/nfltr/relaycore/core/anonshare"
 )
 
-// guide is the page in the public tree, laid over this one from public/: it
-// names the module as it is published, so no site serves it before that.
-var guide = func() string {
-	const page = "web/docs/guides/peer-to-peer-app.md"
+const guide = "../../web/docs/guides/peer-to-peer-app.md"
+
+// readme is the public tree's, laid over this one from public/.
+var readme = func() string {
 	if _, err := os.Stat("../../public"); err == nil {
-		return "../../public/" + page
+		return "../../public/README.md"
 	}
-	return "../../" + page
+	return "../../README.md"
 }()
 
 func read(t *testing.T, path string) string {
@@ -45,6 +45,10 @@ func TestGuideExample(t *testing.T) {
 	code = strings.ReplaceAll(code, "github.com/nfltr/nfltr", "github.com/nfltr/nfltr") // the module as it is published
 	if !strings.Contains(read(t, guide), "```go\n"+code+"```\n") {
 		t.Errorf("%s does not show send/peer/example/main.go as it is", guide)
+	}
+	_, program, _ := strings.Cut(code, "package main\n")
+	if !strings.Contains(read(t, readme), "```go\npackage main\n"+program+"```\n") {
+		t.Errorf("%s does not show send/peer/example/main.go as it is", readme)
 	}
 	_, kinds, _ := strings.Cut(read(t, "example_test.go"), "\n// serve answers")
 	kinds, _, _ = strings.Cut(kinds, "\n}\n")

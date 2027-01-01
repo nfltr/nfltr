@@ -246,24 +246,24 @@ func (s *directSession) abort() {
 
 // newDirectServer starts the listener on a new endpoint.
 // pc is its socket (nil: a new one).
-func newDirectServer(org Org, services []string, modes map[string]DirectMode, pc net.PacketConn) (*directServer, error) {
+func newDirectServer(org Org, services []string, modes map[string]DirectMode, pc net.PacketConn, logger *slog.Logger) (*directServer, error) {
 	ep, err := newDirectEndpoint(pc)
 	if err != nil {
 		return nil, err
 	}
-	return newDirectServerOn(ep, org, services, modes)
+	return newDirectServerOn(ep, org, services, modes, logger)
 }
 
 // newRelayedServer is a directServer with no socket: its sessions attach again
 // on the relay alone (DirectRelayed).
-func newRelayedServer(modes map[string]DirectMode) *directServer {
-	return &directServer{instance: dataplane.NewInstance(), modes: modes, logger: slog.Default(),
+func newRelayedServer(modes map[string]DirectMode, logger *slog.Logger) *directServer {
+	return &directServer{instance: dataplane.NewInstance(), modes: modes, logger: logger,
 		sessions: map[*directSession]struct{}{}, quic: map[string][]byte{}}
 }
 
 // newDirectServerOn starts the listener on ep, which it owns.
-func newDirectServerOn(ep *DirectEndpoint, org Org, services []string, modes map[string]DirectMode) (*directServer, error) {
-	d := &directServer{instance: dataplane.NewInstance(), ep: ep, org: org, services: services, modes: modes, logger: slog.Default(),
+func newDirectServerOn(ep *DirectEndpoint, org Org, services []string, modes map[string]DirectMode, logger *slog.Logger) (*directServer, error) {
+	d := &directServer{instance: dataplane.NewInstance(), ep: ep, org: org, services: services, modes: modes, logger: logger,
 		sessions: map[*directSession]struct{}{}, quic: map[string][]byte{}}
 	if err := d.serveOn(ep.tr); err != nil {
 		_ = ep.Close()

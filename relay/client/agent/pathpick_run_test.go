@@ -92,7 +92,7 @@ func TestDirectSlowPathGoesBackToTheRelay(t *testing.T) {
 				sc := &slowConn{wayConn: wayConn{PacketConn: r.host.listen(t)}}
 				table := r.l.targets.services
 				old := table.direct
-				ds, err := newDirectServerOn(&DirectEndpoint{pc: sc, tr: &quic.Transport{Conn: sc}, loopback: true}, old.org, old.services, old.modes)
+				ds, err := newDirectServerOn(&DirectEndpoint{pc: sc, tr: &quic.Transport{Conn: sc}, loopback: true}, old.org, old.services, old.modes, old.logger)
 				if err != nil {
 					t.Fatal(err)
 				}

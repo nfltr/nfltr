@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net"
 	"slices"
 	"strings"
@@ -52,7 +53,7 @@ func newLearnRig(t *testing.T) *learnRig {
 			}()
 		}
 	}()
-	d, err := newDirectServer(nil, nil, map[string]DirectMode{"share": DirectOn}, host.listen(t))
+	d, err := newDirectServer(nil, nil, map[string]DirectMode{"share": DirectOn}, host.listen(t), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,8 +4,10 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"log/slog"
 	"maps"
 	"net"
 	"net/http"
@@ -80,6 +82,9 @@ type Service struct {
 	// Detach is how long a session of NF1 with Direct set lasts with no path
 	// to its client, which attaches it again (0: 30 s).
 	Detach time.Duration
+	// Logger gets what the direct paths of the service's table say (its first
+	// service's that sets one); nil: slog.Default.
+	Logger *slog.Logger
 	// NF1 serves the service under a capability address (nf1...): a tcp
 	// service with E2EE On and no Org, Group or Direct. Its sessions run
 	// the listener's rendezvous answer, pinned TLS and proof before one
@@ -373,12 +378,14 @@ func (t *ServiceTable) addDirect(services []Service, pc net.PacketConn) error {
 	var names []string
 	modes := map[string]DirectMode{}
 	var detach time.Duration
+	var logger *slog.Logger
 	relayed := true // no service takes a direct path: no socket
 	for _, s := range services {
 		if s.Direct == DirectOff {
 			continue
 		}
 		detach, relayed = max(detach, s.Detach), relayed && s.Direct == DirectRelayed
+		logger = cmp.Or(logger, s.Logger)
 		key := agentservices.Decl{Name: s.Name, Kind: s.Kind}.Target() // a name may be tcp and udp, each its mode
 		if s.NF1 != nil {
 			modes[key] = s.Direct
@@ -395,13 +402,14 @@ func (t *ServiceTable) addDirect(services []Service, pc net.PacketConn) error {
 	if len(modes) == 0 {
 		return nil
 	}
+	logger = cmp.Or(logger, slog.Default())
 	if relayed {
-		t.direct = newRelayedServer(modes)
+		t.direct = newRelayedServer(modes, logger)
 		t.direct.detach = detach
 		return nil
 	}
 	if org == nil {
-		d, err := newDirectServer(nil, nil, modes, pc)
+		d, err := newDirectServer(nil, nil, modes, pc, logger)
 		if err == nil {
 			d.detach = detach
 		}
@@ -411,7 +419,7 @@ func (t *ServiceTable) addDirect(services []Service, pc net.PacketConn) error {
 	if len(t.decls) >= agentservices.MaxServices {
 		return fmt.Errorf("services: direct paths take one of the %d services", agentservices.MaxServices)
 	}
-	d, err := newDirectServer(org, names, modes, pc)
+	d, err := newDirectServer(org, names, modes, pc, logger)
 	if err != nil {
 		return err
 	}

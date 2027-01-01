@@ -103,7 +103,7 @@ func TestDirectSocketThatDiedIsMadeAgain(t *testing.T) {
 					old := table.direct
 					ep := &DirectEndpoint{pc: first, tr: &quic.Transport{Conn: first}, loopback: true}
 					ep.again.open = s.on(t, r.host)
-					d, err := newDirectServerOn(ep, old.org, old.services, old.modes)
+					d, err := newDirectServerOn(ep, old.org, old.services, old.modes, old.logger)
 					if err != nil {
 						t.Fatal(err)
 					}

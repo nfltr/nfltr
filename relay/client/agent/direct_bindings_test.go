@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"maps"
 	"net"
 	"os"
@@ -79,7 +80,7 @@ func rogueAnswer(t *testing.T, cert func(o *testOrg) tls.Certificate) {
 func rogueAnswerIn(t *testing.T, cert func(o *testOrg) tls.Certificate) {
 	r := newDirectRig(t, directReflexive, rigMem) // the reflexive candidate only: the rogue holds it
 	o := r.client.o
-	rogue, err := newDirectServer(o.agentOrg(cert(o)), []string{"db"}, map[string]DirectMode{"blob": DirectOn}, r.host.listen(t))
+	rogue, err := newDirectServer(o.agentOrg(cert(o)), []string{"db"}, map[string]DirectMode{"blob": DirectOn}, r.host.listen(t), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

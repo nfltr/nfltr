@@ -888,7 +888,7 @@ func rebindDirectAgainIn(t *testing.T, lag bool) {
 	old := table.direct
 	rc := newRebindConn(t, r.host)
 	ep := &DirectEndpoint{pc: rc, tr: &quic.Transport{Conn: rc}, loopback: true}
-	d, err := newDirectServerOn(ep, old.org, old.services, old.modes)
+	d, err := newDirectServerOn(ep, old.org, old.services, old.modes, old.logger)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -174,7 +174,7 @@ relay/client/agent/service_alpn.go: func VendorPassALPN(proto string) string
 relay/client/agent/service_alpn.go: func NegotiatedService(cs tls.ConnectionState) string
 relay/client/agent/service_alpn.go: func BindServiceTLSGossip(cfg *tls.Config, proto string)
 relay/client/agent/service_alpn.go: func BindNameTLS(cfg *tls.Config, protos []string, gossip bool)
-relay/client/agent/services.go: type Service struct { Name string Kind agentservices.Kind Target string E2EE agentservices.E2EE Cert *E2EESetup Org Org Group string Identity Identity Direct DirectMode Detach time.Duration NF1 *nf1.Listener Share bool Single bool BrowserDirect BrowserDirect Queue *SessionQueue Datagrams *dgram.Service }
+relay/client/agent/services.go: type Service struct { Name string Kind agentservices.Kind Target string E2EE agentservices.E2EE Cert *E2EESetup Org Org Group string Identity Identity Direct DirectMode Detach time.Duration Logger *slog.Logger NF1 *nf1.Listener Share bool Single bool BrowserDirect BrowserDirect Queue *SessionQueue Datagrams *dgram.Service }
 relay/client/agent/services.go: type ServiceTable struct { }
 relay/client/agent/services.go: type Caller struct { Machine, Group, Account, MachineName string }
 relay/client/agent/services.go: type Session struct { Service string }

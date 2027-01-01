@@ -240,7 +240,7 @@ func listenService(cfg Config, service string, o ListenOptions) (agent.Service, 
 	case !agentservices.ValidName(service):
 		return agent.Service{}, usage(fmt.Sprintf("Listen: service %q is no service name (a DNS label starting with a letter)", service))
 	}
-	s := agent.Service{Name: service, Kind: agentservices.TCP}
+	s := agent.Service{Name: service, Kind: agentservices.TCP, Logger: logOr(cfg.Logger)}
 	if o.RelayCap != nil && (o.Address == nil || *o.RelayCap < 0) {
 		return s, usage("Listen: RelayCap is the daily relay cap of an Address: not negative")
 	}
@@ -293,17 +293,13 @@ func agentConfig(cfg Config) (agent.Config, error) {
 	if addr == "" {
 		return agent.Config{}, usage("Listen: Config.AgentRelay (or Relay) names no relay")
 	}
-	logger := cfg.Logger
-	if logger == nil {
-		logger = slog.New(slog.DiscardHandler)
-	}
 	a := agent.Config{ServerAddr: addr, AgentID: cfg.Agent, Token: cfg.Token, TCPTunnel: true, Routes: []agent.Route{},
 		Retries: 1 << 30, // until Listen's ctx ends, or a final refusal
 		// Close refuses the sessions waiting and resets the accepted: the
 		// agent's connection carries those answers before it ends
 		// (TestListenerAnswersAtAccept), within this bound.
 		Drain:  listenDrain,
-		Logger: logger}
+		Logger: logOr(cfg.Logger)}
 	if cfg.Plaintext {
 		return a, nil
 	}
@@ -320,6 +316,14 @@ func agentConfig(cfg Config) (agent.Config, error) {
 	// passes, TCP else (QUIC has no plaintext)
 	a.Transport = agent.TransportAuto
 	return a, nil
+}
+
+// logOr is l, and for nil a logger that says nothing.
+func logOr(l *slog.Logger) *slog.Logger {
+	if l == nil {
+		return slog.New(slog.DiscardHandler)
+	}
+	return l
 }
 
 // listenDrain bounds how long Close waits for its refusals and resets to
