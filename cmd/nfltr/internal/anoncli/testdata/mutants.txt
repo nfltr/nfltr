@@ -1,0 +1,294 @@
+# Planted bugs of the anonymous share (MUTANTS_PKG=cmd/nfltr/internal/anoncli
+# scripts/orgpki-mutants.sh, make test-orgpki-mutants).
+# A claim names its split's placement (the relay spends nothing on another); a 99 code with no --relay is refused naming the flag
+configured-not-refused | relaylist.go | 		if id, _, ok := relaylist.Split(number, d); ok && id == relaylist.Nines(d) { | 		if id, _, ok := relaylist.Split(number, d); false && ok && id == relaylist.Nines(d) { | TestParseTargetRelays
+# The signed relay list (relay-core spec/RelayList.tla): a listed relay is reached only with its pinned key (Dial)
+list-unpinned | relay.go | 	return &anonshare.Client{HTTP: relayHTTP(e), Base: e.scheme() + host, Dial: e.dial(), MinWire: e.relays.minAppWire(), Pin: listPin(e, host), | 	return &anonshare.Client{HTTP: relayHTTP(e), Base: e.scheme() + host, Dial: e.dial(), MinWire: e.relays.minAppWire(), | TestListedRelayPinned
+# an expired held list stays in use (no time bound; Fetch never drops it)
+list-expired-dropped | relaylist.go | 	if have := s.have; have { // expired or not: no time bound (spec/RelayList.tla) | 	if have := s.have && !s.list.Expired(s.e.listNow()); have { | TestExpiredHeldStaysInUse
+# the list is refetched on every use
+list-no-refetch | relaylist.go | 	if !s.isFixed() { | 	if !s.isFixed() && !s.have { | TestListFetchedEveryUse
+# a cached list on disk is the rollback floor whatever its age
+list-cache-expiry | relaylist.go | 	if l, _, err := relaylist.Verify(b, s.e.rootKeys); err == nil && (!s.have || l.Newer(s.list)) { | 	if l, _, err := relaylist.Verify(b, s.e.rootKeys); err == nil && !l.Expired(s.e.listNow()) && (!s.have || l.Newer(s.list)) { | TestExpiredHeldStaysInUse
+# the signed list's word that a feature is off is not read
+switch-local-ignored | local.go | 	return e.lan.Load() != nil && !e.relays.held().IsOff(relaylist.FeatureLocalNetwork) | 	return e.lan.Load() != nil && !e.relays.held().IsOff("x"+relaylist.FeatureLocalNetwork) | TestSwitchLocalNetwork
+switch-behind-ignored | share.go | 	behind := !envOf(ctx).relays.held().IsOff(relaylist.FeatureCopyBehind) | 	behind := !envOf(ctx).relays.held().IsOff("x"+relaylist.FeatureCopyBehind) | TestSwitchCopyBehind
+# plans: a signed plans file past the build's hard bounds is never used (relay-core spec/RelayPlans.tla mutant out-of-bounds)
+plans-bounds-unchecked | plans.go | 	if err != nil || p.Within(PlanBounds) != nil { | 	if err != nil { | TestPlansOutOfBoundsRefused
+# plans: an expired plans file is not used: the built-in plans stand (mutant expired-used)
+plans-expired-used | plans.go | 	if !plans.have || plans.p.Expired(plans.e.listNow()) { | 	if !plans.have { | TestPlansExpiredDefaults
+# plans: the plans file is fetched with the list
+plans-not-fetched | relaylist.go | 		plans.Go(func() { s.e.plans.fetch(ctx) }) // with the list (plans.go), beside it | 		_ = ctx | TestPlansFetchedWithList
+# A pass held by another relay (ErrHeld, the issuer's lease) walks to the next relay; a share id not derived from its pass (a re-run burns it: ErrSpent)
+held-walks | share.go | 	return errors.As(err, new(ErrUnreachable)) || errors.As(err, new(ErrNotShareRelay)) || errors.Is(err, anonshare.ErrBusy) || | 	return errors.Is(err, anonshare.ErrHeld) || errors.As(err, new(ErrUnreachable)) || errors.As(err, new(ErrNotShareRelay)) || errors.Is(err, anonshare.ErrBusy) || | TestLinkedPassAnyRelay
+share-id-random | passes.go | 	h := sha256.Sum256(append([]byte("nfltr plus share id\x00"), pass...)) | 	_, rnd, _ := ed25519.GenerateKey(nil); h := sha256.Sum256(rnd) | TestShareIDFromPass
+# A --relay on no list (a lab) tries a chain claim and falls back to the
+# list's relay, which the receiver did not name.
+unlisted-via | share.go | 		if a := namedAt(ctx, t.host); a.Relay != relaylist.Nines(a.Digits) { | 		if a := namedAt(ctx, t.host); a.Relay != relaylist.Nines(a.Digits)+1 { | TestReceiveUnlistedRelayClaimsThere
+# The sender says END only once its listener closed: that waits for the
+# receiver's sessions, and the receiver for END (5 s at every share's end).
+end-after-close | share.go | 	err = o.sayEnd(ctx, ch, fin.c, &owed, bye, func() bool { return o.keptAfter(ctx, kept, box) }) | 	_ = ln.Close(); err = o.sayEnd(ctx, ch, fin.c, &owed, bye, func() bool { return o.keptAfter(ctx, kept, box) }) | TestShareEndsAtItsLastByte
+# The sender says done only once its listener drained: a second, when the
+# direct path it had ready is gone.
+end-waits-drain | share.go | 	envOf(ctx).drains.Go(func() { _ = ln.Close() }) | 	_ = ln.Close() | TestShareEndsAtItsLastByte
+# The sender closes the final session without the receiver's answer that
+# it kept: with no END on the box the close and the CLOSE cut the only
+# word in flight and the files go (relaycore spec/ShareAddr.tla mutant
+# close-overtakes).
+close-overtakes | share.go | 	_, err := io.ReadFull(c, b[:]) | 	_, err := io.ReadFull(c, b[:0]) | TestShareEndWaitsOutABlip
+# The receiver does not answer that it kept: the sender says unconfirmed
+# of files the receiver holds.
+kept-unsaid | share.go | 		_, _ = s.Write([]byte{sessKept}) | 		_ = sessKept | TestShareEndKeepsWhatLanded
+# The sender says sent once its END went over the box, without the
+# receiver's answer that it kept (relaycore spec/ShareAddr.tla mutant
+# end-says-sent).
+end-says-sent | share.go | 	if !kept { | 	if !kept && err != nil { | TestShareEndUnconfirmedWithoutTheAnswer
+# The receiver keeps what it committed only once the sender's clean end
+# came: with the path gone its files go (relaycore spec/ShareAddr.tla
+# mutant linger-removes).
+linger-removes | share.go | 		keeps = true | 		keeps = senderEnd(s) == nil | TestShareEndWaitsOutABlip
+# With the receiver's answer in and no END, the sender's CLOSE waits for
+# its sessions, which the receiver holds until that CLOSE (5 s).
+close-after-sessions | share.go | 		bye() // before this side's other sessions end | 		_ = bye | TestShareEndKeepsWhatLanded
+# Run returns inside its listener's Close though a session's Close gave up
+# and reset the session itself (relay spec/AgentStop.tla mutant
+# exit-inside-close): a device back within the grace never hears of it.
+exit-inside-close | share.go | 	if owed.Load() { | 	if false && owed.Load() { | TestShareEndResetReachesADeviceThatIsBack
+# The same, seen at the sender: Run returns before the listener's Close.
+exit-before-close | share.go | 	if owed.Load() { | 	if false && owed.Load() { | TestShareEndWaitsForItsListenerWhenACloseGaveUp
+# A share refused or cancelled as it opens waits its registration out (30 s).
+registration-kept | share.go | 	s.cancel() | 	_ = s.cancel | TestShareDropsItsRegistration
+# The settled share waits out a session whose far end stays up and says
+# nothing (link's idle bound, 30 s): its end report comes too late.
+settled-waits-silent | share.go | 	sweep := time.AfterFunc(settledWait, func() { | 	sweep := time.AfterFunc(time.Hour, func() { | TestShareEndResetsASilentSession
+# The receiver's last reset waits for a sender whose process exited (2 s).
+end-waits-reset | share.go | 	e.drains.Go(func() { _ = s.Reset() }) | 	_ = s.Reset(); _ = e | TestShareEndsWhenTheSenderExits
+# One Plus pass a share. A relay's refusal costs the pass; the refused pass is the next share's first again
+refusal-burns | passes.go | 	why := sp.from.Return(sp.held) | 	var why error; if !sp.held.Refused { why = sp.from.Return(sp.held) } | TestRefusedPassKept
+refusal-unmarked | passes.go | 		sp.held.Refused = true | 		_ = sp.held | TestRefusedPassKept
+# a refused pass is never used again, though the relay may have lied
+refused-never-used | passes.go | 			sp.held = sp.from.Retake(sp.transfer) | 			_ = sp.from | TestRefusedPassKept
+# a refusal is walked to the next relay as no share relay at all, and the person is not told
+refusal-unsaid | relay.go | 	for _, k := range []error{anonshare.ErrUsedOrWrong, anonshare.ErrExpired, anonshare.ErrBudget, anonshare.ErrBusy, anonshare.ErrNotHere, anonshare.ErrIssuerDown, anonshare.ErrHeld, anonshare.ErrPass, anonshare.ErrPaused, anonshare.ErrFrame, anonshare.ErrUpdate, anonshare.ErrPeerUpdate} { | 	for _, k := range []error{anonshare.ErrUsedOrWrong, anonshare.ErrExpired, anonshare.ErrBudget, anonshare.ErrBusy, anonshare.ErrNotHere, anonshare.ErrIssuerDown, anonshare.ErrHeld, anonshare.ErrPaused, anonshare.ErrFrame, anonshare.ErrUpdate, anonshare.ErrPeerUpdate} { | TestRefusedPassKept
+# a reissue takes a new pass
+reissue-new-pass | share.go | 	n, err := openShare(ctx, relay, o.files, o.relay, o.relayOnly, pass) | 	n, err := openShare(ctx, relay, o.files, o.relay, o.relayOnly, newSharePass(ctx)) | TestReissueUsesTheSharesPass
+# a reissue that failed loses the share's pass
+reissue-loses-pass | share.go | 			err = notKept(err, pass.giveBack(err)) | 			if avoid == "" { err = notKept(err, pass.giveBack(err)) } | TestReissueStopsWhileThePassIsHeld
+# the next try of a transfer is handed another pass
+walk-new-pass | link.go | 		func(p HeldPass) bool { return p.For == transfer }, | 		func(p HeldPass) bool { return false }, | TestPassOutlivesAFailedTransfer
+# A share names a network that stopped answering (network.go, send/share
+# pulse.go).
+# Nothing acknowledged on any path for 15 s is told, at 15 s (the other
+# device's stall) to 20 s (this device's).
+stall-untold | ../../../../send/share/pulse.go | 		p.told(s) | 		_ = p.told | TestNetworkStalledThenDead
+stall-late | ../../../../send/share/pulse.go | const StallAfter = 15 * time.Second | const StallAfter = 45 * time.Second | TestPeerSilentIsNotThisNetwork
+relay-window-late | ../../../../send/share/pulse.go | const RelayHeard = 20 * time.Second | const RelayHeard = 50 * time.Second | TestNetworkStalledThenDead
+# The stall ends nothing: the receive goes on opening sessions to its own limit.
+stall-gives-up | share.go | const receiveOutage = 4 * openBound | const receiveOutage = share.StallAfter | TestRelayHeardSessionsSilent
+# Packets acknowledged again clear the stall.
+resume-untold | ../../../../send/share/pulse.go | 		p.told(Moving) | 		_ = p.told | TestNetworkStallClears
+# Every session's progress counts: a share whose bytes move says nothing.
+receiver-sessions-unnoted | share.go | 		s := &watchedSession{Conn: share.WatchPulse(c, pulse), c: c, direct: direct, end: ends, ended: ended, carried: sessions.carried} | 		s := &watchedSession{Conn: share.Watch(c), c: c, direct: direct, end: ends, ended: ended, carried: sessions.carried} | TestNetworkQuietWhileBytesMove
+sender-sessions-unnoted | share.go | 				w := share.WatchPulse(legs.movable(c), pulse) | 				w := share.Watch(legs.movable(c)) | TestNetworkQuietWhileBytesMove
+# Whose stall: a side that hears the share relay has a network that works
+# (the other device's stall, peer_stalled); one that hears neither has lost
+# its own (network_stalled).
+relay-unheard | network.go | 		p.Relay(mb.Heard) | 		_ = mb.Heard | TestPeerSilentIsNotThisNetwork
+relay-always-heard | ../../../../send/share/pulse.go | 	if now.Sub(r) >= RelayHeard { | 	if false && now.Sub(r) >= RelayHeard { | TestNetworkStalledThenDead
+relay-pings-uncounted | ../../../../relaycore/core/anonshare/client.go | 		p.heard.Store(time.Now().UnixNano()) | 		_ = p.heard | TestPeerSilentIsNotThisNetwork
+relay-word-before-progress-counts | ../../../../send/share/pulse.go | 	if r.After(last) && now.Sub(p.up) >= StallAfter { | 	if now.Sub(p.up) >= StallAfter { | TestNetworkStalledThenDead
+peer-stall-untold | network.go | 			reason = ReasonPeerStalled | 			reason = ReasonNetworkStalled | TestPeerSilentIsNotThisNetwork
+# Behind 32 MiB on their way a stop is heard only by asking (send/share Ask):
+# the receiver asks, relayed; each ask tells the sender that the receiver is there.
+receiver-asks-not | share.go | 	if d.beside() && !e.askless && sessions.begin() { | 	if false { | TestStoppedDeviceIsToldInTime
+asked-sender-deaf | share.go | 			pulse.Note()      // the receiver proved the address's secret on it just now: it is there, whatever its other sessions still wait for (its asks, share.Pulse.Ask) | 			_ = pulse | TestDrainingReceiverIsNotCalledStopped
+# The end still stalled on this device's network is named network_dead; no
+# other end is, the other device's stall least of all.
+dead-unnamed | network.go | 		return ErrNetworkDead{err} | 		return err | TestNetworkStalledThenDead
+dead-not-stalled | network.go | 	if err == nil || ctx.Err() != nil || p.State() != share.NetworkStalled || errors.As(err, new(ErrNetworkDead)) { | 	if err == nil || ctx.Err() != nil || errors.As(err, new(ErrNetworkDead)) { | TestNetworkDeadOnlyWhenStalled
+dead-on-peer-stall | network.go | 	if err == nil || ctx.Err() != nil || p.State() != share.NetworkStalled || errors.As(err, new(ErrNetworkDead)) { | 	if err == nil || ctx.Err() != nil || p.State() == share.Moving || errors.As(err, new(ErrNetworkDead)) { | TestRelayHeardSessionsSilent
+dead-after-cancel | network.go | 	if err == nil || ctx.Err() != nil || p.State() != share.NetworkStalled || errors.As(err, new(ErrNetworkDead)) { | 	if err == nil || p.State() != share.NetworkStalled || errors.As(err, new(ErrNetworkDead)) { | TestNetworkDeadOnlyWhenStalled
+# A relay that came back without the share answered: its restart is no dead
+# network; one that never came back is.
+restart-is-dead | network.go | 	if errors.Is(err, ErrRelayGone) && time.Since(p.Heard()) < anonshare.Abandon { | 	if errors.Is(err, ErrRelayGone) && time.Since(p.Heard()) < -anonshare.Abandon { | TestRelayBackWithoutTheShareIsNoDeadNetwork
+no-return-is-relay | network.go | 	if errors.Is(err, ErrRelayGone) && time.Since(p.Heard()) < anonshare.Abandon { | 	if errors.Is(err, ErrRelayGone) && time.Since(p.Heard()) < 1000*anonshare.Abandon { | TestNetworkDeadOnBothSides
+# Work on what the receiver holds is no stall on either side: its own pulse
+# stands still, and its BUSY words are the sender's progress; words that
+# stop are a stall again.
+busy-pulse-runs | network.go | 	b.run(false) | 	_ = b.p | TestStageCheckIsNoStall
+busy-unsaid | network.go | 				b.say() | 				_ = b.say | TestStageCheckIsNoStall
+busy-unheard | share.go | 				pulse.Note() | 				_ = pulse | TestStageCheckIsNoStall
+verify-unbracketed | ../../../../send/xfer/stripe.go | 	r.work(true) // the verify and the commit: nothing moves until the answer | 	r.work(false) // the verify and the commit: nothing moves until the answer | TestFinalVerifyIsNoStall
+busy-is-a-promise | share.go | 				pulse.Note() | 				pulse.Stop() | TestBusyReceiverThatDiesIsAStall
+# The receiver's words that it is at work also keep the transfer's sessions
+# on both devices past their end bound, so a verify of any length ends
+# with the receiver's answer at the sender, not as "the receiver left".
+verify-ends-the-sender | share.go | 				pulse.Work() // the sessions wait for its answer however long the work takes, a bound past its last word | 				_ = pulse | TestFinalVerifyOutlastsTheEndBound
+verify-ends-its-own-sessions | network.go | 				b.p.Work() // this side's sessions wait for the work as the sender's do (its BUSY) | 				_ = b.p | TestFinalVerifyOutlastsTheEndBound
+work-counts-for-no-bound | ../../../../send/share/end.go | 	if at := w.pulse.worked(); at.After(from) { | 	if at := w.pulse.worked(); at.After(from) && w.writing > 0 { | TestFinalVerifyOutlastsTheEndBound
+# a receive that leaves closes its dialer before its sessions' resets are out: the sender's Close of a spare session waits for a silent peer
+leave-closes-first | share.go | 	wg.Wait() // every reset out, or its bound passed | 	go wg.Wait() | TestReceiveLeaveResetsItsSessionsFirst
+leave-skips-opens | share.go | 	r.opening.Wait() | 	go r.opening.Wait() | TestReceiveLeaveResetsItsSessionsFirst
+leave-resets-a-clean-end | share.go | 		if s.ending.Load() { | 		if false && s.ending.Load() { | TestReceiveLeaveWaitsForACleanEndUnderWay
+leave-cuts-a-clean-end | share.go | 		r.end.closing.Wait() | 		go r.end.closing.Wait() | TestReceiveLeaveWaitsForACleanEndUnderWay
+# a share nobody joined costs its pass
+unjoined-burns | share.go | 		if why := o.pass.giveBack(err); why != nil { // a later call gives back nothing | 		if why := error(nil); why != nil { | TestUnjoinedShareKeepsItsPass
+# a transfer the relay carried to its end does not use its pass up
+joined-returned | passes.go | 		w.joined.Store(true) // before it goes: one that failed may have arrived | 		_ = w.joined | TestPassOutlivesAFailedTransfer
+# a failed transfer, or one that went directly, uses its pass up
+failed-counts | passes.go | 	used := finished && o.usesPass(direct) | 	used := o.usesPass(direct) | TestPassOutlivesAFailedTransfer
+direct-counts | passes.go | 	used := finished && o.usesPass(direct) | 	used := finished | TestPassGivenBackAfterADirectTransfer
+# what came complete by the relay is not kept with the pass, or another transfer takes a pass that counts
+arrived-forgotten | passes.go | 	h.Arrived += o.arrived.Swap(0) | 	o.arrived.Swap(0) | TestPassOutlivesAFailedTransfer
+bound-shared | link.go | 		func(p HeldPass) bool { return !p.Bound() }, | 		func(p HeldPass) bool { return true }, | TestPassOutlivesAFailedTransfer
+# the bytes of a file under way count as arrived
+unfinished-arrives | passes.go | 		if done == size { | 		if done > 0 { | TestPassOutlivesAFailedTransfer
+# a pass in use is given to another run
+in-use-shared | link.go | 			return err == nil | 			err = nil; return true | TestPassOfARunThatDied
+# a share the free plan carries takes a pass
+free-takes-pass | passes.go | 		case err == nil && !op.Signal, err != nil && !overFree(err): | 		case err == nil && !op.Signal && !sp.have(ctx), err != nil && !overFree(err): | TestRefusedPassKept
+# one pass comes back twice: from the share, or into the file
+back-twice | passes.go | 	sp.held = nil | 	_ = sp | TestPassBackOnce
+kept-twice | link.go | 	if i := slices.IndexFunc(ps, func(h HeldPass) bool { return bytes.Equal(h.Pass, p.Pass) }); i >= 0 { | 	if i := slices.IndexFunc(ps, func(h HeldPass) bool { return bytes.Equal(h.Pass, p.Pass) }); false && i >= 0 { | TestPassReturnsFromManyRuns
+# a cancel after the relay was lost forgets the pass
+lost-forgotten | share.go | 			return Result{}, ErrRelayLost{o.relay, lost} // Reissue's, or Close's, to give back | 			_ = o.takePass(); return Result{}, ErrRelayLost{o.relay, lost} | TestPassBackAfterRelayLost
+# two nfltr runs overwrite each other's pass file
+passes-unlocked | link.go | 	unlock, err := filelock.Lock(file + ".lock") | 	_ = filelock.Lock; unlock, err := func() {}, error(nil) | TestPassReturnsFromManyRuns
+# other users of the machine read the passes
+passes-world-readable | link.go | 	if err := atomicfile.Write(file, b, 0o600); err != nil && !errors.Is(err, atomicfile.ErrDirNotSynced) { | 	if err := atomicfile.Write(file, b, 0o644); err != nil && !errors.Is(err, atomicfile.ErrDirNotSynced) { | TestPassReturnsFromManyRuns
+# a pass not written back is no error, or the person is not told
+write-dropped | link.go | 	if err := atomicfile.Write(file, b, 0o600); err != nil && !errors.Is(err, atomicfile.ErrDirNotSynced) { | 	if err := atomicfile.Write(file, b, 0o600); false && err != nil && !errors.Is(err, atomicfile.ErrDirNotSynced) { | TestFailedPassWriteIsAnError
+not-kept-unsaid | passes.go | 	return why | 	_ = why; return nil | TestPassNotKeptIsSaid
+# a pass file that does not read is replaced, and its passes with it
+unreadable-replaced | link.go | 		return nil, fmt.Errorf("the pass file %s does not read: %w", file, err) | 		_ = fmt.Errorf; return nil, nil | TestUnreadablePassFileKept
+# A try that fails before its first byte says that nothing is kept, though
+# an earlier try's bytes are: an app then removes them.
+early-failure-forgets | share.go | 			case !started && keptBefore(ctx, err, before, in.Offer.Manifest): | 			case started && keptBefore(ctx, err, before, in.Offer.Manifest): | TestCutShareSharedAgain
+# A name that a stopped save of the same files put in the directory refuses
+# the share that would finish it.
+stopped-save-refused | share.go | 			finishing = finishing || slices.Contains(tops, n) | 			finishing = finishing && slices.Contains(tops, n) | TestSaveKilledPartWayIsFinishedWhenSharedAgain
+# A save that stopped alive removes what it did not save.
+stopped-save-removed | share.go | 		_ = xfer.RemoveStage(dir, sum) | 		_ = xfer.RemoveStage; _ = os.RemoveAll(filepath.Join(dir, xfer.StagePrefix+sum[:16])) | TestFailedShareKeepsAStoppedSave
+# The receiver's CLOSE goes over the box right behind its refusal: a sender
+# that hears it first cannot say what stopped the save.
+refusal-unheard | share.go | 	bound, done := context.WithTimeout(ctx, endWordWait) | 	bound, done := context.WithTimeout(ctx, 0) | TestSenderHearsWhyTheSaveStopped
+# So does a refusal before the files (not the offered ones, no room).
+early-refusal-unheard | share.go | 	if !a.OK && a.Message != "" { | 	if !a.OK && a.Message != "" && started { | TestSenderHearsARefusalBeforeTheFiles
+# That CLOSE is no cause: a disk with no room is said as that.
+refusal-is-an-end | share.go | 		if err != nil && ctx.Err() == nil && !errors.Is(err, xfer.ErrCancelled) { | 		if false { | TestNoRoomIsSaidToBoth
+# The receive compares the directory with what it was before: a file that
+# another program made there ends it, and what it saved is removed.
+others-file-ends | share.go | 		if err := ctx.Err(); err != nil && !finishing { // cancelled before it kept: a cancel keeps nothing | 		if after, _ := topNames(dir); !finishing && len(after) != len(before)+len(in.Offer.Names) { return ErrNotOffered }; if err := ctx.Err(); err != nil && !finishing { | TestOthersFileInTheDirectoryIsNoEnd
+# The relay connection a claim opens for the transfer ends with a share that
+# ends before it is accepted: by this side's answer, by the sender's end, or
+# by a claim that failed.
+ready-left | share.go | 	if d.take() { // no session of it | 	if false { | TestShareEndsItsReadyConnection
+ready-never | share.go | 	dialer.ready(ctx, envOf(ctx).nf1Config(home).Relay, envOf(ctx).nf1Mode(t.RelayOnly)) | 	_ = home | TestShareEndsItsReadyConnection
+ready-gone-left | share.go | 			dialer.drop() // the share ended before its answer | 			_ = dialer | TestShareEndsItsReadyConnection
+# The receive's end waits for no ask.
+asks-hold-the-end | share.go | 	defer stopRecv(nil) | 	defer func() { stopRecv(nil); sessions.opening.Wait() }() | TestRelayGoneEndsASpreadShare
+# A share with no relay (UseLocalNetwork): off until it is switched on, and
+# then only when no relay answered, never for a share that shows no address.
+local-beside-a-relay | share.go | 				if !reached && local && !o.relayOnly && ctx.Err() == nil { | 				if local && !o.relayOnly && ctx.Err() == nil { | TestLocalOnlyWithoutARelay
+local-relay-only | share.go | 				if !reached && local && !o.relayOnly && ctx.Err() == nil { | 				if !reached && local && ctx.Err() == nil { | TestLocalOff
+local-code-when-off | share.go | 	if n, pw, ok := lan.ParseCode(codeOrLink); ok && e.localNetwork() { | 	if n, pw, ok := lan.ParseCode(codeOrLink); ok { | TestLocalOff
+# With no relay to reach, a share goes to the local network once that is
+# known, and never while a relay is there.
+reachable-relay-asked | local.go | 		case <-time.After(askAfter): | 		default: | TestReachableRelayIsNotAsked
+relay-asked-once | local.go | 				for bound.Err() == nil { | 				for once := true; once; once = false { | TestLocalNotWhileARelayAnswers
+silence-waited-out | local.go | 				cancel(errSilent) | 				_ = cancel | TestLocalAfterSilence
+local-refusal-unsaid | share.go | 					if errors.Is(lerr, lan.ErrRefused) { // what the person can change | 					if errors.Is(lerr, lan.ErrRefused) && ctx.Err() != nil { | TestLocalRefusals
+named-relay-skipped | share.go | 	if local && localOnly(ctx) && !o.named { // a named relay may be on this network | 	if local && localOnly(ctx) { | TestLocalNamedRelay
+# the end of a local share names no relay
+local-end-of-a-relay | local.go | 		return ErrLocalLost | 		return err | TestLocalEndWords
+# A receive's end names its cause: a failed write taken for a lost connection
+# (an errno is a net.Error); no way to the relay for the files, said raw.
+disk-is-a-lost-connection | relay.go | 	if errors.As(err, new(*fs.PathError)) { | 	if false && errors.As(err, new(*fs.PathError)) { | TestFailedDiskIsNoLostConnection
+no-way-said-raw | nf1dial_other.go | func pathBroke(err error) bool { return nfnet.CodeOf(err) == nfnet.CodeUnreachable } | func pathBroke(err error) bool { return false } | TestFailedDiskIsNoLostConnection
+# A share's sessions leave TCP for QUIC: never before the receiver asked for
+# chunks (its receive would end), one first, the others once that one's
+# replacement carried data, and not for ever.
+move-before-the-want | tcptoquic.go | 		if c.asked.Load() && c.leg.OnTCPLeg() && c.m.begin() { // bytes are left to write: the receiver waits for them | 		if c.leg.OnTCPLeg() && c.m.begin() { | TestSenderMovesOneSessionThenTheOthers
+move-all-at-first | tcptoquic.go | 		return m.carries | 		return true | TestSenderMovesOneSessionThenTheOthers
+move-one-by-one | tcptoquic.go | 		m.at, m.carries = time.Now(), true | 		m.at, m.carries = time.Time{}, false | TestSenderMovesOneSessionThenTheOthers
+move-for-ever | tcptoquic.go | 	if m.lost >= movesLost { | 	if false { | TestSenderStopsMovesThatCarryNothing
+sender-never-moves | share.go | 				w := share.WatchPulse(legs.movable(c), pulse) | 				_, w := legs.movable(c), share.WatchPulse(c, pulse) | TestShareLeavesTCPWhenUDPPasses
+receiver-never-moves | tcptoquic.go | 		if !r.anyOnTCP() { | 		if true { | TestShareLeavesTCPWhenUDPPasses
+receiver-leg-unknown | ../../../../relay/client/nfnet/nf1.go | 				d.tcpMux[mux] = struct{}{} | 				_ = mux | TestShareLeavesTCPWhenUDPPasses
+pause-old-network | pause.go | 	p.e.dev.Changed() // its connections are from before the pause: checked, or dialed again, at once |  | TestPausedOnEveryPath
+pause-not-taken | pause.go | 		p.set(func() { p.theirs = true }) // the pulse says nothing after it |  | TestPausedPhoneGoesOn
+pause-whose | pause.go | 	return ErrPausedTooLong{Mine: end.Sub(p.since) >= anonshare.ParkFor} | 	return ErrPausedTooLong{Mine: end.IsZero()} | TestPausedTooLong
+pause-is-outage | share.go | 	o.Paused = in.pause.spent | 	_ = in.pause.spent | TestPausedPhoneGoesOn
+pause-kept-unsaid | share.go | 			in.sayKept(rctx) | 			_ = in.sayKept | TestPausedAtTheEnd
+# a pause and the return to QUIC: neither starts, fails or outlives the other
+pause-fails-a-move | tcptoquic.go | 	m.at, m.carries = time.Time{}, false |  | TestPauseIsNoFailedMove
+pause-dials-quic | tcptoquic.go | 		defer p.during(cancel)() |  | TestPausedShareTriesNoQUIC
+pause-ends-the-return | tcptoquic.go | 		if cut, err := quicAgain(n); cut { | 		if cut, err := quicAgain(n); cut && err == nil { | TestPausedShareTriesNoQUIC
+# A share's start that fails for a reason that passes: one try at the
+# first session, at the open or at the registration; a relay the person
+# named that is away for a moment ends it, or is asked for ever.
+start-session-once | ../../../../send/xfer/reopen.go | 			p.missed(err) | 			return fail(err) | TestStartRetryClaimsAndAsksOnce
+start-session-for-ever | share.go | 	o.Open, o.Outage, o.Sum = open, receiveOutage, in.Offer.Manifest | 	o.Open, o.Outage, o.Sum = open, 100*receiveOutage, in.Offer.Manifest | TestStartRetryEnds
+start-open-once | passes.go | 		if err == nil || !openAgain(err, named) || time.Since(start)+wait >= openWaitDefault { | 		if n > 0 { | TestSenderStartIsTriedAgain
+start-open-for-ever | passes.go | 		if err == nil || !openAgain(err, named) || time.Since(start)+wait >= openWaitDefault { | 		if err == nil || !openAgain(err, named) || n > 100 { | TestSenderStartEnds
+start-open-any-error | passes.go | 		if err == nil || !openAgain(err, named) || time.Since(start)+wait >= openWaitDefault { | 		if err == nil || time.Since(start)+wait >= openWaitDefault { | TestSenderStartEnds
+start-listed-waits | passes.go | 	return slices.ContainsFunc(connBroke, is) || named && slices.ContainsFunc(connNone, is) | 	return slices.ContainsFunc(connBroke, is) || slices.ContainsFunc(connNone, is) | TestSenderStartEnds
+start-registration-once | ../../../../relay/client/agent/connect.go | 		if !errors.Is(err, errUnaccepted) || status.Code(err) != codes.Unavailable || a.cfg.Retries > 0 && n >= a.cfg.Retries { | 		if n > 0 { | TestSenderStartIsTriedAgain
+# a sender that leaves the app to pass the code on (spec SharePark.tla, Open)
+early-pause-refused | share.go | 	o.pause.before(o.e, mb, false) |  | TestCodeWaitsForAPausedSender
+early-first-session-lost | ../../../../send/xfer/reopen.go | 			p.missed(err) | 			return fail(err) | TestPausedSenderAndACutStart
+early-back-unsealed-lost | pause.go | 	if !early { | 	if _ = early; true { | TestCodeWaitsForAPausedSender
+early-cut-start-ends | ../../../../send/xfer/reopen.go | 			p.missed(err) | 			if p.missed(err); p.tries > 1 { return fail(err) } | TestPausedSenderAndACutStart
+early-pause-is-an-outage | share.go | 	o.Paused = in.pause.spent |  | TestPausedSenderAndACutStart
+# A share's direct path sooner: its control session's relay connection not
+# opened with the claim, and a move that does not wait for the first chunk.
+start-control-late | nf1dial_other.go | 	s.d.Ready(agent.WithDeviceNet(ctx, s.dev), relay, mode) | 	s.d.Ready(agent.WithDeviceNet(ctx, s.dev), relay, nfnet.DirectOff) | TestStartRoundTrips
+start-move-at-once | ../../../../relay/client/agent/direct_client.go | 		if after := s.holds(); after != nil { | 		if after := s.holds(); after != nil && false { | TestFirstBytesNoLaterForTheMove
+start-move-soon | ../../../../relay/client/agent/direct_client.go | const moveHold = 6 | const moveHold = 2 | TestFirstBytesNoLaterForTheMove
+start-move-late | ../../../../relay/client/agent/direct_client.go | const moveHold = 6 | const moveHold = 8 | TestFirstBytesNoLaterForTheMove
+start-landed-unsaid | share.go | 			d.firstLanded() | 			_ = d.firstLanded | TestFirstBytesNoLaterForTheMove
+start-address-late | share.go | 	learnAddress(ln) // the receiver's direct path asks for it a few round trips from now | 	_ = ln | TestNothingOfADirectPathBeforeTheAccept
+start-address-early | share.go | 	o.pause.allow(o.e, s, ch) | 	o.pause.allow(o.e, s, ch); learnAddress(ln) | TestNothingOfADirectPathBeforeTheAccept
+# A sender that paired and says nothing more (its address or its offer lost
+# on the way): the claim waited without an end.
+claim-waits-for-address | ../../../../send/share/share.go | 	actx, stop := s.Within(ctx, anonshare.HandshakeWait) | 	actx, stop := s.Within(ctx, 100*anonshare.HandshakeWait) | TestClaimWaitsForAQuietSenderWithABound
+claim-waits-for-offer | share.go | 	octx, stop := s.Within(ctx, anonshare.HandshakeWait) // the offer follows the address: no person decides on the way, but its phone may pause it | 	octx, stop := s.Within(ctx, 100*anonshare.HandshakeWait) | TestClaimWaitsForAQuietSenderWithABound
+claim-ends-in-the-pause | share.go | 	octx, stop := s.Within(ctx, anonshare.HandshakeWait) // the offer follows the address: no person decides on the way, but its phone may pause it | 	octx, stop := context.WithTimeout(ctx, anonshare.HandshakeWait) | TestClaimWaitsForASenderPausedBeforeItsOffer
+claim-ends-at-the-return | ../../../../relaycore/core/anonshare/park_client.go | 		p.pback = time.Now() // a wait for this side's next frame starts again (waitBy) |  | TestClaimWaitsForASenderPausedBeforeItsOffer
+# a network change before the transfer starts (relaycore spec/CarrierNet.tla)
+net-untold | relay.go | 		Net: e.net, Select: true, Moved: func(why string) { debugf("path: relay carrier moved to QUIC (%s)", why) }} | 		Select: true, Moved: func(why string) { debugf("path: relay carrier moved to QUIC (%s)", why) }} | TestNetworkChangeBeforeTheAccept
+net-kept-unasked | ../../../../relaycore/core/anonshare/network.go | 		case m.ackc <- struct{}{}: // a ping now (clientCarrier.ping) | 		case <-m.sctx.Done(): | TestNetworkChangeBeforeTheAccept
+net-dial-kept | ../../../../relaycore/core/anonshare/network.go | 		m.nend() | 		_ = m.nend | TestNetworkChangeBeforeTheAccept
+# a link that lasts (nfltr cp --link): never on the command line
+link-on-the-command-line | anoncli.go | 	if fs.NArg() == 1 && isLink(named) { | 	if false { | TestReceiveLinkRefusals
+link-accept-unread | linkreceive.go | 	io.in = in // what follows the line is Accept's answer |  | TestReceiveTakesALink
+link-unasked | linkreceive.go | 	if !yes && !ask(io, "Accept? [y/N] ") { | 	if false { | TestReceiveTakesALink
+# a receive that starts at a link's address (openlink.go): the whole offer the
+# person was shown, or a plain word; the machine off then on goes on
+link-gone-for-ever | openlink.go | 	o.Open, o.Outage, o.Sum, o.Claim = open, linkOutage, l.Offer.Manifest, l.o.Claim | 	o.Open, o.Outage, o.Sum, o.Claim = open, time.Second, l.Offer.Manifest, l.o.Claim | TestOpenLinkGoesOn
+link-other-offer | openlink.go | 	o.Open, o.Outage, o.Sum, o.Claim = open, linkOutage, l.Offer.Manifest, l.o.Claim | 	o.Open, o.Outage, o.Claim = open, linkOutage, l.o.Claim | TestOpenLinkAnotherOffer
+link-unclaimed | openlink.go | 	o.Open, o.Outage, o.Sum, o.Claim = open, linkOutage, l.Offer.Manifest, l.o.Claim | 	o.Open, o.Outage, o.Sum = open, linkOutage, l.Offer.Manifest | TestOpenLinkForOneDevice
+link-off-is-my-network | openlink.go | 	pulse.Relay(func() time.Time { return time.Unix(0, heard.Load()) }) |  | TestOpenLinkGoesOn
+link-parts-lost | openlink.go | 			err = ErrKept{Err: err, Bytes: kept} | 			removeStage(dir, l.Offer.Manifest, before) | TestOpenLinkMachineAway
+link-cancel-keeps | openlink.go | 		case kept == 0 || ctx.Err() != nil && !Stopped(ctx) || errors.Is(err, ErrNotOffered) || errors.As(err, new(ErrNoSpace)): | 		case kept == 0: | TestOpenLinkStopped
+link-exists-after-claim | openlink.go | 	if name != "" && !finishing { | 	if false && !finishing { | TestOpenLinkForOneDevice
+link-reason-lost | openlink.go | 		return ErrLinkRefused{Word: xfer.RefusedWord(err), Message: refusedSaid(xfer.Answer{}, err)} | 		return ErrLinkNotServed | TestOpenLinkRefused
+link-put-received | openlink.go | 	case kind != capaddr.LinkGet: | 	case kind != capaddr.LinkGet && kind == 0: | TestReceiveLinkRefusals
+page-ahead-by-the-clock | pagedial.go | 	return max(pageLeast, rate*min(pageTrips*p.trip, pageAhead).Seconds()) | 	return max(pageLeast, rate*pageAhead.Seconds()) | TestPageSendUnderWay
+page-ahead-without-end | pagedial.go | 	return max(pageLeast, rate*min(pageTrips*p.trip, pageAhead).Seconds()) | 	return max(pageLeast, rate*(pageTrips*p.trip).Seconds()) | TestPageSendUnderWay
+way-over-is-found | inboxway.go | 				if c, ok, err := w.known(ctx, extra); ok { | 				if c, ok, err := w.known(ctx, extra); ok || true { | TestInboxShareOverBeforeItsSession
+way-ended-waits | inboxway.go | 			case errors.As(err, &no) && inboxOver(no.Word): // on any way | 			case errors.As(err, &no) && false: | TestInboxOverIsSaidAtOnce
+way-spent-is-over | inboxway.go | 	return word == InboxRevoked || word == InboxExpired || word == InboxNotPaired || word == InboxOff | 	return word != "" | TestInboxOverIsSaidAtOnce
+way-over-cuts-a-mover | inboxway.go | 	if w.still == nil || w.still() < shareStill { | 	if w.still == nil { | TestInboxShareEndsItsStillSessions
+inbox-listens-always | inbox.go | 		if seldom() && time.Since(last) < listenSeldom { | 		if seldom() && time.Since(last) < 0 { | TestInboxListens
+# A fetch whose pass was used up before the app died takes the next one for it (relaycore/spec/PlusLend.tla settles-again), or none ever.
+fetch-counts-twice | buffer.go | 	if p.sp.have(ctx) && passName(p.sp.held) == name { | 	if p.sp.have(ctx) { | TestAFetchedPassCountsOnce
+fetch-never-counts | buffer.go | 	if p.sp.have(ctx) && passName(p.sp.held) == name { | 	if false { | TestAFetchedPassCountsOnce
+# A relayed share leaves connections whose routes crawl: the receiver for
+# one beside them (xfer.Receiving.Beside), the sender's one QUIC connection
+# for another route (relay client's link_route.go); on a sender's TCP link the
+# relay puts no later session on the connection that crawled.
+share-never-beside | share.go | 	if d.beside() { // the page and the LAN have no other route to find | 	if false && d.beside() { // the page and the LAN have no other route to find | TestRelayedShareLeavesABadRoute
+route-never | ../../../../relay/client/agent/link_route.go | 		if !bad || before >= routeSlow { | 		if bad || !bad || before >= routeSlow { | TestRelayedShareLeavesABadRoute
+route-never-back | ../../../../relay/client/agent/link_route.go | 	if after, _, ok := r.rate(routeFor); !ok || after >= routeClearly*before { | 	if after, _, ok := r.rate(routeFor); !ok || after >= 0*before { | TestBadRoutesEverywhere
+own-not-again | ../../../../relaycore/core/session/agent_link.go | 	own := nf1 && (l.shared[p.token] > 0 || u.owned) && l.own[p.token] < agentLinkOwnMax | 	own := nf1 && l.shared[p.token] > 0 && l.own[p.token] < agentLinkOwnMax | TestRelayedShareLeavesABadRoute

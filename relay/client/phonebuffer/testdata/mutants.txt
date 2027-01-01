@@ -1,0 +1,41 @@
+# Planted bugs of an item's sealed bytes (scripts/go-mutants.sh
+# client/phonebuffer/testdata/mutants.txt, make test-go-mutants, in make ci),
+# in the format of client/orgid/testdata/mutants.txt: one for each thing that
+# contents.go refuses.
+cut | contents.go | 	if part == s.parts()-1 { | 	if part < 0 { | TestACutItemIsRefused
+swapped | contents.go | 	binary.BigEndian.PutUint64(b[3:], uint64(part)) // #nosec G115 -- not negative | 	binary.BigEndian.PutUint64(b[3:], uint64(part/2)) | TestSwappedPartsAreRefused
+repeated | contents.go | 	binary.BigEndian.PutUint64(b[3:], uint64(part)) // #nosec G115 -- not negative | 	binary.BigEndian.PutUint64(b[3:], uint64((part+1)/2)) | TestARepeatedPartIsRefused
+moved-key | contents.go | 	k, err := hkdf.Key(sha256.New, key, nonce[:], "payload", chacha20poly1305.KeySize) | 	k, err := hkdf.Key(sha256.New, key[:0], nonce[:], "payload", chacha20poly1305.KeySize) | TestAnotherItemsPartIsRefused
+moved-nonce | contents.go | 	k, err := hkdf.Key(sha256.New, key, nonce[:], "payload", chacha20poly1305.KeySize) | 	k, err := hkdf.Key(sha256.New, key, nonce[:0], "payload", chacha20poly1305.KeySize) | TestAnotherItemsPartIsRefused
+ends-early | contents.go | 	if !bytes.Equal(own, b) || contents != c.contents { | 	if !bytes.Equal(own, b) || contents < 0 { | TestAFileThatEndsEarlyIsRefused
+two-texts | contents.go | 	if !bytes.Equal(own, b) || contents != c.contents { | 	if own == nil || contents != c.contents { | TestTheListHasOneText
+padding | contents.go | 		if pad := end - n*partSize; pad < int64(len(p)) && len(bytes.Trim(p[max(pad, 0):], "\x00")) != 0 { | 		if pad := end - n*partSize; pad < int64(len(p)) && pad > partSize { | TestAFileThatEndsEarlyIsRefused
+changed-file | contents.go | 		return nil, ErrChanged // a second text under one key and nonce | 		return p, nil | TestAFileThatChangesIsNotSent
+changed-resealed | contents.go | 	if s.Size != i.Size || !bytes.Equal(s.Hash[:], i.Hash) { | 	if s.Size != i.Size { | TestADepositGoesOnWhereItWasCut
+name-empty-part | contents.go | 		if part == "" || part == "." || part == ".." || len(part) > maxName { | 		if part == "." || part == ".." || len(part) > maxName { | TestANameThatLeavesTheItemIsRefused
+name-dot | contents.go | 		if part == "" || part == "." || part == ".." || len(part) > maxName { | 		if part == "" || part == ".." || len(part) > maxName { | TestANameThatLeavesTheItemIsRefused
+name-dotdot | contents.go | 		if part == "" || part == "." || part == ".." || len(part) > maxName { | 		if part == "" || part == "." || len(part) > maxName { | TestANameThatLeavesTheItemIsRefused
+name-part-long | contents.go | 		if part == "" || part == "." || part == ".." || len(part) > maxName { | 		if part == "" || part == "." || part == ".." { | TestANameThatLeavesTheItemIsRefused
+name-path-long | contents.go | 	if len(name) > maxPath { | 	if len(name) > 2*maxPath { | TestANameThatLeavesTheItemIsRefused
+name-deep | contents.go | 	if strings.Count(name, "/") >= maxDepth { | 	if strings.Count(name, "/") > maxDepth { | TestANameThatLeavesTheItemIsRefused
+name-backslash | contents.go | 	return utf8.ValidString(name) && !strings.Contains(name, `\`) && !strings.ContainsFunc(name, unicode.IsControl) | 	return utf8.ValidString(name) && !strings.ContainsFunc(name, unicode.IsControl) | TestANameThatLeavesTheItemIsRefused
+name-control | contents.go | 	return utf8.ValidString(name) && !strings.Contains(name, `\`) && !strings.ContainsFunc(name, unicode.IsControl) | 	return utf8.ValidString(name) && !strings.Contains(name, `\`) && !strings.ContainsFunc(name, func(r rune) bool { return unicode.IsControl(r) && r < 0 }) | TestANameThatLeavesTheItemIsRefused
+name-utf8 | contents.go | 	return utf8.ValidString(name) && !strings.Contains(name, `\`) && !strings.ContainsFunc(name, unicode.IsControl) | 	return (utf8.ValidString(name) || name != "") && !strings.Contains(name, `\`) && !strings.ContainsFunc(name, unicode.IsControl) | TestANameThatLeavesTheItemIsRefused
+name-twice | contents.go | 		if _, twice := dir[f.Name]; twice || f.Size < 0 || f.Size > maxContents-contents { | 		if _, twice := dir[f.Name]; twice && !twice || f.Size < 0 || f.Size > maxContents-contents { | TestTheListHasOneText
+size-negative | contents.go | 		if _, twice := dir[f.Name]; twice || f.Size < 0 || f.Size > maxContents-contents { | 		if _, twice := dir[f.Name]; twice || f.Size > maxContents-contents { | TestTheListHasOneText
+size-over | contents.go | 		if _, twice := dir[f.Name]; twice || f.Size < 0 || f.Size > maxContents-contents { | 		if _, twice := dir[f.Name]; twice || f.Size < 0 { | TestTheListHasOneText
+file-and-folder | contents.go | 			if folder, listed := dir[f.Name[:i]]; listed && !folder { | 			if folder, listed := dir[f.Name[:i]]; listed && folder != folder { | TestAFileThatIsAlsoAFolderIsRefused
+folder-size | contents.go | 		if f.Dir && (f.Size != 0 || f.Time != 0) { | 		if f.Dir && f.Time != 0 { | TestAFolderHasNoSizeAndNoTime
+folder-time | contents.go | 		if f.Dir && (f.Size != 0 || f.Time != 0) { | 		if f.Dir && f.Size != 0 { | TestAFolderHasNoSizeAndNoTime
+time-early | contents.go | 		if f.Time < -maxTime || f.Time > maxTime { | 		if f.Time > maxTime { | TestATimeOutOfRangeIsRefused
+time-late | contents.go | 		if f.Time < -maxTime || f.Time > maxTime { | 		if f.Time < -maxTime { | TestATimeOutOfRangeIsRefused
+# the notice: a word that the phone did not sign, more than it may name, and what is behind the last
+notice-unsigned | notice.go | 		if d, err = OpenDeposit(s, phone); err != nil { | 		if _, err = OpenDeposit(s, phone); err != nil && len(all) == 0 { | TestAChangedNoticeIsRefused
+notice-two-times | notice.go | 		if !bytes.Equal(d.Seal, first.Seal) || !d.Sender.Equal(first.Sender) || d.Transfer != first.Transfer || d.Made != first.Made { | 		if !bytes.Equal(d.Seal, first.Seal) || !d.Sender.Equal(first.Sender) || d.Transfer != first.Transfer { | TestAChangedNoticeIsRefused
+notice-too-long | notice.go | 		if n == MaxNotice || len(b)+len(one) > MaxRecord { | 		if n == MaxNotice { | TestANoticeNamesManyComputers
+# a sender's question: who may ask, of what, and an answer that is a later version's
+ask-unproved | phonebuffer.go | 	case !d.Sender.Equal(sender): | 	case !d.Sender.Equal(sender) && now.IsZero(): | TestPhoneBufferModelBindings
+ask-any | phonebuffer.go | func (d Deposit) Of(i Item) bool { return i.From.Equal(d.Sender) && i.To.Equal(d.Phone) } | func (d Deposit) Of(i Item) bool { return i.To.Equal(d.Phone) } | TestPhoneBufferModelBindings
+ask-too-long | phonebuffer.go | 	case now.Unix()-d.Hold >= d.Expires: | 	case now.Unix() >= d.Expires: | TestPhoneBufferModelBindings
+ask-many | phonebuffer.go | 	return a.V == version && len(a.Items) > 0 && len(a.Items) <= AskMost | 	return a.V == version && len(a.Items) > 0 | TestWhatIsAsked
+later-word | phonebuffer.go | 	if s.State == StateWaits || s.State == StateFetched { | 	if s.State != "" { | TestWhatIsAsked

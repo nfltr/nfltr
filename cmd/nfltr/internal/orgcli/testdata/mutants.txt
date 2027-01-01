@@ -1,0 +1,322 @@
+# Planted bugs of the organisation root's choice and its file root (scripts/orgpki-mutants.sh, make test-orgpki-mutants): each line
+# "<mutant> | <file> | <exact line text> | <replacement> | <test>". Not in
+# a model: relay enrol.pv's signatures are ideal and Enrol.tla does not model the
+# root's storage.
+root-file-readable | fileroot.go | 	if runtime.GOOS != "windows" && fi.Mode().Perm()&0o077 != 0 { | 	if false { | TestFileRootRefusesReadableFile
+passphrase-unused | fileroot.go | 	kek := argon2.IDKey(pass, salt, 3, 64<<10, 4, 32) | 	kek := argon2.IDKey(nil, salt, 3, 64<<10, 4, 32) | TestFileRootWrongPassphraseRefused
+enclave-default | org.go | 		return orgpki.RootFile, nil | 		return orgpki.RootSecureEnclave, nil | TestEnclaveRootWithoutEnclave
+file-root-fallback-on-mac | org.go | 	root, err := e.roots[kind].Create(label, "make the organisation's root and its issuer (30 days)") | 	root, err := e.roots[kind].Create(label, "make the organisation's root and its issuer (30 days)"); if err != nil { root, err = e.roots[orgpki.RootFile].Create(label, "") } | TestEnclaveRootWithoutEnclave
+enclave-not-default | org.go | 		if se, ok := e.roots[orgpki.RootSecureEnclave].(interface{ available() error }); ok && se.available() == nil { | 		if false { | TestEnclaveRootIsTheMacDefault
+approval-per-signature | enclave.go | 	if b.a == nil { | 	if true { | TestEnclaveRootIsTheMacDefault
+cancel-unexplained | enclave.go | 		return fmt.Errorf("%v; nothing was signed. Run the command again and approve it", err) | 		return err | TestEnclaveRootRefusals
+enclave-move-silent | move.go | 	if refs, _ := filepath.Glob(filepath.Join(e.dir, "root-*.enclave")); len(refs) > 0 { | 	if false { | TestMoveSendSaysTheEnclaveRootStays
+no-release | move.go | 	if err := releaseHolds(e, mb); err != nil { | 	if false { | TestMoveHandsTheHoldsOver
+old-keeps-writing | move.go | 	unlock, err := orgenrol.HoldServeLock(lctx, e.dir) | 	unlock, err := func() {}, lctx.Err() | TestMoveSendWaitsForTheService
+# The root's record of what it signs and its CRL of issuers re-signed at a
+# renewal (relay spec/orgmove/OrgHosted.tla Renew:
+# sign-forgets, no-resign).
+sign-forgets | renew.go | 	err = s.KeepSigned(ans.Cert) | 	err = nil | TestRemoteRenewalKeptAndIssuersResigned
+no-resign | renew.go | 	if err != nil || held == nil { | 	if err != nil || held == nil || true { | TestRemoteRenewalKeptAndIssuersResigned
+revoke-log-only | revokeissuer.go | 	for _, c := range append(all, signed...) { | 	for _, c := range append(all, signed[:0]...) { | TestRemoteRenewalKeptAndIssuersResigned
+# approve asks on the terminal: no "y", nothing
+# is signed; only y or yes answer yes.
+approve-unasked | grants.go | 	if act == orgpki.GrantApprove && !*yes { | 	if false && !*yes { | TestAccessGrantRequestApproveRevoke
+confirm-any-answer | grants.go | 	return a == "y" || a == "yes", nil | 	return a != "n", nil | TestConfirmOnTerminal
+# move send --restored --crl: a member's CRL counts in a restore.
+restore-crl-ignored | move.go | 		fleet = append(fleet, p) | 		_ = p | TestMoveSendRestoredTakesAMembersNewerCRL
+# approve's question on the real terminal, never stdin.
+confirm-reads-stdin | grants.go | 	return confirmOn(tty, prompt) | 	return confirmOn(struct { io.Reader; io.Writer }{os.Stdin, tty}, prompt) | TestTTYConfirmReadsTheTerminalNotStdin
+# A person act the dashboard asks, on the root's machine
+# (nfltr-relay's spec/PeopleRequest.tla mutants no-spent, no-expiry-check,
+# no-recheck; the act's NotAfter bounds it at the issuer).
+request-no-spent | request.go | 	if errors.Is(err, os.ErrExist) { | 	if false { | TestApproveRequestDeclined
+request-no-expiry-check | request.go | 	if err := live(w, e.now()); err != nil { // Prompt: Live | 	if err := error(nil); err != nil { | TestApproveRequestExpiredNeverSigned
+request-no-recheck | request.go | 	if err := live(w, e.now()); err != nil { // Sign: Live again, the prompt took its time | 	if err := error(nil); err != nil { | TestApproveRequestLatePromptNeverSigned
+request-no-notafter | orgfilecmd.go | 	return rest, applySteps(e, v, p, root, signIn, question{notAfter: until, answerBy: until}, &rests) | 	return rest, applySteps(e, v, p, root, signIn, question{answerBy: until}, &rests) | TestRequestIsVoidAtTheIssuerAfterItsLife
+request-signs-late | shownroot.go | 	if !r.until.IsZero() && !r.now().Before(r.until) { | 	if false { | TestShownRootSignsOnlyThePlan
+request-decline-unreported | request.go | 		report(mailboxclient.ResultFailed, "declined on the root's machine") | 		_ = 0 | TestApproveRequestDeclined
+request-prompt-twice | request.go | 	if err := spendRequest(e.dir, w.ID, e.now()); err != nil { | 	if err := error(nil); err != nil { | TestApproveRequestPromptsOnce
+# What a request changes is this machine's word (PeopleRequest.tla mutants stale-before, no-reread, shown-by-relay).
+request-stale-before | request.go | 	if c.Was != is { | 	if false { | TestRequestThatDoesNotFitIsRefused
+request-stale-groups | request.go | 	if !sameSet(c.WasGroups, m.Groups) { | 	if false { | TestLyingRelayGetsNoSignature
+request-another-certificate | request.go | 	case m.Serial != c.Serial: | 	case false: | TestLyingRelayGetsNoSignature
+request-no-reread | request.go | 	if err == nil && !reflect.DeepEqual(again, s) { | 	if err == nil && !reflect.DeepEqual(again, s) && false { | TestRequestThatMovedWhileApprovedIsNotSigned
+request-reread-before-the-prompt | orgfilecmd.go | 	if err := root.Approve(); err != nil { | 	if err := error(nil); err != nil { | TestApprovalIsAskedBeforeTheSecondLook
+request-dated-ahead | request.go | 	case w.At.After(now.Add(requestAhead)): | 	case false: | TestLyingRelayGetsNoSignature
+request-older-organisation | request.go | 	case v.logN < logN || v.policy.Number < rules: | 	case false: | TestRequestOnAnOlderOrganisationIsRefused
+request-half-read | request.go | 	d.DisallowUnknownFields() | 	_ = d | TestRequestThatDoesNotFitIsRefused
+request-contradicts | request.go | 		if named[key] { | 		if false { | TestRequestThatDoesNotFitIsRefused
+request-last-admin-unsaid | request.go | 	if s.plan.noAdmin { | 	if false { | TestRequestSaysWhatItChanges
+signed-is-not-shown | shownroot.go | 	if !r.shows(msg) { | 	if false { | TestShownRootSignsOnlyThePlan
+# A revoke that published nothing exits 1 (it exited 0 when the root-mailbox read ended EOF).
+revoke-unpublished-exits-0 | revokeissuer.go | 		return fmt.Errorf("%s; NOT published (%w): kept here, published with the root by nfltr up on this machine, or run this again", done, err) | 		return nil | TestIssuerRevokeNotPublishedFails
+admin-people-unchecked | adminpeople.go | 	if _, admin := st.Admins[o.id]; !admin { | 	if _, admin := st.Admins[o.id]; false && !admin { | TestPeopleRemoveOnAnAdminsMachine
+# nfltr org init on the root's machine, the issuer elsewhere: a machine with no recorded key is named, nothing signed;
+# a revoked one is never carried; the remote path is taken at all.
+# The approvals page's list is closed by default (approvals.go readGate): no read token, a key
+# the member log does not hold as an approver key, a second offer of an
+# enrolled key taking a token of its own.
+read-open | approvals.go | 		err := readGate(e, r.Header.Get("Authorization")) | 		err := error(nil) | TestApprovalsStatusReadGate
+read-any-key | approvals.go | 	if key == "" || !loggedApproverKey(v.id.Verifier().LogLines(), key) { | 	if key == "" { | TestApprovalsStatusReadGate
+read-any-token | approvals.go | 		if subtle.ConstantTimeCompare([]byte(r.Hash), []byte(hex.EncodeToString(sum[:]))) == 1 { | 		if subtle.ConstantTimeCompare([]byte(r.Hash), []byte(r.Hash+hex.EncodeToString(sum[:0]))) == 1 && loggedApproverKey(v.id.Verifier().LogLines(), k) { | TestApprovalsStatusReadGate
+reader-reoffered | approvals.go | 	if _, ok := rs[key]; ok { | 	if false { | TestApprovalsStatusReadGate
+# nfltr org delegate (the hosted issuer's root side, slice 1b): each version's number is above the last one the root here signed, so a peer takes it (relay orgid Newer).
+delegate-number-repeats | delegate.go | 	} else if last = max(last, ownNewest(e.dir).Version); last >= number { | 	} else if false { | TestOrgDelegate
+delegate-not-hosted | delegate.go | 	rd, err := transportcli.RedateKey(s.Path(orgissuer.RedateKeyFile)) | 	rd, err := transportcli.RedateKey(s.Path(orgissuer.RedateKeyFile) + ".x") | TestOrgDelegate
+# Auto-sign on change (hosted signer; the relay server's
+# spec/HostedIssuer RootRevoke, RootDropRule): a rule or revoke change on
+# the root's machine of a hosted organisation gives the relay the next
+# version itself.
+access-no-redelegate | access.go | 	redelegate(e, root) // the issuer took the rules: the relay's hosted signer gets them | 	_ = root | TestAccessAllowRedelegatesAHostedOrganisation
+revoke-no-redelegate | machinerevoke.go | 			redelegate(e, nil) // a hosted organisation: the relay's hosted signer gets the revoke | 			_ = e | TestRevokeRedelegatesAHostedOrganisation
+status-put-not-resent | machinerevoke.go | 	err = orgenrol.Resending(context.Background(), statusPutWait, func(ctx context.Context) error { | 	err = orgenrol.Resending(context.Background(), 0, func(ctx context.Context) error { | TestPublishStatusPutsAgainACutPut
+# nfltr org delegate --redate never asks past the horizon the root signed
+# (HostedIssuer.tla Redate, the horizon bound the spec sets): it ends there.
+redate-no-horizon-cap | ../transportcli/org_redate.go | 	if end.After(d.Horizon) { | 	if false { | TestOrgDelegateRedate
+access-one-signature | access.go | 	if hosted(e) { // one approval signs the rules and the hosted signer's next version (redelegate) | 	if false { | TestAccessAllowRedelegatesAHostedOrganisation
+# (hosted re-date) nfltr people remove on the root's machine of a
+# hosted organisation gives the relay the next version under its approval.
+people-remove-no-redelegate | peoplelog.go | 		redelegate(b.e, b.root) // hosted: the issuer revoked the person's machines, the relay's hosted signer gets the CRL | 		_ = b.e | TestPeopleRemoveRedelegatesAHostedOrganisation
+# (hosted re-date) the re-date nfltr up runs (transportcli KeepRedated)
+# waits until the version ends within 6 days, and never extends a version
+# listing a member the issuer revoked since.
+redate-not-due | ../transportcli/org_redate.go | 	if due > 0 && cur.Sub(now) > due { | 	if false { | TestUpRedatesTheHostedVersion
+redate-ignores-revoked | ../transportcli/org_redate.go | 	} else if c.revoked > 0 { | 	} else if false { | TestRedateRefusesAVersionListingARevokedMember
+# nfltr org status on the root's machine names nfltr org delegate for a
+# member revoked since the version, and warns of one joined since.
+redate-ignores-rules | ../transportcli/org_redate.go | 	} else if c.rules > 0 { | 	} else if false { | TestRedateRefusesAVersionHoldingARemovedRule
+unsent-not-given-again | ../transportcli/org_redate.go | 	if _, err := os.Stat(s.Path(orgissuer.VersionFile) + unsentSuffix); err == nil { // the relay goes by an older version until it has this one | 	if false { | TestVersionNotTakenIsGivenAgain
+status-ignores-rules | ../transportcli/org_redate.go | 	case c.rules > 0: | 	case false: | TestRedateRefusesAVersionHoldingARemovedRule
+status-ignores-revoked | ../transportcli/org_redate.go | 	case c.revoked > 0: | 	case false: | TestRedateRefusesAVersionListingARevokedMember
+status-ignores-joined | ../transportcli/org_redate.go | 	if c.joined > 0 { | 	if false { | TestRedateRefusesAVersionListingARevokedMember
+redelegate-silent | delegate.go | 		fmt.Fprintf(e.stderr, "the relay's hosted signer does not hold this change yet, and the members it renews go by the version before it until it does: %v; run nfltr org delegate\n", err) | 		_ = err | TestRedelegateRefusedNamesTheFix
+# nfltr access invite: a vendor's request refuses a forged, altered or
+# expired invite before the relay is opened.
+invite-unsigned | invite.go | 	if !orgid.RootSigned(&x509.Certificate{PublicKey: pub}, append([]byte(vendorInviteDomain), body...), sig) { | 	if !orgid.RootSigned(&x509.Certificate{PublicKey: pub}, append([]byte(vendorInviteDomain), body...), sig) && false { | TestInviteRefused
+invite-any-key | invite.go | 	if id, err := orgpki.OrgID(pub); err != nil || id != inv.Org { | 	if _, err := orgpki.OrgID(pub); err != nil { | TestInviteRefused
+invite-never-ends | invite.go | 	if end := time.Unix(inv.Until, 0); !now.Before(end) { | 	if end := time.Unix(inv.Until, 0); false { | TestInviteRefused
+# A vendor's grant approved by the customer's approver key, no issuer in
+# the path (relay spec/crossgrant/CrossGrant.tla with a key): approve
+# signs and sends it, the request is recorded where its grant arrives, the
+# vendor's machine takes it.
+xdirect-not-sent | direct.go | 	if err := orgenrol.SendCrossDirect(ctx, v.mb, v.pins.OrgID, r.VID, r.ID, raw, cert.Certificate[1], time.Until(a.Until)); err != nil { | 	if err := error(nil); err != nil || raw == nil { | TestAccessVendorDirectGrantWithTheIssuerOff
+xdirect-request-unrecorded | crossorg.go | 	if err := transportcli.AddCrossRequest(v.dir, asked); err != nil { // where an approver's direct grant reaches it | 	if err := error(nil); err != nil { | TestAccessVendorDirectGrantWithTheIssuerOff
+xdirect-not-taken | grants.go | 		took, err := transportcli.TakeCustomer(ctx, v.id, transportcli.DeclareOrg(v.mb, mailboxclient.ShareMember), cid, v.dir) | 		took, err := []transportcli.CustomerGrant(nil), error(nil) | TestAccessVendorDirectGrantWithTheIssuerOff
+xdirect-revoked-usable | grants.go | 			if g.Revoked.IsZero() { | 			if true { | TestAccessVendorDirectGrantWithTheIssuerOff
+xapprove-admin-cross | grants.go | 		if !named && errors.As(v.mayApproveCross(r), &na) { | 		if !named && errors.As(error(nil), &na) { | TestAccessVendorDirectGrantWithTheIssuerOff
+revoke-by-serial | grants.go | 			id, grant = g.Request, "grant "+g.Serial+" of " | 			grant = "grant "+g.Serial+" of " | TestAccessGrantRequestApproveRevoke
+remove-before-stamp | peoplelog.go | 	if err := stampRemoval(e, c.Removal, q.answerBy); err != nil { // hosted: in effect only once stamped (HostedRemove.tla RemoveReturns) | 	if err := error(nil); err != nil { | TestPeopleRemoveWaitsForTheStamp
+remove-rerun-acts-again | peoplelog.go | 	if done, err := finishPending(e, person, q.answerBy); done { // removed at the issuer and in the log, not yet in effect: the stamp only | 	if done, err := false, error(nil); done { | TestPeopleRemoveWaitsForTheStamp
+revoke-unpublished | direct.go | 	if err := orgenrol.PublishRevokes(ctx, v.mb, v.pins.OrgID, key, withRevoke(v.id.RevokesBy(key), id, raw)); err != nil { | 	if err := error(nil); key == "" && err != nil { | TestAccessVendorDirectGrantWithTheIssuerOff
+# nfltr org sso pin (relay spec/orgidp README, key rotation): it re-pins to the keys the IdP publishes now, and the same keys sign nothing.
+repin-keeps-old-keys | sso.go | 		r.Keys, err = idpKeys(hc, r.Issuer, jwks) | 		_, err = idpKeys(hc, r.Issuer, jwks) | TestSSOPinRepinsTheRule
+repin-same-keys-signs | sso.go | 	if slices.EqualFunc(r.Keys, v.rules[i].Keys, bytes.Equal) { | 	if false && slices.EqualFunc(r.Keys, v.rules[i].Keys, bytes.Equal) { | TestSSOPinRepinsTheRule
+# Connect by QR (spec/phoneapprove; relay org/orgpki plants intro-reused): another organisation's QR, an ended QR.
+intro-ended | intro.go | 	if !now.Before(in.End) { | 	if false { | TestParseIntro
+intro-any-org | grants.go | 	if in.Nonce != "" && in.Org != v.pins.OrgID { | 	if false { | TestAccessRequestIntro
+suspend-any-name | delegate.go | 		_, err = iss.HostedEntry(name) | 		_, _ = iss, name | TestOrgDelegateSuspendAndResume
+resume-not-in-version | delegate.go | 		d.Resume = [][]byte{entry} | 		_ = entry | TestOrgDelegateSuspendAndResume
+approve-resend | direct.go | 	if err != nil || json.Unmarshal(b, &a) != nil || a.ID != r.ID || a.Digest != r.Digest || !time.Now().Before(a.Until) { | 	if _, _ = b, err; true { | TestAccessDirectGrantWithTheIssuerOff
+# A revoke this machine's revokes file did not keep is published as if
+# kept: nothing was taken here, and a restart forgets it.
+revoke-unkept | direct.go | 	if _, err := v.id.TakeRevokes([][]byte{raw}); err != nil { | 	if _, err := v.id.TakeRevokes([][]byte{raw}); false && err != nil { | TestAccessApproveTwiceSendsOneGrantInEffect
+# The spent mark synced before the prompt.
+request-mark-unsynced | request.go | 	err = syncSpent(f, d) | 	err = nil | TestApproveRequestSpentMarkSyncedBeforePrompt
+# A rerun checks the set-aside relay credential, never keeps a torn one.
+replace-aside-unchecked | replace.go | 			if err := checkAside(dst, f); err != nil { | 			if err := error(nil); err != nil { | TestReplaceSoloOrg
+# A request the issuer refused is not said to wait for an approver.
+refused-ask-waits | crossorg.go | 			asked.Unsent = true | 			asked.Unsent = false | TestAccessVendorDirectGrantWithTheIssuerOff
+# A grant this machine gave back is presented by no later session, and a
+# request given back is not the approver's to answer.
+given-back-held | ../transportcli/org_customers.go | 		if givenBack(asks, id, r) { | 		if false { | TestAccessVendorRequestReadInTheBoxWithTheIssuerOff
+given-back-answered | crossorg.go | 		if why == nil && c.GivenBack { | 		if false { | TestAccessVendorRequestReadInTheBoxWithTheIssuerOff
+# The relay's IdP aims the sign-in rule's key fetch at a host it names, or a
+# re-pin's at this machine.
+idp-keys-anywhere | defaultrule.go | 	if !sameOrigin(adv.Issuer, jwks) { // the relay named the IdP and nobody was asked: it aims this machine at no other host | 	if false { | TestRelayCannotAimTheSignInRulesKeyFetchAtLoopback
+idp-keys-loopback | defaultrule.go | 	if onLoopback(jwksURI) && !onLoopback(issuer) { | 	if false { | TestAnIdPNamesNoKeySetOnThisMachine
+# nfltr machines revoke refuses the machine that holds the issuer, by its relay machine id or its name.
+revoke-issuer-by-id | machinerevoke.go | 	case st.Host.MachineID != "" && st.Host.MachineID == id, st.Host.Name != "" && st.Host.Name == name: | 	case st.Host.Name != "" && st.Host.Name == name: | TestRevokeOfTheIssuersMachineIsRefused
+revoke-issuer-by-name | machinerevoke.go | 	case st.Host.MachineID != "" && st.Host.MachineID == id, st.Host.Name != "" && st.Host.Name == name: | 	case st.Host.MachineID != "" && st.Host.MachineID == id: | TestRevokeOfTheIssuersMachineIsRefused
+issuer-names-no-host | ../../../../relay/org/orgissuer/store.go | 	iss.SetHost(s.host()) | 	_ = s.host() | TestRevokeOfTheIssuersMachineIsRefused
+revoke-refuses-every-machine | machinerevoke.go | 	case st.Host.MachineID != "" && st.Host.MachineID == id, st.Host.Name != "" && st.Host.Name == name: | 	default: | TestRevokeOfTheIssuersMachineIsRefused
+approve-on-any-machine | grants.go | 	if nk := (*orgid.NotApprovalKeyError)(nil); errors.As(v.mayApprove(r), &nk) { | 	if nk := (*orgid.NotApprovalKeyError)(nil); false && errors.As(v.mayApprove(r), &nk) { | TestAccessApproveRefusedOnAServerOfTheOwner
+approve-end-unsaid | grants.go | 			a.Until = end | 			_ = end | TestAccessApproveEndsWithTheSignersCertificate
+# The end is not said when the approver is asked on the terminal.
+approve-end-after-question | grants.go | 			if asked := time.Duration(r.ForS) * time.Second; end.Before(time.Now().Add(asked)) { | 			if asked := time.Duration(r.ForS) * time.Second; *yes && end.Before(time.Now().Add(asked)) { | TestAccessApproveEndsWithTheSignersCertificate
+# A vendor's approver is sent to a passkey, which approves no vendor's request.
+longer-vendor-passkey | grants.go | 		return "for longer, they ask again and you approve again (a passkey approves no other organisation's request)" | 		_ = person | TestLongerGrantOfAVendorIsANewRequest
+# Another organisation's own words lead the line (no id, no quotes).
+asker-claim-first | vendorname.go | 	if vorg == "" { | 	if true { | TestAskerLeadsWithWhatThisSideVouchesFor
+# A name is shown for another organisation id than the one it was given to.
+asker-name-any-id | vendorname.go | 	if n, ok := names[vorg]; ok && n.ID == vid && n.Name != "" { | 	if n, ok := names[vorg]; ok && n.Name != "" { | TestAskerLeadsWithWhatThisSideVouchesFor
+# Two organisations take one name.
+vendor-name-shared | vendorname.go | 		if log != vorg && n.Name != "" && strings.EqualFold(n.Name, name) { | 		if false && log != vorg && strings.EqualFold(n.Name, name) { | TestNameVendorRefusals
+# A change's person, machine or group that a terminal acts on is said.
+wish-change-raw | request.go | 			if termtext.Safe(f) != f { // what a terminal would not show as it is | 			if false { | TestRelayCannotWriteTheTerminalThroughAWishApproved
+# A wish's id goes raw into the wish list.
+wish-list-raw | approve.go | 		fmt.Fprintf(e.stdout, "  %s  asked %s\n", termtext.Safe(w.ID), ageOf(w, e.now())) | 		fmt.Fprintf(e.stdout, "  %s  asked %s\n", w.ID, ageOf(w, e.now())) | TestRelayCannotWriteRowsIntoTheWishList
+# A renewal naming a group a terminal acts on is acted on.
+wish-field-raw | approve.go | 		if termtext.Safe(f) != f { | 		if false { | TestRelayCannotWriteTheTerminalThroughAWishApproved
+# The approval's result line names the other organisation's requester raw.
+approved-line-raw | grants.go | 		fmt.Fprintf(e.stdout, "request %s approved: %s may use %s until %s; the grant is in the requester's drop box (the issuer did not carry it: %v)\n", r.ID, asker(e.dir, r.Who, r.VOrg, r.VID, ""), atPlace(r.Where, r.Service), a.Until.Format(time.RFC3339), err) | 		fmt.Fprintf(e.stdout, "request %s approved: %s may use %s until %s; the grant is in the requester's drop box (the issuer did not carry it: %v)\n", r.ID, r.Who, atPlace(r.Where, r.Service), a.Until.Format(time.RFC3339), err) | TestAccessVendorRequestReadInTheBoxWithTheIssuerOff
+# The groups nfltr machines add checks a code against are the newest issuer
+# certificate's this machine can know (admincode.go issuing): its chain's
+# alone refused a group nfltr org issuer renew --groups had just added.
+issuing-not-the-issuers-own | admincode.go | 	ownIssuer(e.dir, o.m.OrgID(), func(iss *orgpki.Issuer) { take(iss.Cert()) }) // what a renewal here just installed | 	ownIssuer(e.dir, o.m.OrgID(), func(iss *orgpki.Issuer) { _ = iss }) // what a renewal here just installed | TestMachinesAddInAGroupRenewJustAdded
+own-log-unread | admincode.go | 		_ = o.l.Merge(iss.MemberLog()...) // as mergeHeld: a line refused is not taken | 		_ = iss | TestMachinesAddBeforeTheOwnersAdminIsPublished
+issuing-not-the-published | admincode.go | 	if c, err := orgenrol.PublishedIssuer(ctx, o.mb, o.root, now); err == nil { | 	if c, err := orgenrol.PublishedIssuer(ctx, o.mb, o.root, now); err == nil && c == nil { | TestMachinesAddElsewhereReadsThePublishedIssuer
+issuing-last-read-wins | admincode.go | 		if c != nil && (newest == nil || c.NotAfter.After(newest.NotAfter)) { | 		if c != nil { | TestMachinesAddInAGroupRenewJustAdded
+renew-new-group-unsaid | renew.go | 		fmt.Fprint(e.stderr, newGroupsNext(added)) | 		_ = added | TestMachinesAddInAGroupRenewJustAdded
+# A rotation's record by hand (partner.go; relay
+# spec/partnerroot/PartnerRoot.tla HandPin, Rotate's record file).
+rotate-writes-no-record | org.go | 	record, recErr := writeRotation(e.dir, iss.MemberLog()) | 	record, recErr := "", error(nil) | TestRotateWritesTheRecordAndSaysToSendIt
+partner-own-org-taken | partner.go | 	if ownOrg(e, dir) == id { | 	if false { | TestPartnerRefusals
+partner-other-log-unasked | partner.go | 	if h, ok := ps.Held(id); ok && h.Org != root.Org && !*yes { | 	if h, ok := ps.Held(id); ok && h.Org != root.Org && !*yes && false { | TestPartnerRefusals
+partner-unenrolled-takes | partner.go | 	if _, err := os.Stat(filepath.Join(dir, orgmachine.CertFile)); err != nil { | 	if false { | TestPartnerRefusals
+partner-older-unexplained | partner.go | 	case errors.Is(err, orgid.ErrPartnerReplay): | 	case false: | TestPartnerRefusals
+partner-rotation-unfollowed | ../../../../relay/org/orgenrol/crossorg.go | 		_, _, shown = ps.Take(orgid.Pin{ID: orgID}, *rm.Record, now()) | 		_ = shown | TestAVendorAsksAgainAfterTheCustomersRotation
+# A join code's scope (relay spec/codescope): machines add refuses a scope
+# outside its maker's before anything is signed and asks before it signs;
+# join refuses an ended code before the code's key signs; codes lists only
+# open codes; cancel refuses another machine's code before signing.
+code-scope-unchecked | admincode.go | 	if err := outside(st, m.OrgID(), o.id, ask, body); err != nil { | 	if err := outside(st, m.OrgID(), o.id, ask, body); false && err != nil { | TestMachinesAddRefusesAScopeOutsideItsMakers
+code-old-unnamed | scopedcode.go | 	case orglog.CodeOld: // it names the command itself, also to an issuer's answer | 	case "": | TestJoinRefusesAnOldCode
+code-rejoin-a-taken-name | scopedcode.go | 		again = fmt.Sprintf("%s-%d", name, i) | 		again = name + "-2"; if i > 2 { break } | TestJoinAgainNamesAFreeName
+code-part-unnamed | scopedcode.go | 		if one.Groups = []string{g}; st.CheckCode(id, one) != nil { | 		if one.Groups = []string{g}; false { | TestMachinesAddRefusesAScopeOutsideItsMakers
+code-unconfirmed | admincode.go | 		if err := ask.Confirm(made); err != nil { | 		if err := ask.Confirm(made); false && err != nil { | TestMachinesAddConfirmsBeforeSigning
+code-ended-joins | scopedcode.go | 		if !e.now().Before(c.Expires) { | 		if false { | TestJoinRefusalsNameTheNextCommand
+code-closed-listed | scopedcode.go | 		if c.Left() == 0 || !now.Before(c.Expires) { | 		if false { | TestMachinesCodesAndCancelByID
+code-cancel-anyones | scopedcode.go | 	if o.id != c.Maker && !admin { // the log's rule (orglog OpCodeCancel), said here before anything is signed | 	if o.id != c.Maker && !admin && false { | TestMachinesCodesAndCancelByID
+code-used-cancelled | scopedcode.go | 	case c.Spent >= c.Uses: | 	case false: | TestMachinesCodesAndCancelByID
+code-remove-unchecked | admincode.go | 	if st.CheckRemove(id, lm.Key) == nil { | 	if st.CheckRemove(id, lm.Key) == nil || st.Machines[id].Person == lm.Person { | TestMachinesRevokeNeedsThePower
+code-invite-names-none | peoplelog.go | 	inv := orglog.Invite{Key: k, Email: a.Person, Expires: b.e.now().Add(orgpki.InviteLife).UTC().Format(time.RFC3339), Groups: b.groups, May: orglog.Powers()} // the person's own machine: what its person may do, it may | 	inv := orglog.Invite{Key: k, Email: a.Person, Expires: b.e.now().Add(orgpki.InviteLife).UTC().Format(time.RFC3339), Groups: b.groups} | TestPeopleInviteJoinSetRemove
+code-status-powers-of-person | org.go | 			does := strings.ReplaceAll(mayText(m.May), " ", "") | 			does := "all" | TestStatusListsTheOrganisationsMachines
+# A remote renewal is compared with the last certificate the root signed for the issuer (relay spec/orgmove/OrgRenew.tla: log-only, damage-skipped).
+renew-log-only | renew.go | 	pins.Last = last | 	_ = last | TestRemoteRenewalComparesWithTheLastSigned
+renew-damage-ignored | renew.go | 	if cerr := pins.CheckRenewal(req, widen || err != nil); cerr != nil || err == nil || widen { | 	if cerr := pins.CheckRenewal(req, widen || err != nil); true { | TestRemoteRenewalWithADamagedRecord
+renew-change-unsaid | renew.go | 		diff = append(diff, gone+" no longer in it") | 		_ = gone | TestRemoteRenewalComparesWithTheLastSigned
+# A removal of a person whose invite is open cancels it in the member log (relay spec/rootheld/OneShotUse.tla cancel-ignored, at its writer).
+invite-cancel-unlogged | people.go | 	for _, id := range l.State().OpenInvites(person, now) { | 	for _, id := range []string(nil) { | TestPeopleRemoveCancelsTheOpenInvite
+invite-cancel-unlogged-by-an-admin | adminpeople.go | 	if a.Act == orgpki.PeopleCancel { // the member log first (people.do) | 	if false { | TestPeopleRemoveOnAnAdminsMachine
+# One approval of the root covers a person act and its entries in the member log.
+# The refusals on the way of the guide join-an-organisation.
+invite-for-a-member | people.go | 	if err != nil { // before a sign-in rule or a passphrase | 	if false { | TestPeopleRefusalsNameTheNextCommand
+stranger-removed | peoplelog.go | 	if a.Act == orgpki.PeopleRemove && !b.known(a.Person) { | 	if false { | TestPeopleRefusalsNameTheNextCommand
+allow-more-unsaid | access.go | 	saysMore(e.stderr, rules, g.rule, person, groups) | 	_ = rules | TestInviteAllowSaysWhatElseThePersonMayUse
+request-asks-twice | peoplelog.go | 	root, err := keys.OpenBatch(v.pins.RootLabel, v.pins.Root.PublicKey, q.what+" in organisation "+v.pins.OrgID, b.signatures(a)) | 	root, err := keys.OpenBatch(v.pins.RootLabel, v.pins.Root.PublicKey, q.what+" in organisation "+v.pins.OrgID, 1) | TestStatusNamesARoleAndKeyThatDisagree
+# A person act over the roster and the member log, typed or approved from the dashboard (relay spec/rootheld/RoleChange.tla
+# issuer-only, refusal-ends, any-copy; the order of the two; what the root cannot sign there refused first).
+request-issuer-only | peoplelog.go | 	if b.l == nil || a.Act == orgpki.PeopleCancel { | 	if true { | TestRequestReachesTheMemberLog
+role-refusal-ends | peoplelog.go | 	if err != nil && !c.already { | 	if err != nil { | TestStoppedPersonActIsFinishedByTheNextRun
+role-any-copy | peoplelog.go | 	if rerr := b.read(n); rerr != nil { | 	if rerr := b.read(min(n, 0)); rerr != nil { | TestDemotionWaitsForTheIssuersLog
+removal-refusal-bare | ../../../../relay/org/orgpki/people.go | 		return i.roster.removals[person], AlreadyRefused(i.refuse(e, person+" is not in the organisation: removed already")) | 		return Removal{}, i.refuse(e, person+" is not in the organisation: removed already") | TestStoppedPersonActIsFinishedByTheNextRun
+demote-issuer-first | peoplelog.go | 	if takes { // authority taken away: the log first, so a stop leaves less of it (and the log removes no one who holds an admin key) | 	if false { | TestDemotionTakesTheKeyFirst
+person-act-log-unread | peoplelog.go | 	if err := b.read(0); err != nil { | 	if err := b.read(0); false { | TestPersonActWithNoLogChangesNothing
+person-act-old-root | peoplelog.go | 	if id, err := orglog.KeyID(root); err != nil || l.State().Root != id { | 	if false { | TestPersonActByAnOldRootIsRefused
+person-act-old-head-after-a-move | peoplelog.go | 		b.v.head = st.Head | 		_ = st.Head | TestDemotionWaitsForTheIssuersLog
+promotion-of-a-spent-key | peoplelog.go | 	if len(gone) == 0 || len(roleOps(st, nil, person, orgpki.RoleMember)) > 0 || len(mayGetKey(st, nil, person)) > 0 { | 	if true { | TestPromotionNoMachineCanHoldIsRefusedFirst
+removal-start-unkept | peoplelog.go | 	if err != nil && !(begun && errors.Is(err, orgpki.ErrAlready)) { // begun before and all done since: its stamp is left | 	if err != nil || begun && false { | TestStoppedHostedRemovalAsksForTheStamp
+admin-removal-refusal-ends | adminpeople.go | 	if err != nil && !c.already || a.Act != orgpki.PeopleRemove { | 	if err != nil || a.Act != orgpki.PeopleRemove { | TestAdminsMachineFinishesARemoval
+status-leftover-key-unsaid | peoplelog.go | 		case p.Role != orgpki.RoleAdmin && len(with) > 0: | 		case false: | TestStatusNamesARoleAndKeyThatDisagree
+status-keyless-admin-unsaid | peoplelog.go | 		case p.Role == orgpki.RoleAdmin && len(with) == 0 && len(may) > 0: | 		case false: | TestStatusNamesAnAdminWithNoKey
+status-half-removed-unsaid | peoplelog.go | 		case p.Removed && (held || len(with) > 0): | 		case p.Removed && held && false: | TestRoleGaps
+leftover-key-unsaid | peoplelog.go | 	case role == orgpki.RoleMember: | 	case false: | TestStatusNamesARoleAndKeyThatDisagree
+request-removes-an-invited-person-for-good | peoplelog.go | 	if invitedOnly(e, person) { // an open invite is removed like a member: it is voided | 	if false { | TestRequestRemovesAnInvitedPerson
+stranger-removed-by-request | request.go | 		if !in && is != "invited" { | 		if false { | TestRequestToRemoveAStrangerIsRefused
+invite-since-the-move-unknown | people.go | 		return !in && len(st.OpenInvites(person, e.now())) > 0 | 		return !in && false | TestRemovalOfAPersonWhoJoinedAfterTheMove
+removal-known-by-the-old-roster | peoplelog.go | 	return in || st.RemovedPersons[person] | 	return in && false | TestRemovalOfAPersonWhoJoinedAfterTheMove
+# The numbers of the root's lists (relay spec/rootheld/RulesFloor.tla): the root's machine keeps each it signed, and signs above any it was shown.
+rules-not-recorded | access.go | 	noteRules(e.dir, sp) |  | TestTheRootsMachineKnowsWhatTheRootSigned
+version-not-recorded | ../transportcli/org_redate.go | 	noteVersion(filepath.Join(filepath.Dir(path), "machine"), b) | 	_ = noteVersion | TestTheRootsMachineKnowsWhatTheRootSigned
+rules-below-the-shown | access.go | 	v.next = max(v.policy.Number, ownNewest(e.dir).Rules) + 1 | 	v.next = v.policy.Number + 1 | TestTheRootCountsOnAboveAFalseNumber
+version-below-the-shown | delegate.go | 	} else if last = max(last, ownNewest(e.dir).Version); last >= number { | 	} else if last >= number { | TestTheRootCountsOnAboveAFalseNumber
+status-blind-to-numbers | checkpoint.go | 	if ahead != nil { | 	if false { | TestStatusSaysTheCheckpointIsAhead
+older-rules-as-unread | org.go | 	case err != nil && problem == "invalid": | 	case false && problem == "invalid": | TestMemberStatusSaysItsRulesAreOlder
+refused-checkpoint-unsaid | org.go | 	if err := m.Verifier().CheckpointFault(e.now()); err != nil { // no failure: its next session asks the relay for a newer one | 	if err := error(nil); err != nil { | TestMemberStatusSaysTheCheckpointIsRefused
+recovery-yes-with-files-here | recoverysafe.go | 	if here := recoveryHere(recOut, e); len(here) > 0 { | 	if here := recoveryHere(recOut, e); len(here) > 99 { | TestInitAsksWhetherTheRecoveryKeysAreSafe
+recovery-no-taken-as-yes | recoverysafe.go | 	if err != nil || !yes { | 	if err != nil || (!yes && false) { | TestInitAsksWhetherTheRecoveryKeysAreSafe
+recovery-lost-terminal-taken-as-yes | recoverysafe.go | 	if err != nil || !yes { | 	if (err != nil && false) || !yes { | TestRecoveryQuestionNeedsATerminal
+recovery-asked-with-no-terminal | recoverysafe.go | 	if e.confirm == nil || e.tty == nil || !e.tty() { | 	if e.confirm == nil { | TestRecoveryQuestionNeedsATerminal
+recovery-second-key-unseen | recoverysafe.go | 	return []string{k, k + ".2", old, old + ".2"} | 	return []string{k, k, old, old} | TestInitAsksWhetherTheRecoveryKeysAreSafe
+recovery-out-under-home-unseen | recoverysafe.go | 		places = append(places, abs, abs+".2") | 		places = append(places, places[0]) | TestRecoveryOutElsewhereIsSafe
+recovery-asked-without-the-root | org.go | 		if orgissuer.RootHere(e.dir) { | 		if true { | TestNoRecoveryQuestionWithoutTheRoot
+recovery-reminder-without-the-root | recoverysafe.go | 	if !orgissuer.Exists(dir) || !orgissuer.RootHere(dir) || orgissuer.RecoverySafe(dir) { | 	if !orgissuer.Exists(dir) || orgissuer.RecoverySafe(dir) { | TestNoRecoveryQuestionWithoutTheRoot
+first-rule-ended-unasked | access.go | 		if ok { | 		if ok || true { | TestInviteEndsTheFirstRule
+first-rule-end-unnamed | access.go | 		q += ", and remove the rule that lets every machine use every service" | 		q += "" | TestInviteEndsTheFirstRule
+first-rule-kept-after-yes | access.go | 		p.Rules = slices.DeleteFunc(slices.Clone(p.Rules), isEveryRule) | 		p.Rules = slices.Clone(p.Rules) | TestInviteEndsTheFirstRule
+invite-says-not-what-it-gives | people.go | 		saysAll(e, person, r.Groups) | 		_ = r | TestInviteEndsTheFirstRule
+# The recovery keys.
+swap-key-made-again | recoverykey.go | 	made := s.next == nil | 	made := true | TestRecoveryKeyGoesOnWhereItStopped
+swap-writes-over | recoverykey.go | 		if held, err := orgissuer.ReadKey(data, orgissuer.PEMRecovery); err != nil || keyID(held) != s.old { | 		if _, err := orgissuer.ReadKey(data, orgissuer.PEMRecovery); err != nil { | TestRecoveryKeyRefusals
+swap-one-hand-unsaid | recoverykey.go | 	if !k.Joint && len(k.RootChange.By) == 1 && k.RootChange.By[0] == keyID(keep) { | 	if false { | TestOldOrganisationTakesTheRuleOfTwo
+swap-no-checkpoint | recoverykey.go | 	if err := newCheckpoint(e, l, root, now); err != nil { | 	if err := error(nil); err != nil { | TestRecoveryKeyReplacesEither
+swap-rule-unasked | recoverykey.go | 		if err := confirmTwo(e, "nfltr org recovery-key --keep "+keepFile+" --yes"); err != nil { | 		if err := error(nil); err != nil { | TestOldOrganisationReplacesARecoveryKey
+rotate-second-not-found | recoverykey.go | 	if joint && (at[0] == nil || at[1] == nil) && len(files) == 1 && files[0] != "-" { | 	if false { | TestRecoveryKeyReplacesEither
+# A revoke that leaves the machine in the member log says so.
+revoke-log-unsaid | org.go | 	stillLogged(e, iss, name) |  | TestRevokeSaysTheMemberLogStillNamesTheMachine
+swap-earlier-key-deleted | recoverykey.go | 		if made { // MADE: an earlier run's may be in the member log already | 		if !s.recorded { | TestRecoveryKeyKeepsAnEarlierRunsKey
+swap-keeps-the-yes | recoverykey.go | 	if err := forgetRecoverySafe(e.dir); err != nil { // SAFE: before the log names the new key | 	if err := error(nil); err != nil { | TestReplacedRecoveryKeyTakesTheYesBack
+swap-resumed-keeps-the-yes | recoverykey.go | 	if err := forgetRecoverySafe(e.dir); err != nil { // SAFE: before the log names the new key | 	if err := error(nil); !s.recorded && forgetRecoverySafe(e.dir) != nil { | TestReplacedRecoveryKeyTakesTheYesBack
+recovery-new-file-unseen | recoverysafe.go | 		for _, f := range []string{p, p + newFile} { | 		for _, f := range []string{p} { | TestReplacedRecoveryKeyTakesTheYesBack
+# Access passed on: the pass of a command
+# ends with it, and allow changes a rule's number only when it is asked to.
+run-pass-stands | passes.go | 	if end := endRun(e, v, p); end != nil { | 	if end := error(nil); end != nil { | TestAccessPassedToACommand
+run-pass-stands-unstarted | passes.go | 		return errors.Join(err, endRun(e, v, p)) | 		return err | TestAccessPassedToACommand
+run-port-stays | passes.go | 	closePort() // no session on the pass is left when its revoke goes out | 	_ = closePort | TestAccessPassedToACommand
+run-exit-lost | passes.go | 		return commandExit(code) | 		return nil | TestAccessPassedToACommand
+revoke-not-to-the-issuer | passes.go | 	_, err = orgenrol.SendGrant(ctx, mb, v.pins.OrgID, *forIssuer, wait) | 	_ = mb | TestAccessPassedToAColleague
+allow-forgets-pass-on | access.go | 	r.Pass, r.Outside = was.Pass, was.Outside // a rule there is keeps what no flag names | 	_ = was.Outside | TestAccessAllowPassOn
+allow-second-rule | access.go | 	p.Rules = slices.DeleteFunc(slices.Clone(p.Rules), func(x orgid.Rule) bool { return x.Access() == r }) | 	p.Rules = slices.DeleteFunc(slices.Clone(p.Rules), func(x orgid.Rule) bool { return x == r }) | TestAccessAllowPassOn
+root-asks-without-pass-on | access.go | 		return fmt.Sprintf("Allow %s to use %s%s?", plainWho(r.Who), plainService(r.Where, r.Service), passWords(r)) | 		return fmt.Sprintf("Allow %s to use %s?", plainWho(r.Who), plainService(r.Where, r.Service)) | TestAccessAllowPassOn
+# A pass to another organisation (passvendor.go): nothing goes to a key whose
+# code nobody compared, and nothing is kept for a line that is not this machine's.
+vendor-code-unasked | passvendor.go | 	if err := sameCode(e, k, who, name, code); err != nil { | 	if err := error(nil); err != nil { _, _ = sameCode(e, k, who, name, code), who | TestAccessPassToAVendorRefusals
+vendor-code-any | passvendor.go | 		if plain(code) != plain(k.Code()) { | 		if plain(code) == "" { | TestAccessPassToAVendorRefusals
+vendor-untried | passvendor.go | 	if err := v.id.TryOutside(ask, k, now); err != nil { | 	if err := error(nil); err != nil { | TestAccessPassToAVendorRefusals
+vendor-refused-kept | passvendor.go | 		if err := v.id.ForgetGiven(p.ID, now); err != nil { | 		if err := error(nil); err != nil { | TestAPassTheIssuerRefusesIsNotKept
+vendor-line-untried | passvendor.go | 	if err := v.id.TryTake(line, e.now()); err != nil { // nothing is kept of an organisation for a line that is not this machine's | 	if err := error(nil); err != nil { | TestAccessPassedToAVendor
+command-of-the-own-service | passes.go | 		ask.Org = org // which RunPass refuses: never this organisation's own service of that name | 		_ = org | TestAccessPassedToAVendor
+vendor-holder-unnamed | passes.go | 		return outsider(e.dir, ":"+p.For, p.VOrg, "") | 		return p.For | TestAccessPassedToAVendor
+vendor-names-unlocked | vendorname.go | 	unlock, err = filelock.Lock(filepath.Join(dir, vendorNamesFile+".lock")) | 	unlock, err = filelock.Lock(filepath.Join(dir, fmt.Sprintf("%p", new(int)))) | TestVendorNamesTwoWriters
+vendor-names-kept-by-id | vendorname.go | 		if n.Name == "" { | 		if n.ID == "" { | TestVendorNamesAndIDsOnlyKnown
+invite-code-takes-a-ruled-name | people.go | 				slices.Contains(orgpki.RuleMachines(v.access), n) // RULED | 				false | TestInviteForARuleWrittenAhead
+invite-only-over-a-machine | people.go | 		return false // a machine of theirs got in, whatever the roster says of the invite | 		_ = person | TestRemovalOfAPersonTheRosterMisses
+# nfltr org init --json: the recovery keys' way off the machine (initsteps.go) and a first install (../updatecli).
+words-unchecked | initsteps.go | 	return right == 1 | 	return right >= 0 | TestInitJSONPutsTheKeysAway
+later-is-yes | initsteps.go | 			if err != nil || right == nil { | 			if err != nil { | TestInitJSONLater
+checked-removes-any | initsteps.go | 			continue // another key's file, or none: not ours to remove | 			_ = err | TestInitJSONFinishesTheRemoval
+words-checksum | recoverywords.go | 		if sum := sha256.Sum256(b[:ed25519.SeedSize]); sum[0] != b[ed25519.SeedSize] { | 		if sum := sha256.Sum256(b[:ed25519.SeedSize]); false && sum[0] != b[ed25519.SeedSize] { | TestRecoveryWordsSignAsTheFile
+# relay spec/rootheld/Leave.tla (nfltr people leave), and what a member is refused before one.
+leave-resign-blind | peopleleave.go | 			if len(o.others(me.Person)) > 0 { | 			if false { | TestPeopleLeave
+leave-out-is-an-error | peopleleave.go | 	if _, out := errors.AsType[notAdmitted](err); out { // a run before removed it and lost the answer, or an admin did | 	if false { | TestPeopleLeave
+leave-admin | peopleleave.go | 		if a.Person == me.Person { | 		if a.Person == "" { | TestPeopleLeaveRefusals
+leave-code-made-meanwhile | peopleleave.go | 			if stays = mayLeave(e, o.l.State(), m.OrgID(), o.id); stays != nil { | 			if false { | TestPeopleLeaveRefusals
+leave-code-of-another | peopleleave.go | 	if left != "" { | 	if false { | TestPeopleLeaveRefusals
+leave-issuer | peopleleave.go | 	if onRootMachine(e) { | 	if false { | TestPeopleLeaveRefusals
+member-sees-every-rule | access.go | 		if !slices.Contains(who, r.Who) { | 		if false { | TestMembersViews
+alone-says-nothing | recoverysafe.go | 	if err != nil || v.moved { | 	if err != nil || len(v.entries) > 0 { | TestAloneReminder
+receive-asks-a-member | move.go | 	if *root == "" { // a member checks the bundle against the root it holds | 	if false { | TestMoveReceiveChecksTheRootAMemberHolds
+member-hands-on-all | admincode.go | 	if known := len(issuing) > 0; known && !slices.Contains(issuing, defaultGroup) || !every && !slices.Contains(mine, defaultGroup) { | 	if known := len(issuing) > 0; known && !slices.Contains(issuing, defaultGroup) { | TestCodeGroupsAMemberHandsOn
+# groupmove.go: a move or a revoke approved from the dashboard writes the member log's entry (relay spec/onegroup).
+approved-not-logged | groupmove.go | 	for _, k := range a.keys { | 	for _, k := range a.keys[:0] { | TestApprovedMoveSurvivesTheRenewal
+move-by-order | groupmove.go | 	if a.log == nil { | 	if true { | TestApprovedMoveSurvivesTheRenewal
+revoke-not-logged | groupmove.go | 	if len(a.keys) == 0 { | 	if true { | TestApprovedRevokeReachesTheLog
+log-behind-not-awaited | groupmove.go | 		return len(a.keys) > 0 || m.Revoked, nil | 		return true, nil | TestApprovedRevokeWaitsForTheLog
+log-behind-from-the-start | groupmove.go | 		} else if began.After(end) { | 		} else if began = time.Now(); began.After(end) { | TestASlowReadingIsNotTheLastWord
+difference-not-shown | org.go | 	problems, warnings = append(problems, apart...), append(warnings, unfinished...) | 	warnings = append(warnings, unfinished...); _ = apart | TestStatusNamesWhatEndsADifference
+# The organisation's file (web/docs/guides/organisations.md): a field nobody
+# reads, a list that is empty where that could widen, the last admin gone, a
+# removal nobody typed, something applied that was not shown.
+orgfile-unknown-ignored | orgfile.go | 		if !slices.Contains(known, k.Value) { | 		if !slices.Contains(known, k.Value) && false { | TestOrgFileRefusals
+orgfile-newer-kind | orgfile.go | 			if v.Value == orgFileKind { | 			if strings.HasPrefix(v.Value, orgFileFormat) { | TestOrgFileRefusals
+orgfile-empty-list | orgfile.go | 	if err == nil && len(out) == 0 { | 	if err == nil && len(out) == 0 && false { | TestOrgFileRefusals
+orgfile-last-admin | orgfileplan.go | 	p.noAdmin = admins > 0 && left == 0 | 	p.noAdmin = admins > 0 && left == 0 && false | TestOrgFilePlan
+orgfile-self | orgfileplan.go | 			if now.Email == v.me { | 			if now.Email == v.me && false { | TestOrgFilePlan
+orgfile-prune-untyped | orgfilecmd.go | 	if want == "" && (got == "y" || got == "yes") || want != "" && got == strings.ToLower(want) { | 	if got == "y" || got == "yes" || want != "" && got == strings.ToLower(want) { | TestOrgFileExportDiffApply
+orgfile-prune-unasked | orgfilecmd.go | 		p := planOf(f, v, *prune) | 		p := planOf(f, v, *prune || true) | TestOrgFileExportDiffApply
+orgfile-moved-while-asked | orgfilecmd.go | 		} else if !reflect.DeepEqual(again, p) { | 		} else if !reflect.DeepEqual(again, p) && false { | TestOrgFileApplyAsksAgainWhenTheOrganisationMoved
+orgfile-moved-while-approved | orgfilecmd.go | 		if err == nil && reflect.DeepEqual(again, p) { | 		if err == nil { | TestOrgFileApplyAsksAgainWhenTheOrganisationMoved
+orgfile-gap-moved | orgfileplan.go | 	gaps := v.gaps() | 	gaps := v.gaps()[:0] | TestOrgFileNamesADifferenceOfRecordsAndLog
+orgfile-gap-at-once | orgfilecmd.go | 		return own || len(v.gaps()) == 0, err | 		return own || true, err | TestOrgFileAfterADashboardMoveAndRevoke
+bind-relay-said | relaylink.go | 	sig, err := signMessage(root, relayname.BindMessage(relay, orgID, a.Account)) | 	_, relay, _ = strings.Cut(a.Account, "@"); sig, err := signMessage(root, relayname.BindMessage(relay, orgID, a.Account)) | TestHostileRelayGetsNoSignatureForAnotherRelay
+bind-missing-unasked | resume.go | 	if err := api.Do(http.MethodGet, orgBindPath, nil, &a); err != nil || a.OrgID == nil || *a.OrgID != "" { | 	if err := api.Do(http.MethodGet, orgBindPath, nil, &a); err != nil || a.OrgID == nil || *a.OrgID == "" { | TestInitAgainBindsAnUnboundOrganisation

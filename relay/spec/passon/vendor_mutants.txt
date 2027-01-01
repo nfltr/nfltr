@@ -1,0 +1,35 @@
+# <mutant> <property> [cfg]: as in mutants.txt, of PassVendor.tla.
+# The relay lists too much, and the machine goes by it.
+relay-decides ChainHeld
+steps-unchecked ChainHeld
+# Leave to pass on to colleagues is not leave for outsiders.
+outside-by-colleagues-rule OutsideHeld PassVendorInside.cfg
+outside-switch-ignored OutsideHeld
+# A step to a key that claims another organisation.
+org-unchecked OrgHeld PassVendorClaims.cfg
+signer-org-unchecked OrgHeld PassVendorClaims.cfg
+leaves-again StaysOut PassVendorClaims.cfg
+own-key-as-outsider RemovedStays PassVendorClaims.cfg
+# A revoke: the customer's, an admin's, the engineer's for the colleague.
+giver-revoke-of-last-only RevokedEnds
+admin-revoke-ignored RevokedEnds
+engineer-revoke-ignored RevokedEnds
+anyone-revokes OnlyWithSay
+# The vendor removed the engineer.
+holder-loss-ignored LossEnds
+engineer-loss-ignored LossEnds
+vendor-refuses-only LossEnds
+# The vendor's root was replaced by both recovery keys.
+root-ignored RootEnds
+middle-root-ignored RootEnds
+vendor-refuses-only RootEnds
+middle-certificate-ignored SignerEnds
+# The relay keeps the vendor's word back.
+vendor-no-lapse BlindEnds
+# A stranger's chain makes the machine take up an organisation.
+takes-up-any NothingLeft
+# The customer's issuer lists too much, or a revoked pass.
+lists-unsigned ListHeld PassVendorClaims.cfg
+lists-revoked ListHeld
+lists-by-the-last-step ListHeld PassVendorClaims.cfg
+lists-removed ListHeld PassVendorClaims.cfg

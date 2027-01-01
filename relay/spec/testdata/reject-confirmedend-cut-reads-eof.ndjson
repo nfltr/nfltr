@@ -1,0 +1,6 @@
+{"ev":"Write","n":4}
+{"ev":"Read","n":4}
+{"ev":"Cut","x":"R"}
+{"ev":"Close"}
+{"ev":"EOF"}
+{"ev":"Closed","res":"error"}

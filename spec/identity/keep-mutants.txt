@@ -1,0 +1,16 @@
+# <mutant> <property>: TLC on Keep.cfg (an invariant) or KeepLive.cfg (a
+# property) with that Mutant must report <property> violated
+# (scripts/spec-identity.sh keep). Each is an incident.
+# 2026-11-18: one time.After across a 9.8 h sleep woke after the expiry.
+timer-not-rearmed-after-sleep KeptWithinBound
+# 2026-11-19: a failed renewal ended the renewer; the process ran on unrenewed.
+renew-failure-fatal KeptWithinBound
+renew-failure-fatal Renews
+# Gap 2: only nfltr up / serve kept the organisation credential.
+org-cred-unkept KeptWithinBound
+# The issuer served only by a foreground nfltr org serve.
+issuer-unserved IssuerServedWhileRunning
+# the access agent ran an old binary for days after nfltr update.
+update-no-restart RunsTheInstalledBinary
+# the orphan-process check: the job unloaded, its process left running.
+uninstall-leaves-process NoOrphan

@@ -1,0 +1,43 @@
+# The findings of semgrep that we accept: rule, file, hash of the line, the line.
+# Each group says why. A finding that is not here fails `make check-semgrep`.
+
+## a path inside an os.Root, which takes slashes on every system
+use-filepath-join xfer/apart.go 126c20a9d9a6e605  # err := root.Mkdir(path.Join(in, probed(free)), 0o700)
+use-filepath-join xfer/apart.go 38e31fec9f9f5478  # at := path.Join(stage, probeName)
+use-filepath-join xfer/apart.go 3b38a47d557ac3c1  # in := path.Join(at, strconv.Itoa(i))
+use-filepath-join xfer/apart.go 54b0d2044cd0e238  # if err := root.Mkdir(path.Join(in, probed(n)), 0o700); errors.Is(err, fs.ErrExis
+use-filepath-join xfer/apart.go 608c42046d97e6b2  # p := path.Join(f.path, n)
+use-filepath-join xfer/apart.go 9adb80e7252243c1  # if _, err := root.Lstat(path.Join(at, probed(n[1]))); err == nil {
+use-filepath-join xfer/apart.go 9b8086a62c1a636a  # _ = root.Remove(path.Join(at, probed(n[0])))
+use-filepath-join xfer/apart.go b63cc78d449299cb  # if err := root.Mkdir(path.Join(at, probed(n[0])), 0o700); err != nil {
+use-filepath-join xfer/lock.go d30e940537229d2e  # name := path.Join(stage, lockName)
+use-filepath-join xfer/names.go 0c93bbf6daacb050  # if err := root.Mkdir(path.Join(at, probed(StagePrefix)), 0o700); err != nil {
+use-filepath-join xfer/names.go 38e31fec9f9f5478  # at := path.Join(stage, probeName)
+use-filepath-join xfer/names.go 40dfe6bb9f55016d  # try := path.Join(at, "try")
+use-filepath-join xfer/names.go 4af4a8739e26488c  # p := path.Join(try, probed(a.name))
+use-filepath-join xfer/names.go 6457d6583b4f5a90  # } else if plain := path.Join(try, "a"); root.Mkdir(plain, 0o700) == nil { // the
+use-filepath-join xfer/names.go 88ce728ce94888c0  # _, err := root.Lstat(path.Join(at, probed(start)))
+use-filepath-join xfer/receive.go 33ede255411572b8  # _ = r.root.MkdirAll(path.Join(r.stage, d), r.dirMode())
+use-filepath-join xfer/receive.go 6a3768bda04a5eee  # _ = r.root.WriteFile(path.Join(r.stage, contentName), []byte(key), 0o600)
+use-filepath-join xfer/receive.go 80cc8f4df5c0d69c  # err := rename(r.root, path.Join(r.stage, top), top)
+use-filepath-join xfer/receive.go 84500a0ca301bf42  # if _, err := r.root.Lstat(path.Join(old, intentName)); !errors.Is(err, fs.ErrNot
+use-filepath-join xfer/receive.go 8d28360380426a85  # if b, err := r.root.ReadFile(path.Join(old, contentName)); err != nil || string(
+use-filepath-join xfer/receive.go a8b53d2e9cf33099  # b, err := root.ReadFile(path.Join(stage, intentName))
+use-filepath-join xfer/receive.go ee8a8a140f517f38  # _ = r.root.Rename(path.Join(old, n), path.Join(r.stage, n))
+use-filepath-join xfer/receive.go ee8a8a140f517f38  # _ = r.root.Rename(path.Join(old, n), path.Join(r.stage, n))
+use-filepath-join xfer/rename.go 258405701c7a5f25  # if err := root.Mkdir(path.Join(at, "d"), 0o700); err != nil {
+use-filepath-join xfer/rename.go 38e31fec9f9f5478  # at := path.Join(stage, probeName)
+use-filepath-join xfer/rename.go 6c85e61d7ea720af  # if err := root.WriteFile(path.Join(at, "f"), nil, 0o600); err != nil {
+use-filepath-join xfer/rename.go d65bfccee73978e8  # if err := move(root, path.Join(at, "d"), path.Join(at, "e")); err != nil {
+use-filepath-join xfer/rename.go d65bfccee73978e8  # if err := move(root, path.Join(at, "d"), path.Join(at, "e")); err != nil {
+use-filepath-join xfer/rename.go f29197d3cb068da3  # if err := move(root, path.Join(at, "f"), path.Join(at, "g")); err != nil {
+use-filepath-join xfer/rename.go f29197d3cb068da3  # if err := move(root, path.Join(at, "f"), path.Join(at, "g")); err != nil {
+use-filepath-join xfer/space.go 7699d0daacac5867  # if _, err := root.Lstat(path.Join(e.Name(), intentName)); err != nil {
+
+## a pointer to a local value handed to one system call, which has no safe form in the standard library
+use-of-unsafe-block xfer/direct_linux.go f90814468744cb42  # uintptr(unsafe.Pointer(unsafe.SliceData(p)))%dioAlign != 0 { // #nosec G103 -- t
+use-of-unsafe-block xfer/direct_linux.go f90814468744cb42  # uintptr(unsafe.Pointer(unsafe.SliceData(p)))%dioAlign != 0 { // #nosec G103 -- t
+
+## a test server or test helper: what it runs, writes and serves is the test's own
+incorrect-default-permission bench/many/main.go a2837da2b6abda30  # must(os.MkdirAll(d, 0o700))
+incorrect-default-permission xfer/xfertest/stopped.go 80374e9e87a05b7e  # if err := os.Mkdir(stage, 0o700); err != nil {

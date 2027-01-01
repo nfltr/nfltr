@@ -1,0 +1,6 @@
+{"d":259200,"ev":"req","id":"req-00000001","o":"o-x","svc":"web","t":1794225660,"where":"machine:crm","who":"person:bob@acme.com"}
+{"any":false,"ap":["bob@acme.com","alice@acme.com"],"by":"alice@acme.com","ev":"sign","id":"req-00000001","o":"o-x","sn":"629c00907294a996cb7113c39507d0a5","svc":"web","t":1794225660,"until":1794484860,"where":"machine:crm","who":"person:bob@acme.com"}
+{"ev":"revoke","o":"o-x","sn":"629c00907294a996cb7113c39507d0a5","t":1794225720}
+{"carried":[],"direct":["req-00000001"],"ev":"crl","next":1794312180,"num":2,"o":"o-x","rev":["629c00907294a996cb7113c39507d0a5"],"t":1794225780}
+{"cwho":"person:bob@acme.com","ev":"admit","next":1794312180,"num":2,"o":"o-x","ok":false,"rev":true,"sn":"629c00907294a996cb7113c39507d0a5","svc":"web","svcs":["web"],"t":1794225840,"u":-62135596800,"until":1794484860,"where":"machine:crm","who":"person:bob@acme.com","why":"revoked"}
+{"ev":"revoke","o":"o-x","sn":"629c00907294a996cb7113c39507d0a5","t":1794232980}

@@ -1,0 +1,319 @@
+(* Copyright 2026 nfltr *)
+(* SPDX-License-Identifier: Apache-2.0 *)
+(* phone_buffer.pv: a person's own computers keep files for their phone
+   (client/phonebuffer). README.md.
+
+   The phone signs an authorisation for one sender: its own sealing key, the
+   sender's key, the computer's address and key, and whether the computer
+   keeps a readable copy (BIND:pb.deposit). The sender takes only one that the
+   phone it paired with signed, opens a session to the computer named there
+   (BIND:pb.computer), proves its key as every paired device does
+   (inbox_grant.pv, BIND:ig.proof), and leaves an item: the bytes under a
+   fresh key, in parts that open only whole and in their places (BIND:pb.parts;
+   senc is all of them), and an envelope it signs (BIND:pb.item) with the key sealed to
+   the phone for this envelope only (BIND:pb.seal). The computer takes an item
+   only from the key the authorisation names (BIND:pb.sender), hands it only
+   to the key it is addressed to (BIND:pb.fetch), and deletes it only on a
+   receipt which that key signed for this item (BIND:pb.receipt), which the
+   phone signs only for the whole of it (BIND:pb.whole). For an item whose
+   sender was told of a readable copy the phone gives the item's key with it.
+   The phone may authorise a sender at any number of computers, each by an
+   authorisation of its own that names that one; here there are two. An item
+   names none: its sender may bring the same one to the next, and the receipt
+   ends it at both. What it says of a copy goes with it, so one whose sender was
+   told of none is released to no computer. The sender may ask a computer later
+   what became of an item, by its name: it hears that of its own items alone
+   (BIND:pb.ask), and that the phone has one from nobody but the phone, by the
+   receipt, which holds the phone's time too.
+
+   The attacker owns the network and the relay, holds the authorisations, the
+   computer's address, the items' names and every proof and receipt once it was
+   used, and is another sender that the phone authorised. With flag "computer"
+   it is the first computer in place of the honest one: it holds that key and
+   all that comes in; 3-5, 10, 11 and 14-15 are then of the second, which is honest.
+
+   Mutants:
+     deposit-unsigned   the sender takes any authorisation
+     any-computer       the sender does not compare the key that answers
+     bearer             the computer does not ask whose authorisation it is
+     no-challenge       a proof covers no challenge
+     any-fetch          whoever proves a key may fetch
+     seal-computer      the item's key is sealed to the computer
+     one-key            a sender has one key for all its items
+     item-unsigned      the phone takes an envelope that nobody signed (and ends
+                        there: what follows would not terminate)
+     release-all        the phone releases every item
+     receipt-unsigned   a receipt is only the item's name
+     receipt-unbound    a receipt does not name the item
+     ask-any            the computer answers whoever asks for an item
+     ask-unproved       it does not ask whose authorisation the question shows,
+                        and answers for the sender that this one names
+     done-on-word       the sender takes the item's name as a receipt *)
+
+set attacker = active.
+free c: channel.
+
+type skey. type pkey.
+fun pk(skey): pkey.
+fun sign(bitstring, skey): bitstring.
+reduc forall m: bitstring, k: skey; checksign(sign(m, k), pk(k)) = m.
+fun senc(bitstring, bitstring): bitstring.
+reduc forall m: bitstring, k: bitstring; sdec(senc(m, k), k) = m.
+(* HPKE: to a key, for one context *)
+fun hseal(bitstring, pkey, bitstring): bitstring.
+reduc forall m: bitstring, k: skey, i: bitstring; hopen(hseal(m, pk(k), i), k, i) = m.
+fun aenc(bitstring, pkey): bitstring.
+reduc forall m: bitstring, k: skey; adec(aenc(m, pk(k)), k) = m.
+fun h(bitstring): bitstring.
+
+const tDep, tItem, tRec, tProof, tChal, tPut, tGet, tDone, tAsk, tState, yes, no, void: bitstring.
+
+free skP: skey [private].   (* the phone *)
+free hkP: skey [private].   (* its sealing key *)
+free skS: skey [private].   (* the sender *)
+free skC: skey [private].   (* a computer *)
+free skD: skey [private].   (* another *)
+free skT: skey.             (* the attacker, as another sender *)
+free addrC: bitstring.
+free addrD: bitstring.
+free oneK: bitstring [private].
+
+event Authorised(pkey, bitstring).       (* sender, keep: the phone signed it *)
+event Told(bitstring).                   (* file: its sender read that a copy is kept, before it sent *)
+event Sent(bitstring).                   (* file *)
+event Left(bitstring).                   (* item: its sender made it *)
+event Opened(pkey).                      (* the sender hands an item to this key *)
+event Proved(pkey, bitstring).           (* key, challenge *)
+event Stored(pkey, bitstring, bitstring).(* key, item, challenge: the computer took it *)
+event Served(pkey, bitstring, bitstring).(* key, item, challenge: the computer handed it out *)
+event Got(bitstring).                    (* file: the phone has it, as the sender's *)
+event Confirmed(bitstring).              (* item: the phone signed that it has it whole *)
+event Released(bitstring).               (* file: the phone gave its key to the computer *)
+event Deleted(bitstring).                (* item: the computer deletes it *)
+event Heard(pkey, pkey, bitstring).      (* asker, sender, item: the computer said what became of it *)
+event Collected(bitstring).              (* item: its sender is told that the phone has it *)
+event Readable(bitstring).               (* file: the computer has a readable copy *)
+
+table items(bitstring, bitstring, bitstring, bitstring, pkey, bitstring). (* the computer's address, envelope, signature, bytes, addressee, keep *)
+
+letfun proofOver(a: bitstring, n: bitstring) = (tProof, a, n). (* NOT:no-challenge *)
+letfun proofOver(a: bitstring, n: bitstring) = (tProof, a). (* ONLY:no-challenge *)
+letfun sealTo() = pk(hkP). (* NOT:seal-computer *)
+letfun sealTo() = pk(skC). (* ONLY:seal-computer *)
+letfun receiptOver(id: bitstring, kept: bitstring, t: bitstring) = (tRec, id, kept, t). (* NOT:receipt-unbound *)
+letfun receiptOver(id: bitstring, kept: bitstring, t: bitstring) = (tRec, kept, t). (* ONLY:receipt-unbound *)
+
+(* The phone authorises s at the computer of key ck; everybody may have a copy. *)
+let Authorise(s: pkey, a: bitstring, ck: pkey, keep: bitstring) =
+  event Authorised(s, keep);
+  out(c, (tDep, pk(skP), pk(hkP), s, a, ck, keep));
+  out(c, sign((tDep, pk(skP), pk(hkP), s, a, ck, keep), skP)).
+
+(* The sender's session, and the receipt it hears of later from anybody. *)
+let SenderPut(ik: pkey, a: bitstring, dep: bitstring, dsg: bitstring, env: bitstring, esg: bitstring, ct: bitstring, f: bitstring, id: bitstring) =
+  event Sent(f);
+  event Left(id);
+  out(c, id);
+  event Opened(ik);
+  new k: bitstring;
+  out(c, aenc(k, ik));
+  in(c, e: bitstring);
+  let (=tChal, n: bitstring) = sdec(e, k) in
+  event Proved(pk(skS), n);
+  let p = sign(proofOver(a, n), skS) in
+  out(c, p);
+  out(c, senc((pk(skS), p), k));
+  out(c, senc((tPut, dep, dsg, env, esg, ct), k));
+  out(c, senc((tAsk, dep, dsg, id), k));
+  in(c, (r: bitstring, t: bitstring));
+  if r = id then event Collected(id) else (* ONLY:done-on-word *)
+  if r = id then (* ONLY:receipt-unsigned *)
+  let (kept: bitstring) = checksign(r, pk(skP)) in (* NOT:receipt-unsigned *)
+  if kept = receiptOver(id, no, t) || kept = receiptOver(id, yes, t) then (* NOT:receipt-unsigned *)
+  event Collected(id).
+
+(* The next computer gets the same item. *)
+let SenderNext(env: bitstring, esg: bitstring, ct: bitstring, f: bitstring, id: bitstring) =
+  in(c, (dep: bitstring, dsg: bitstring, ik: pkey));
+  if checksign(dsg, pk(skP)) = dep then (* NOT:deposit-unsigned *)
+  let (=tDep, =pk(skP), hk: pkey, =pk(skS), a: bitstring, ck: pkey, keep: bitstring) = dep in
+  if ik = ck then (* NOT:any-computer *)
+  SenderPut(ik, a, dep, dsg, env, esg, ct, f, id).
+
+(* The sender. ik is the key that answers at the address. *)
+let Sender =
+  in(c, (dep: bitstring, dsg: bitstring, ik: pkey));
+  if checksign(dsg, pk(skP)) = dep then (* NOT:deposit-unsigned *)
+  let (=tDep, =pk(skP), hk: pkey, =pk(skS), a: bitstring, ck: pkey, keep: bitstring) = dep in
+  if ik = ck then (* NOT:any-computer *)
+  new f: bitstring;
+  new kf: bitstring; (* NOT:one-key *)
+  let kf = oneK in (* ONLY:one-key *)
+  let ct = senc(f, kf) in
+  let info = (tItem, pk(skP), pk(skS), h(ct), keep) in
+  let env = (info, hseal(kf, hk, info)) in (* NOT:seal-computer *)
+  let env = (info, hseal(kf, sealTo(), info)) in (* ONLY:seal-computer *)
+  let esg = sign(env, skS) in
+  let id = h((env, esg)) in
+  (if keep = yes then event Told(f); (SenderPut(ik, a, dep, dsg, env, esg, ct, f, id) | SenderNext(env, esg, ct, f, id))
+   else (SenderPut(ik, a, dep, dsg, env, esg, ct, f, id) | SenderNext(env, esg, ct, f, id))).
+
+(* An item under an authorisation that names its sender. *)
+let Put(own: skey, a: bitstring, k: bitstring, x: pkey, n: bitstring, q: bitstring) =
+  let (=tPut, dep: bitstring, dsg: bitstring, env: bitstring, esg: bitstring, ct: bitstring) = q in
+  if checksign(dsg, pk(skP)) = dep then
+  let (=tDep, to: pkey, hk: pkey, s: pkey, =a, =pk(own), keep: bitstring) = dep in
+  if s = x then (* NOT:bearer *)
+  let (info: bitstring, sk: bitstring) = env in
+  let (=tItem, =to, from: pkey, =h(ct), =keep) = info in
+  if from = x then (* NOT:bearer *)
+  if checksign(esg, from) = env then
+  event Stored(x, h((env, esg)), n);
+  insert items(a, env, esg, ct, to, keep).
+
+let Get(a: bitstring, k: bitstring, x: pkey, n: bitstring, q: bitstring) =
+  if q = tGet then
+  get items(=a, env, esg, ct, to, keep) in
+  if to = x then (* NOT:any-fetch *)
+  event Served(x, h((env, esg)), n);
+  out(c, senc((env, esg, ct), k)).
+
+let Done(a: bitstring, k: bitstring, x: pkey, q: bitstring) =
+  let (=tDone, id: bitstring, r: bitstring, t: bitstring, kf: bitstring) = q in
+  get items(=a, env, esg, ct, to, keep) in
+  if id = h((env, esg)) then
+  let said: bitstring = checksign(r, to) in (* NOT:receipt-unsigned *)
+  if said = receiptOver(id, no, t) || said = receiptOver(id, yes, t) then (* NOT:receipt-unsigned *)
+  if r = id then (* ONLY:receipt-unsigned *)
+  event Deleted(id);
+  if keep = yes then
+  let f: bitstring = sdec(ct, kf) in
+  event Readable(f).
+
+(* What became of an item, to its sender under an authorisation that names it.
+   The answer to all else is one that says nothing. *)
+let Ask(own: skey, a: bitstring, k: bitstring, x: pkey, q: bitstring) =
+  let (=tAsk, dep: bitstring, dsg: bitstring, id: bitstring) = q in
+  if checksign(dsg, pk(skP)) = dep then
+  let (=tDep, to: pkey, hk: pkey, s: pkey, =a, =pk(own), keep: bitstring) = dep in
+  if s = x then (* NOT:ask-unproved *)
+  get items(=a, env, esg, ct, =to, keep2) in
+  if id = h((env, esg)) then
+  let ((=tItem, =to, from: pkey, hc: bitstring, keep3: bitstring), sk: bitstring) = env in
+  if from = s then (* NOT:ask-any *)
+  event Heard(x, from, id);
+  out(c, senc((tState, id), k)).
+
+(* A computer: a session with a device that proves its key x, then one of
+   the four things it may ask. *)
+let Computer(own: skey, a: bitstring) =
+  in(c, ek: bitstring);
+  let k: bitstring = adec(ek, own) in
+  new n: bitstring;
+  out(c, senc((tChal, n), k));
+  in(c, e: bitstring);
+  let (x: pkey, p: bitstring) = sdec(e, k) in
+  if checksign(p, x) = proofOver(a, n) then
+  in(c, e2: bitstring);
+  let q: bitstring = sdec(e2, k) in
+  (Put(own, a, k, x, n, q) | Get(a, k, x, n, q) | Done(a, k, x, q) | Ask(own, a, k, x, q)).
+
+(* The receipt, in a session of its own as after a restart. *)
+let PhoneDone(ck: pkey, a: bitstring, id: bitstring, kept: bitstring, kf: bitstring) =
+  in(c, t: bitstring);
+  let r = sign(receiptOver(id, kept, t), skP) in
+  out(c, r);
+  let r = id in (* ONLY:receipt-unsigned *)
+  new k: bitstring;
+  out(c, aenc(k, ck));
+  in(c, e: bitstring);
+  let (=tChal, n: bitstring) = sdec(e, k) in
+  event Proved(pk(skP), n);
+  let p = sign(proofOver(a, n), skP) in
+  out(c, p);
+  out(c, senc((pk(skP), p), k));
+  out(c, senc((tDone, id, r, t, kf), k)).
+
+(* What it asks the computer of key ck. *)
+let Phone(ck: pkey, a: bitstring) =
+  new k: bitstring;
+  out(c, aenc(k, ck));
+  in(c, e: bitstring);
+  let (=tChal, n: bitstring) = sdec(e, k) in
+  event Proved(pk(skP), n);
+  let p = sign(proofOver(a, n), skP) in
+  out(c, p);
+  out(c, senc((pk(skP), p), k));
+  out(c, senc(tGet, k));
+  in(c, e2: bitstring);
+  let (env: bitstring, esg: bitstring, ct: bitstring) = sdec(e2, k) in
+  if checksign(esg, pk(skS)) = env then (* NOT:item-unsigned *)
+  let (info: bitstring, sk: bitstring) = env in
+  let (=tItem, =pk(skP), =pk(skS), =h(ct), keep: bitstring) = info in
+  let kf: bitstring = hopen(sk, hkP, info) in (* NOT:seal-computer *)
+  let kf: bitstring = hopen(sk, skC, info) in (* ONLY:seal-computer *)
+  let f: bitstring = sdec(ct, kf) in
+  let id = h((env, esg)) in
+  event Got(f);
+  if id = void then (* ONLY:item-unsigned *)
+  event Confirmed(id);
+  let keep = yes in (* ONLY:release-all *)
+  (if keep = yes then
+     event Released(f);
+     PhoneDone(ck, a, id, yes, kf)
+   else PhoneDone(ck, a, id, no, void)).
+
+(* 1. nobody, the computer included, reads a file whose key the phone did not
+   release, whatever other keys it released *)
+(* expect true *)
+query f: bitstring; attacker(f) && event(Sent(f)) ==> event(Released(f)).
+(* 2. a stranger reads none at all; with "computer" it reads a released one *)
+(* expect true *)
+query f: bitstring; attacker(f) && event(Sent(f)).
+(* 3. the computer hands an item only to the phone, once for each proof the
+   phone made for this session *)
+(* expect true *)
+query x: pkey, i: bitstring, n: bitstring; inj-event(Served(x, i, n)) ==> x = pk(skP) && inj-event(Proved(pk(skP), n)).
+(* 4. it takes an item only from a sender the phone authorised, which made
+   that item and proved its key in this session (skT is the attacker's) *)
+(* expect true *)
+query x: pkey, i: bitstring, n: bitstring, w: bitstring; event(Stored(x, i, n)) ==> event(Authorised(x, w)) && (x = pk(skT) || x = pk(skS) && event(Left(i)) && event(Proved(x, n))).
+(* 5. it deletes only what the phone confirmed *)
+(* expect true *)
+query i: bitstring; event(Deleted(i)) ==> event(Confirmed(i)).
+(* 6. the sender is told so by nobody but the phone, the computer included *)
+(* expect true *)
+query i: bitstring; event(Collected(i)) ==> event(Confirmed(i)).
+(* 7. what the phone takes as the sender's, the sender sent *)
+(* expect true *)
+query f: bitstring; event(Got(f)) ==> event(Sent(f)).
+(* 8. only a file whose sender was told so before is released *)
+(* expect true *)
+query f: bitstring; event(Released(f)) ==> event(Told(f)).
+(* 9. the sender hands an item only to a computer the phone named *)
+(* expect true *)
+query x: pkey; event(Opened(x)) ==> x = pk(skC) || x = pk(skD).
+(* 10. the computer says what became of an item to its sender alone *)
+(* expect true *)
+query x: pkey, s: pkey, i: bitstring; event(Heard(x, s, i)) ==> x = s.
+(* 11-15. witnesses: an item stored, fetched, told as collected, read by the
+   computer, and asked for *)
+(* expect false *)
+query x: pkey, i: bitstring, n: bitstring; event(Stored(x, i, n)).
+(* expect false *)
+query f: bitstring; event(Got(f)).
+(* expect false *)
+query i: bitstring; event(Collected(i)).
+(* expect false *)
+query f: bitstring; event(Readable(f)).
+(* expect false *)
+query i: bitstring; event(Heard(pk(skS), pk(skS), i)).
+
+process
+  out(c, pk(skP)); out(c, pk(hkP)); out(c, pk(skS)); out(c, pk(skC)); out(c, pk(skD));
+  out(c, skC); (* ONLY:computer *)
+  ( !Authorise(pk(skS), addrC, pk(skC), yes) | !Authorise(pk(skS), addrC, pk(skC), no) | !Authorise(pk(skT), addrC, pk(skC), yes)
+  | !Authorise(pk(skS), addrD, pk(skD), yes) | !Authorise(pk(skS), addrD, pk(skD), no)
+  | !Computer(skC, addrC) (* NOT:computer *)
+  | !Computer(skD, addrD)
+  | !Sender | !Phone(pk(skC), addrC) | !Phone(pk(skD), addrD) )

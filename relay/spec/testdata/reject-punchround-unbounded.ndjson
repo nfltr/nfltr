@@ -1,0 +1,14 @@
+{"ev":"Up"}
+{"ev":"Start","att":1,"early":false}
+{"ev":"Sync","rtt_us":400}
+{"ev":"Dial","rtt_us":400,"wait_us":200,"since_us":201}
+{"ev":"NoAnswer","reason":"no_answer"}
+{"ev":"Start","att":2,"early":false}
+{"ev":"Sync","rtt_us":400}
+{"ev":"Dial","rtt_us":400,"wait_us":200,"since_us":201}
+{"ev":"NoAnswer","reason":"no_answer"}
+{"ev":"Start","att":3,"early":false}
+{"ev":"Sync","rtt_us":400}
+{"ev":"Dial","rtt_us":400,"wait_us":200,"since_us":201}
+{"ev":"NoAnswer","reason":"no_answer"}
+{"ev":"Start","att":4,"early":false}

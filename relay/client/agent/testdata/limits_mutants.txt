@@ -1,0 +1,51 @@
+# Mutants of what a visitor may make the agent hold (limits.go,
+# e2ee_visitor.go). Each line: <mutant> | <file> | <exact line> |
+# <replacement> | <test that must fail>. scripts/go-mutants.sh; make
+# test-go-mutants.
+head-unbounded | e2ee_visitor.go | 	if h.read >= maxRequestHead { | 	if false { | TestE2EEStreamRequestHeadBound
+head-charge-kept | e2ee_visitor.go | 		requestHeads.give(h.source, h.charged) | 		_ = h.source | TestE2EEStreamRequestHeadBound
+idle-unbounded | e2ee_visitor.go | 	if p.owed == 0 || p.untracked.Load() { | 	if false { | TestE2EEStreamEndsAQuietVisitor
+idle-while-owed | e2ee_visitor.go | 	if p.owed == 0 || p.untracked.Load() { | 	if true { | TestE2EEStreamKeepsSessionsInUse
+body-stall-unbounded | e2ee_visitor.go | 	_ = b.conn.SetReadDeadline(time.Now().Add(bodyStallTimeout)) | 	_ = b.conn | TestE2EEStreamEndsAQuietVisitor
+body-bound-outlives-it | e2ee_session.go | 		_ = client.SetReadDeadline(time.Time{}) | 		_ = client | TestE2EEStreamEndsAQuietVisitor
+gone-ignored | e2ee_session.go | 		backend.visitorGone() | 		_ = backend | TestE2EEStreamEndsAQuietVisitor
+gone-cuts-a-slow-response | e2ee_visitor.go | 	if r.gone.Load() { | 	if false { | TestE2EEStreamHalfClosedVisitorGetsASlowResponse
+last-gone-ignored | e2ee_session.go | 		watch.visitorGone() | 		_ = watch | TestHostileE2EELastRequestEndsWithItsVisitor
+last-gone-cuts-a-slow-response | e2ee_visitor.go | 		w.timer.Stop() | 		_ = w.timer | TestE2EEStreamHalfClosedVisitorGetsASlowResponse
+gone-before-an-answer | e2ee_visitor.go | 			backend.visitorGone() | 			_ = backend | TestE2EEStreamEndsAQuietVisitor
+early-frame-lost | e2ee_visitor.go | 	backend.visitorHere() // the next read finds the end again | 	_, _ = br.Discard(br.Buffered()) | TestE2EEStreamKeepsSessionsInUse
+rewrites-unbounded | limits.go | 	if b.total+n > b.max || has > 0 && has+n > b.ofSource { | 	if false { | TestHostileSlowReadersHoldRewrittenBodies
+rewrites-never-given-back | limits.go | 		rb.large.give(source, large) | 		_ = large | TestRewriteBudgetNeverCutsABody
+large-costs-pages | limits.go | 	pool := rb.small | 	pool := rb.large | TestRewriteBudgetNeverCutsABody
+slots-one-visitor-takes-all | request_slots.go | 	case source != "" && r.bySource[source] >= r.ofSource: | 	case false: | TestStalledUploadsOfOneVisitorLeaveSlots
+slots-unbounded | request_slots.go | 	case r.running >= r.limit: | 	case false: | TestRequestSlots
+slot-never-given-back | request_slots.go | 	r.running-- | 	_ = r.running | TestProcessStreamFullSlotsDoNotHoldTheReceiveLoop
+refusals-logged-each | request_slots.go | 	if now := time.Now(); r.logged.IsZero() || now.Sub(r.logged) >= refusalLogEvery { | 	if now := time.Now(); true { | TestRequestSlots
+no-retry-after | request_slots.go | 	resp.Response.Headers["Retry-After"] = &pb.HeaderValueList{HeaderValues: []string{refusedRetryAfter}} | 	_ = refusedRetryAfter | TestStalledUploadsOfOneVisitorLeaveSlots
+upload-stall-unbounded | request_slots.go | 		b.stalled.Store(true) | 		return | TestHostileStalledUploadsStarveTheAgentsRequests
+upload-stall-over-the-whole-body | request_slots.go | 	b.timer.Reset(bodyStallTimeout) | 	_ = b.timer.Reset | TestStalledUploadsOfOneVisitorLeaveSlots
+ack-unbounded | run.go | 	if !upgraded && acks != nil && i >= chunking.ResponseWindow { | 	if false { | TestSlowTransfersKeepTheirSlots
+open-unbounded | direct_server.go | 	_ = s.SetReadDeadline(time.Now().Add(e2eeHeaderTimeout)) | 	_ = s | TestHostileDirectStreamWithoutOpenIsBounded
+open-bound-outlives-it | direct_server.go | 		err = s.SetReadDeadline(time.Time{}) | 		err = nil | TestQuietDirectSessionGoesOn
+fresh-asked-twice | agent_link.go | 	z.fresh[kind] = true | 	z.fresh[""] = false | TestHostileFreshConnectionsAreBounded
+fresh-unbounded | agent_link.go | 	if z.ctx.Err() != nil || z.dial.Data == nil || z.fresh[kind] || len(z.fresh) >= maxFreshConns || len(kind) > maxFreshKind { | 	if z.ctx.Err() != nil || z.dial.Data == nil || z.fresh[kind] || len(kind) > maxFreshKind { | TestFreshConnectionsHeld
+fresh-never-given-back | agent_link.go | 		delete(z.fresh, kind) | 		_ = kind | TestFreshConnectionsHeld
+unadmitted-unbounded | session_plan.go | 	if err == nil && p.admits() && targets.admission != nil { | 	if err == nil && p.admits() && targets.admission != nil && false { | TestUnadmittedSessionsAreBounded
+unadmitted-kinds-missed | session_plan.go | 	case sessionE2EETCP, sessionNF1, sessionNF1Direct, sessionDirect: | 	case sessionNF1, sessionNF1Direct, sessionDirect: | TestRelayCannotHoldUnboundedUnadmittedSessions
+unadmitted-per-stream | tcp.go | 		targets.admission = newSessionAdmission(logger) // one of all its streams and its agent link | 		_ = targets.admission | TestTunnelSharesTheUnadmittedBound
+unadmitted-place-kept | tcp.go | 	defer p.held.release() | 	_ = p.held | TestUnadmittedSessionsAreBounded
+unadmitted-link-place-kept | session_plan.go | 	defer p.held.release() | 	_ = p.held | TestAdmittedSessionLeavesItsPlace
+admitted-keeps-its-place | session_plan.go | 	p.held.release() // only an admitted session dials | 	_ = p.held | TestAdmittedSessionLeavesItsPlace
+unadmitted-refusals-logged-each | session_plan.go | 	if refusalReason(err) == relayv1.ErrorReason_ERROR_REASON_LIMIT_EXCEEDED { | 	if false { | TestUnadmittedSessionsAreBounded
+unadmitted-bytes-unbounded | tcp.go | 	if c == nil || c.held.take(n) { | 	if c == nil || c.held.take(n) || true { | TestUnadmittedSessionsBytesAreBounded
+unadmitted-over-ends-cleanly | tcp.go | 			_ = t.send(&pb.TCPData{SessionId: c.id, Close: true, Abort: true, AbortReason: int32(relayv1.ErrorReason_ERROR_REASON_LIMIT_EXCEEDED)}) | 			_ = t.send(&pb.TCPData{SessionId: c.id, Close: true}) | TestUnadmittedSessionsBytesAreBounded
+unadmitted-read-bytes-kept | session_admission.go | 		u.a.bytes.give(u.source, int64(n)) | 		_ = u.source | TestUnadmittedChargeIsGivenBack
+unadmitted-read-not-told | tcp_session_conn.go | 		c.held.read(len(data)) | 		_ = c.held | TestUnadmittedReadIsGivenBack
+admitted-bytes-kept | session_admission.go | 		u.a.bytes.give(u.source, u.unread) | 		_ = u.unread | TestUnadmittedChargeIsGivenBack
+# The forwarded headers the agent sets where it ends the visitor's TLS (e2ee_session.go).
+edge-underscores-kept | e2ee_session.go | 		if strings.Contains(k, "_") && slices.Contains(edgeProxyHeaders, textproto.CanonicalMIMEHeaderKey(strings.ReplaceAll(k, "_", "-"))) { | 		if false && slices.Contains(edgeProxyHeaders, textproto.CanonicalMIMEHeaderKey(strings.ReplaceAll(k, "_", "-"))) { | TestE2EEEdgeSpellingsAndConnection
+edge-connection-names-kept | e2ee_session.go | 				h.Del(sf) | 				connection = append(connection, sf) | TestE2EEEdgeSpellingsAndConnection
+# http_tunnel.go: a page that is rewritten is never answered in parts.
+page-part-kept | http_tunnel.go | 		if err != nil || changed || unknown { | 		if _ = changed; err != nil || unknown { | TestARewrittenPageIsNeverAnsweredInParts
+page-part-unknown | http_tunnel.go | 		if err != nil || changed || unknown { | 		if _ = unknown; err != nil || changed { | TestAPartOfAPageWithNoRoomToRewrite
+page-if-range-kept | http_tunnel.go | 		req.Header.Del("Range") | 		_ = req.Header | TestARewrittenPageIsNeverAnsweredInParts

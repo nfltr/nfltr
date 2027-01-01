@@ -1,0 +1,356 @@
+relay/client/knock/knock.go: const Path = "/k/v1/"
+relay/client/knock/knock.go: type RID = [16]byte
+relay/client/knock/knock.go: type Contact = [16]byte
+relay/client/knock/knock.go: type Token struct { Type string Value []byte }
+relay/client/knock/knock.go: var ErrProof
+relay/client/knock/knock.go: var ErrNoShare
+relay/client/knock/knock.go: var ErrGone
+relay/client/knock/knock.go: var ErrBusy
+relay/client/knock/knock.go: var ErrFull
+relay/client/knock/knock.go: var ErrToken
+relay/client/knock/knock.go: var ErrPass
+relay/client/knock/knock.go: var ErrSlow
+relay/client/knock/knock.go: var ErrSourceFull
+relay/client/knock/knock.go: var ErrUpdate
+relay/client/knock/knock.go: type Client struct { Base string HTTP *http.Client }
+relay/client/knock/knock.go: func (c *Client) Park(ctx context.Context, rid RID, proof []byte, token Token, pass []byte) error
+relay/client/knock/knock.go: func (c *Client) Knock(ctx context.Context, rid RID) (Contact, time.Time, error)
+relay/client/knock/knock.go: func (c *Client) Wait(ctx context.Context, rid RID, ct Contact) error
+relay/client/knock/knock.go: func (c *Client) Pending(ctx context.Context, rid RID, proof []byte) ([]Contact, error)
+relay/client/knock/knock.go: func (c *Client) Answer(ctx context.Context, rid RID, proof []byte, ct Contact) error
+relay/client/knock/knock.go: func (c *Client) Revoke(ctx context.Context, rid RID, proof []byte) error
+relaycore/core/knock/knock.go: type RID = [agentservices.RIDSize]byte
+relaycore/core/knock/knock.go: type Contact = [16]byte
+relaycore/core/knock/knock.go: type Pusher interface { Push(ctx context.Context, token Token) error }
+relaycore/core/knock/knock.go: type Token struct { Type string Value []byte }
+relaycore/core/knock/knock.go: var TokenTypes
+relaycore/core/knock/knock.go: type Settings struct { TTL time.Duration ParkTTL time.Duration PlusParkTTL time.Duration Cap int Shares int Token int PerSource int SourceRate float64 SourceBurst int Sources int }
+relaycore/core/knock/knock.go: var DefaultSettings
+relaycore/core/knock/knock.go: var ErrProof
+relaycore/core/knock/knock.go: var ErrNoShare
+relaycore/core/knock/knock.go: var ErrBusy
+relaycore/core/knock/knock.go: var ErrFull
+relaycore/core/knock/knock.go: var ErrGone
+relaycore/core/knock/knock.go: var ErrToken
+relaycore/core/knock/knock.go: var ErrPass
+relaycore/core/knock/knock.go: var ErrSlow
+relaycore/core/knock/knock.go: var ErrSourceFull
+relaycore/core/knock/knock.go: var ErrUpdate
+relaycore/core/knock/knock.go: type Store struct { Passes *pluspass.Verifier Source func(*http.Request) netip.Addr }
+relaycore/core/knock/knock.go: func New(s Settings, hosts []string, push Pusher) *Store
+relaycore/core/knock/knock.go: func (st *Store) Park(ctx context.Context, src netip.Addr, rid RID, proof []byte, token Token, pass []byte) error
+relaycore/core/knock/knock.go: func (st *Store) Knock(ctx context.Context, src netip.Addr, rid RID, c Contact) (time.Time, error)
+relaycore/core/knock/knock.go: func (st *Store) Wait(ctx context.Context, rid RID, c Contact) error
+relaycore/core/knock/knock.go: func (st *Store) Pending(rid RID, proof []byte) ([]Contact, error)
+relaycore/core/knock/knock.go: func (st *Store) Answer(rid RID, proof []byte, c Contact) error
+relaycore/core/knock/knock.go: func (st *Store) Revoke(rid RID, proof []byte) error
+relaycore/core/knock/serve.go: const Path = "/k/v1/"
+relaycore/core/knock/serve.go: var Hold
+relaycore/core/knock/serve.go: func (st *Store) ServeHTTP(w http.ResponseWriter, r *http.Request)
+relaycore/core/knock/serve.go: type Client struct { Base string HTTP *http.Client }
+relaycore/core/knock/serve.go: func (c *Client) Park(ctx context.Context, rid RID, proof []byte, token Token, pass []byte) error
+relaycore/core/knock/serve.go: func (c *Client) Knock(ctx context.Context, rid RID) (Contact, time.Time, error)
+relaycore/core/knock/serve.go: func (c *Client) Wait(ctx context.Context, rid RID, ct Contact) error
+relaycore/core/knock/serve.go: func (c *Client) Pending(ctx context.Context, rid RID, proof []byte) ([]Contact, error)
+relaycore/core/knock/serve.go: func (c *Client) Answer(ctx context.Context, rid RID, proof []byte, ct Contact) error
+relaycore/core/knock/serve.go: func (c *Client) Revoke(ctx context.Context, rid RID, proof []byte) error
+relaycore/core/nf1anon/limits.go: const SourceFrameBytes = 32 << 20
+relaycore/core/nf1anon/limits.go: func (r *Registry) Frames(agentID string) *Frames
+relaycore/core/nf1anon/limits.go: type Frames struct { }
+relaycore/core/nf1anon/limits.go: func (f *Frames) Hold(n int) error
+relaycore/core/nf1anon/limits.go: func (f *Frames) Release(n int)
+relaycore/core/nf1anon/month.go: func MonthBudget(now func() time.Time) (*anonshare.Month, error)
+relaycore/core/nf1anon/nf1anon.go: const Provider = "nf1anon"
+relaycore/core/nf1anon/nf1anon.go: func AgentID(rid [agentservices.RIDSize]byte) string
+relaycore/core/nf1anon/nf1anon.go: func IsAgent(agentID string) bool
+relaycore/core/nf1anon/nf1anon.go: const Reason = relayv1.ErrorReason_ERROR_REASON_ACCOUNT_REQUIRED
+relaycore/core/nf1anon/nf1anon.go: const Msg = "nf1: no direct path formed, and this address has no account behind it: relaying needs the serving side's nfltr account"
+relaycore/core/nf1anon/nf1anon.go: type Settings struct { Enabled bool Lifetime time.Duration LegBytes int64 LegTime time.Duration BucketBytes int BucketRate float64 Max int SourceMax int SourceRate float64 SourceBurst int Parked ParkedSettings Share anonshare.Limits Box int64 }
+relaycore/core/nf1anon/nf1anon.go: var ErrNotAnonymous
+relaycore/core/nf1anon/nf1anon.go: type Registry struct { }
+relaycore/core/nf1anon/nf1anon.go: func New(s Settings, hosts []string) *Registry
+relaycore/core/nf1anon/nf1anon.go: func (r *Registry) BindShares(rv *anonshare.Rendezvous)
+relaycore/core/nf1anon/nf1anon.go: func (r *Registry) Enabled() bool
+relaycore/core/nf1anon/nf1anon.go: func Declared(decl string) (ids []string)
+relaycore/core/nf1anon/nf1anon.go: func (r *Registry) Register(decl string, regs []string, ip net.IP, register, stays bool) (identity.Principal, func(), error)
+relaycore/core/nf1anon/nf1anon.go: func (r *Registry) SourceOf(agentID string) (netip.Addr, bool)
+relaycore/core/nf1anon/nf1anon.go: func (r *Registry) Leg(agentID string, from net.IP) *Leg
+relaycore/core/nf1anon/nf1anon.go: type Leg struct { Time time.Duration }
+relaycore/core/nf1anon/nf1anon.go: func (l *Leg) OnUnbind(f func())
+relaycore/core/nf1anon/nf1anon.go: func (l *Leg) Take(n int) (int, time.Duration)
+relaycore/core/nf1anon/nf1anon.go: func (l *Leg) TimeUp() bool
+relaycore/core/nf1anon/nf1anon.go: func (l *Leg) End() bool
+relaycore/core/nf1anon/nf1anon.go: func FromSettings() Settings
+relaycore/core/nf1anon/nf1anon.go: func (r *Registry) Share() anonshare.Limits
+relaycore/core/nf1anon/nf1anon.go: func (r *Registry) Box() int64
+relaycore/core/nf1anon/parked.go: type ParkedSettings struct { Enabled bool Max int SourceMax int PrefixMax int NewKeys int NewKeyEvery time.Duration LegBytes int64 BucketBytes int BucketRate float64 Idle time.Duration Heartbeat time.Duration }
+relaycore/core/nf1anon/parked.go: func (r *Registry) Parked(agentID string) bool
+relaycore/core/nf1anon/parked.go: func (r *Registry) ParkedHeartbeat() time.Duration
+relaycore/core/nf1anon/parked.go: func (r *Registry) Bar(agentID string, barred bool)
+relaycore/core/nf1anon/parked.go: func (r *Registry) OnBar(agentID string, end func()) (forget func())
+relaycore/core/nf1anon/passes.go: func Passes(ctx context.Context, issuer http.RoundTripper) (*pluspass.Verifier, error)
+relaycore/core/nf1anon/passes.go: const PassIssuer = "passissuer"
+relaycore/core/nf1cap/nf1cap.go: const LabelPrefix = "nfltr.nf1.relay_cap."
+relaycore/core/nf1cap/nf1cap.go: func Label(target string) string
+relaycore/core/nf1cap/nf1cap.go: const Reason = relayv1.ErrorReason_ERROR_REASON_LIMIT_EXCEEDED
+relaycore/core/nf1cap/nf1cap.go: const Msg = "nf1: this address reached its owner's daily cap on relayed bytes for clients outside the owner's account (resets 00:00 UTC)"
+relaycore/core/nf1cap/nf1cap.go: type Settings struct { Default int64 Refresh time.Duration }
+relaycore/core/nf1cap/nf1cap.go: func FromSettings() Settings
+relaycore/core/nf1cap/nf1cap.go: func CapOf(labels map[string]string, key string, def int64) int64
+relaycore/core/nf1cap/nf1cap.go: type Registry struct { }
+relaycore/core/nf1cap/nf1cap.go: func New(s Settings) *Registry
+relaycore/core/nf1cap/nf1cap.go: func (r *Registry) Admit(id rid, cap int64, capOf func() int64) *Leg
+relaycore/core/nf1cap/nf1cap.go: type Leg struct { }
+relaycore/core/nf1cap/nf1cap.go: func (l *Leg) Take(n int) int
+relaycore/core/nf1cap/nf1cap.go: func (l *Leg) End()
+relaycore/core/nf1cap/nf1cap.go: func (r *Registry) Usage(id rid) (used, cap int64)
+relaycore/core/pair/pair.go: const Life = 10 * time.Minute
+relaycore/core/pair/pair.go: func Wordlist() []string
+relaycore/core/pair/pair.go: var ErrFingerprint
+relaycore/core/pair/pair.go: var ErrRevealSig
+relaycore/core/pair/pair.go: var ErrNoCommit
+relaycore/core/pair/pair.go: var ErrRecommit
+relaycore/core/pair/pair.go: var ErrBundleRoot
+relaycore/core/pair/pair.go: var ErrExpired
+relaycore/core/pair/pair.go: var ErrRecord
+relaycore/core/pair/pair.go: type RecType string
+relaycore/core/pair/pair.go: const RecOffer RecType = "OFFER"
+relaycore/core/pair/pair.go: const RecCommit RecType = "COMMIT"
+relaycore/core/pair/pair.go: const RecReveal RecType = "REVEAL"
+relaycore/core/pair/pair.go: const RecBundle RecType = "BUNDLE"
+relaycore/core/pair/pair.go: type Channel interface { Send(ctx context.Context, t RecType, body []byte) error Recv(ctx context.Context) (RecType, []byte, error) }
+relaycore/core/pair/pair.go: func Fingerprint(pub crypto.PublicKey) ([32]byte, error)
+relaycore/core/pair/pair.go: func FPWords(fp [32]byte) [4]string
+relaycore/core/pair/pair.go: func Words(rootFP [32]byte, sid [16]byte, secret []byte, nonce [16]byte) [4]string
+relaycore/core/pair/pair.go: type QR struct { Host string SID, Secret [16]byte FP [32]byte }
+relaycore/core/pair/pair.go: func NewQR(host string, machine crypto.PublicKey) (QR, error)
+relaycore/core/pair/pair.go: func (q QR) URL() string
+relaycore/core/pair/pair.go: func ParseURL(s string) (QR, error)
+relaycore/core/pair/pair.go: type Offer struct { Key []byte `json:"key"` Hostname string `json:"hostname"` OS string `json:"os"` }
+relaycore/core/pair/pair.go: func NewOffer(k crypto.PublicKey, hostname, os string) (Offer, error)
+relaycore/core/pair/pair.go: type Commit struct { Org string `json:"org"` Root []byte `json:"root"` }
+relaycore/core/pair/pair.go: func NewCommit(org string, root crypto.PublicKey) (Commit, error)
+relaycore/core/pair/pair.go: type Reveal struct { Nonce []byte `json:"nonce"` Sig []byte `json:"sig"` }
+relaycore/core/pair/pair.go: type Bundle struct { Org string `json:"org"` RootFP []byte `json:"root_fp"` RecoveryFP []byte `json:"recovery_fp"` Relay string `json:"relay"` Person string `json:"person"` LogPos uint64 `json:"log_pos"` }
+relaycore/core/pair/pair.go: type Computer struct { Key crypto.Signer Hostname, OS string SID [16]byte Secret []byte Exp time.Time Now func() time.Time }
+relaycore/core/pair/pair.go: type Pending struct { Bundle Bundle Root crypto.PublicKey Words [4]string }
+relaycore/core/pair/pair.go: func (c *Computer) Run(ctx context.Context, ch Channel) (*Pending, error)
+relaycore/core/pair/pair.go: type Phone struct { SID [16]byte Secret []byte FP *[32]byte Org string Root crypto.PublicKey }
+relaycore/core/pair/pair.go: type Offered struct { Offer Offer Key ed25519.PublicKey FPWords [4]string }
+relaycore/core/pair/pair.go: func (p *Phone) ReadOffer(ctx context.Context, ch Channel) (*Offered, error)
+relaycore/core/pair/pair.go: func (p *Phone) Commit(ctx context.Context, ch Channel, o *Offered) ([4]string, error)
+relaycore/core/pair/pair.go: func (p *Phone) SendBundle(ctx context.Context, ch Channel, b Bundle) error
+relaycore/core/sharecode/sharecode.go: func New() string
+relaycore/core/sharecode/sharecode.go: func Valid(code string) bool
+relaycore/core/sharecode/sharecode.go: const SubjectSep = "/"
+relaycore/core/sharecode/sharecode.go: func SplitSubject(subject string) (agentID, service string)
+relaycore/core/sharecode/sharecode.go: const GrantPath = "/internal/v1/shares/grant"
+relaycore/core/sharecode/sharecode.go: const RelayHeader = "X-Nfltr-Relay-Facts"
+relaycore/core/sharecode/sharecode.go: type Grant struct { Subject string `json:"subject"` Policy json.RawMessage `json:"policy"` }
+relaycore/core/sharecode/sharecode.go: const FactsPath = "/internal/v1/facts"
+relaycore/core/sharecode/sharecode.go: const JournalPath = "/internal/v1/accounts/journal"
+relaycore/core/sharecode/sharecode.go: type Used struct { Code string `json:"code"` Until time.Time `json:"until"` }
+relaycore/core/sharecode/sharecode.go: type UsedReport struct { SharesUsed []Used `json:"shares_used,omitempty"` }
+relaycore/core/sharecode/sharecode.go: func ID(code string) string
+relaycore/core/sharesecret/seal.go: func Seal(secret string) string
+relaycore/core/sharesecret/seal.go: func SecretMatches(sealed, presented string) bool
+relaycore/core/sharesecret/verified.go: type VerifiedCache struct { }
+relaycore/core/sharesecret/verified.go: func NewVerifiedCache(max int, ttl time.Duration) *VerifiedCache
+relaycore/core/sharesecret/verified.go: func (c *VerifiedCache) Matches(code, sealed, presented, expiresAt string) bool
+relaycore/core/sharesecret/verified.go: func (c *VerifiedCache) ForgetID(id string)
+relaycore/core/anonshare/apps.go: var ErrAppsFull error
+relaycore/core/anonshare/apps.go: type AppRefusals struct { Sessions uint64 Bytes uint64 }
+relaycore/core/anonshare/apps.go: type AppUse struct { Sessions int Relayed uint64 Refused AppRefusals }
+relaycore/core/anonshare/apps.go: func (r *Rendezvous) Apps() AppUse
+relaycore/core/anonshare/apps.go: func (r *Rendezvous) OpenApp(ip netip.Addr, want int64, at At, w Wire) (Opened, error)
+relaycore/core/anonshare/budget.go: func BoxBudget() int64
+relaycore/core/anonshare/budget.go: func (l Limits) WithinBox(box int64) Limits
+relaycore/core/anonshare/budget.go: func (l Limits) QUICPool(box int64) int64
+relaycore/core/anonshare/claim.go: const ClaimHeader = "Share-Claim"
+relaycore/core/anonshare/claim.go: type Claim struct { V int `json:"v"` W *Wire `json:"w"` ID []byte `json:"id"` SID []byte `json:"sid,omitempty"` Channel int `json:"channel,omitempty"` Resume bool `json:"resume,omitempty"` At }
+relaycore/core/anonshare/claim.go: func (c *Claim) Whole() bool
+relaycore/core/anonshare/claim.go: func ServeClaim(w http.ResponseWriter, r *http.Request, rv *Rendezvous, kind Kind, ip netip.Addr, claimed func())
+relaycore/core/anonshare/claim.go: func ClaimedFrame(v any) (Frame, error)
+relaycore/core/anonshare/claim.go: func ReadClaim(r *http.Request, kind Kind) (*Claim, error)
+relaycore/core/anonshare/claim.go: func RefuseClaim(w http.ResponseWriter, r *http.Request, err error)
+relaycore/core/anonshare/claim.go: func (r *Rendezvous) ClaimEnd(kind Kind, c *Claim, ip netip.Addr) (e *RelayEnd, again bool, err error)
+relaycore/core/anonshare/claim.go: var ErrClaimLost
+relaycore/core/anonshare/claim.go: func NewClaimID() (id [16]byte)
+relaycore/core/anonshare/claim.go: func ForwardClaim(w http.ResponseWriter, r *http.Request, forward func(c *Claim) (stream io.Closer, first Frame)) (conn net.Conn, rd io.Reader, stream io.Closer)
+relaycore/core/anonshare/claim_old.go: func OldClaim(w http.ResponseWriter, r *http.Request, kind Kind) (c *Claim, old bool)
+relaycore/core/anonshare/claim_old.go: func AnswerOldClaim(w http.ResponseWriter, rv *Rendezvous, kind Kind, c *Claim, ip netip.Addr, claimed func())
+relaycore/core/anonshare/client.go: type Client struct { HTTP *http.Client Base string Dial func(ctx context.Context, c *Client, kind Kind, tok string) (rwc io.ReadWriteCloser, broke bool, err error) Dialed func(broke bool, err error) Select bool Moved func(why string) At At App bool Wire Wire MinWire int Pin string HomeBase, HomePin string ClaimID [16]byte Net Network }
+relaycore/core/anonshare/client.go: func (c *Client) Open(ctx context.Context, kind Kind, bytes int64) (Opened, error)
+relaycore/core/anonshare/client.go: func (c *Client) OpenPass(ctx context.Context, kind Kind, bytes int64, pass []byte, share [16]byte) (Opened, error)
+relaycore/core/anonshare/client.go: func (c *Client) ClaimSID(ctx context.Context, sid [16]byte) (*HTTPMailbox, error)
+relaycore/core/anonshare/client.go: func (c *Client) ClaimChannel(ctx context.Context, channel int) (*HTTPMailbox, [16]byte, error)
+relaycore/core/anonshare/client.go: var ErrNoChain
+relaycore/core/anonshare/client.go: func (c *Client) ClaimVia(ctx context.Context, channel int) (*HTTPMailbox, [16]byte, error)
+relaycore/core/anonshare/client.go: func (m *HTTPMailbox) OpenerWire() Wire
+relaycore/core/anonshare/client.go: func (m *HTTPMailbox) QUIC() <-chan struct{}
+relaycore/core/anonshare/client.go: func (m *HTTPMailbox) NoQUIC() <-chan struct{}
+relaycore/core/anonshare/client.go: func (m *HTTPMailbox) Signal() bool
+relaycore/core/anonshare/client.go: func (m *HTTPMailbox) Paused() error
+relaycore/core/anonshare/client.go: type HTTPMailbox struct { }
+relaycore/core/anonshare/client.go: func (m *HTTPMailbox) Heard() time.Time
+relaycore/core/anonshare/client.go: func (m *HTTPMailbox) Reconnects() (uint64, <-chan struct{})
+relaycore/core/anonshare/client.go: const PeerLeftAfter = 20 * time.Second
+relaycore/core/anonshare/client.go: var ErrPeerLeft
+relaycore/core/anonshare/client.go: func (m *HTTPMailbox) Send(ctx context.Context, f Frame) error
+relaycore/core/anonshare/client.go: func (m *HTTPMailbox) Bind(ctx context.Context, rid [agentservices.RIDSize]byte, proof []byte) error
+relaycore/core/anonshare/client.go: func (m *HTTPMailbox) BindAhead(ctx context.Context, rid [agentservices.RIDSize]byte, proof []byte) error
+relaycore/core/anonshare/client.go: func (m *HTTPMailbox) CloseSend() error
+relaycore/core/anonshare/client.go: func (m *HTTPMailbox) Recv(ctx context.Context) (Frame, error)
+relaycore/core/anonshare/client.go: func (m *HTTPMailbox) Close() error
+relaycore/core/anonshare/code.go: const LinkHost = "ferry.nfltr.xyz"
+relaycore/core/anonshare/code.go: func NewCode(number string) (code string, password []byte, err error)
+relaycore/core/anonshare/code.go: func ParseCode(s string) (number string, password []byte, err error)
+relaycore/core/anonshare/code.go: func NewSecret() [16]byte
+relaycore/core/anonshare/code.go: func ShareLink(code string) string
+relaycore/core/anonshare/code.go: func ParseShareLink(s string) (number string, password []byte, err error)
+relaycore/core/anonshare/code.go: func PairSecret(q pair.QR) Secret
+relaycore/core/anonshare/code.go: type At struct { Relay int `json:"relay,omitempty"` Digits int `json:"digits,omitempty"` }
+relaycore/core/anonshare/control.go: type Session struct { }
+relaycore/core/anonshare/control.go: func (s *Session) Mailbox() Mailbox
+relaycore/core/anonshare/control.go: func (s *Session) Sender() bool
+relaycore/core/anonshare/control.go: func (s *Session) SIDOutput() []byte
+relaycore/core/anonshare/control.go: func (s *Session) SendAddress(ctx context.Context, addr []byte) error
+relaycore/core/anonshare/control.go: func (s *Session) RecvAddress(ctx context.Context) ([]byte, error)
+relaycore/core/anonshare/control.go: func (s *Session) SendWord(ctx context.Context, w []byte) error
+relaycore/core/anonshare/control.go: func (s *Session) RecvWord(ctx context.Context) ([]byte, error)
+relaycore/core/anonshare/control.go: func (s *Session) Close(ctx context.Context, reason string) error
+relaycore/core/anonshare/control.go: func (s *Session) Pair() pair.Channel
+relaycore/core/anonshare/cpace.go: const MinWire = 4
+relaycore/core/anonshare/cpace.go: const MaxWire = 4
+relaycore/core/anonshare/cpace.go: type Wire struct { Lo, Hi int }
+relaycore/core/anonshare/cpace.go: var ThisWire
+relaycore/core/anonshare/cpace.go: func (w Wire) MarshalJSON() ([]byte, error)
+relaycore/core/anonshare/cpace.go: func (w *Wire) UnmarshalJSON(b []byte) error
+relaycore/core/anonshare/cpace.go: var ErrVersion
+relaycore/core/anonshare/month.go: type Month struct { Budget, Free int64 }
+relaycore/core/anonshare/month.go: func OpenMonth(path string, budget, free int64, now time.Time) (*Month, error)
+relaycore/core/anonshare/month.go: func (m *Month) FreeOver(now time.Time) bool
+relaycore/core/anonshare/month.go: func (m *Month) Used(now time.Time) int64
+relaycore/core/anonshare/network.go: type Network interface { Source(relay netip.AddrPort) (netip.Addr, bool) Watch(ctx context.Context, changed func()) }
+relaycore/core/anonshare/park.go: const ParkFor = 10 * time.Minute
+relaycore/core/anonshare/park.go: var ErrPauseOver
+relaycore/core/anonshare/park.go: var ErrParkFull
+relaycore/core/anonshare/park_client.go: func (m *HTTPMailbox) Parks() bool
+relaycore/core/anonshare/park_client.go: func (m *HTTPMailbox) PeerPaused(f func(left time.Duration))
+relaycore/core/anonshare/park_client.go: var ErrPairing
+relaycore/core/anonshare/park_client.go: func (m *HTTPMailbox) Park(ctx context.Context) error
+relaycore/core/anonshare/park_client.go: func (m *HTTPMailbox) Back(ctx context.Context) error
+relaycore/core/anonshare/park_client.go: func (m *HTTPMailbox) PauseLeft() time.Duration
+relaycore/core/anonshare/park_client.go: func (s *Session) CanPark() bool
+relaycore/core/anonshare/park_client.go: func (s *Session) Park(ctx context.Context) error
+relaycore/core/anonshare/park_client.go: func (s *Session) Back(ctx context.Context) error
+relaycore/core/anonshare/park_client.go: const WordPark = "PARK"
+relaycore/core/anonshare/park_client.go: const WordBack = "BACK"
+relaycore/core/anonshare/rendezvous.go: type Limits struct { Cap int64 DayBytes int64 PerHour int Channels int Sources int Sessions int Held int Queued int64 Rate int64 FailedClaims int AppSessions int AppDayBytes int64 Stalled int }
+relaycore/core/anonshare/rendezvous.go: var DefaultLimits
+relaycore/core/anonshare/rendezvous.go: var ErrPass
+relaycore/core/anonshare/rendezvous.go: var ErrNotHere
+relaycore/core/anonshare/rendezvous.go: var ErrIssuerDown
+relaycore/core/anonshare/rendezvous.go: var ErrHeld
+relaycore/core/anonshare/rendezvous.go: var ErrPaused
+relaycore/core/anonshare/rendezvous.go: var ErrPausedMonth error
+relaycore/core/anonshare/rendezvous.go: const SignalBytes = 1 << 20
+relaycore/core/anonshare/rendezvous.go: const SignalRate = 256
+relaycore/core/anonshare/rendezvous.go: var ErrBudget
+relaycore/core/anonshare/rendezvous.go: var ErrBusy
+relaycore/core/anonshare/rendezvous.go: var ErrPeerGone
+relaycore/core/anonshare/rendezvous.go: var ErrUpdate
+relaycore/core/anonshare/rendezvous.go: var ErrPeerUpdate
+relaycore/core/anonshare/rendezvous.go: const Window = 1
+relaycore/core/anonshare/rendezvous.go: const Abandon = time.Minute
+relaycore/core/anonshare/rendezvous.go: const Handshake = 45 * time.Second
+relaycore/core/anonshare/rendezvous.go: const Quarantine = 10 * time.Minute
+relaycore/core/anonshare/rendezvous.go: const StallAfter = 5 * time.Second
+relaycore/core/anonshare/rendezvous.go: func Size(n int64) string
+relaycore/core/anonshare/rendezvous.go: func Over(n, limit int64) int64
+relaycore/core/anonshare/rendezvous.go: const RelayedFrom = 1 << 20
+relaycore/core/anonshare/rendezvous.go: type Rendezvous struct { QUICPort int Drain bool QUIC func() *QUICCarriers Passes *pluspass.Verifier Month *Month NF1Hosts []string OnUnbind func(rid [agentservices.RIDSize]byte) OnRelayed func(kind Kind, n int64, first, ended bool) OnReport func(Counted) MinWire int }
+relaycore/core/anonshare/rendezvous.go: func NewRendezvous(lim Limits, now func() time.Time) *Rendezvous
+relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) SetFreeRelayPaused(p bool)
+relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) FreeRelayPausedNow() bool
+relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) Sources() int
+relaycore/core/anonshare/rendezvous.go: type Opened struct { SID [16]byte Channel int Expires time.Time Mailbox Mailbox Token string Signal bool Paused error }
+relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) Open(kind Kind, ip netip.Addr, want int64) (Opened, error)
+relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) OpenPass(kind Kind, ip netip.Addr, want int64, pass []byte, share [16]byte, at At) (Opened, error)
+relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) OpenWire(ctx context.Context, kind Kind, ip netip.Addr, want int64, pass []byte, share [16]byte, at At, w Wire) (Opened, error)
+relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) End(token string) *RelayEnd
+relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) ClaimSID(sid [16]byte, ip netip.Addr) (*RelayEnd, error)
+relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) ClaimSIDWire(sid [16]byte, ip netip.Addr, w Wire) (*RelayEnd, error)
+relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) ClaimChannel(channel int, at At, ip netip.Addr) (*RelayEnd, [16]byte, error)
+relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) ClaimChannelWire(channel int, at At, ip netip.Addr, w Wire) (*RelayEnd, [16]byte, error)
+relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) ChainAdmit() error
+relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) ChainCount(n int) error
+relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) AllowClaim(ip netip.Addr) (done func(failed bool), err error)
+relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) ClaimForwarded(c *Claim) (e *RelayEnd, again bool, err error)
+relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) Sweep()
+relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) Len() int
+relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) Queued() int64
+relaycore/core/anonshare/rendezvous.go: type RelayEnd struct { }
+relaycore/core/anonshare/rendezvous.go: func (e *RelayEnd) SID() [16]byte
+relaycore/core/anonshare/rendezvous.go: func (e *RelayEnd) Token() string
+relaycore/core/anonshare/rendezvous.go: func (e *RelayEnd) Paired(ctx context.Context) bool
+relaycore/core/anonshare/rendezvous.go: func (e *RelayEnd) OpenerWire() Wire
+relaycore/core/anonshare/rendezvous.go: func (e *RelayEnd) Parks() bool
+relaycore/core/anonshare/rendezvous.go: func (e *RelayEnd) Signal() bool
+relaycore/core/anonshare/rendezvous.go: func (e *RelayEnd) Attach() (detach func())
+relaycore/core/anonshare/rendezvous.go: func (e *RelayEnd) Room(ctx context.Context) error
+relaycore/core/anonshare/rendezvous.go: func (e *RelayEnd) Send(ctx context.Context, f Frame) error
+relaycore/core/anonshare/rendezvous.go: func (e *RelayEnd) Recv(ctx context.Context) (Frame, error)
+relaycore/core/anonshare/rendezvous.go: type BoundShare struct { }
+relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) Bound(rid [agentservices.RIDSize]byte) (BoundShare, bool)
+relaycore/core/anonshare/rendezvous.go: func (s BoundShare) Take(n int) (time.Duration, error)
+relaycore/core/anonshare/report.go: const FrameReport FrameKind = "REPORT"
+relaycore/core/anonshare/report.go: var ReportPlatforms
+relaycore/core/anonshare/report.go: var ReportPaths
+relaycore/core/anonshare/report.go: var ReportReasons
+relaycore/core/anonshare/report.go: const ReportNone = "none"
+relaycore/core/anonshare/report.go: const MaxSwitches = 3
+relaycore/core/anonshare/report.go: type Report struct { Platform, Path, Reason string DirectBps, RelayBps int64 Switches int Used bool }
+relaycore/core/anonshare/report.go: type Counted struct { Report Kind Kind Role string SameNet bool }
+relaycore/core/anonshare/report.go: func (m *HTTPMailbox) Report(ctx context.Context, r Report) error
+relaycore/core/anonshare/report.go: func (s BoundShare) Peers(agent, dialer netip.Addr)
+relaycore/core/anonshare/session.go: type Kind string
+relaycore/core/anonshare/session.go: const KindShare Kind = "s"
+relaycore/core/anonshare/session.go: const KindPair Kind = "p"
+relaycore/core/anonshare/session.go: const Unclaimed = 10 * time.Minute
+relaycore/core/anonshare/session.go: const Claimed = time.Hour
+relaycore/core/anonshare/session.go: const HandshakeWait = 60 * time.Second
+relaycore/core/anonshare/session.go: type FrameKind string
+relaycore/core/anonshare/session.go: const FramePAKE FrameKind = "PAKE"
+relaycore/core/anonshare/session.go: const FrameConfirm FrameKind = "CONFIRM"
+relaycore/core/anonshare/session.go: const FrameClose FrameKind = "CLOSE"
+relaycore/core/anonshare/session.go: const FrameAddress FrameKind = "ADDRESS"
+relaycore/core/anonshare/session.go: const FrameWord FrameKind = "WORD"
+relaycore/core/anonshare/session.go: const ReasonDone = "done"
+relaycore/core/anonshare/session.go: const ReasonDeclined = "declined"
+relaycore/core/anonshare/session.go: const ReasonFailed = "failed"
+relaycore/core/anonshare/session.go: const ReasonCancelled = "cancelled"
+relaycore/core/anonshare/session.go: const ReasonVersion = "version"
+relaycore/core/anonshare/session.go: const ReasonPaused = "paused"
+relaycore/core/anonshare/session.go: const ReasonSuspended = "suspended"
+relaycore/core/anonshare/session.go: type Frame struct { Kind FrameKind Body []byte }
+relaycore/core/anonshare/session.go: type Mailbox interface { Send(ctx context.Context, f Frame) error Recv(ctx context.Context) (Frame, error) }
+relaycore/core/anonshare/session.go: var ErrUsedOrWrong
+relaycore/core/anonshare/session.go: var ErrExpired
+relaycore/core/anonshare/session.go: var ErrWrongGuess
+relaycore/core/anonshare/session.go: var ErrBurned
+relaycore/core/anonshare/session.go: var ErrDeclined
+relaycore/core/anonshare/session.go: var ErrCancelled
+relaycore/core/anonshare/session.go: var ErrPeerSuspended
+relaycore/core/anonshare/session.go: var ErrRecord
+relaycore/core/anonshare/session.go: var ErrIncomplete
+relaycore/core/anonshare/session.go: var ErrPeerFailed error
+relaycore/core/anonshare/session.go: type Form byte
+relaycore/core/anonshare/session.go: const FormWords Form = 'w'
+relaycore/core/anonshare/session.go: const FormQR Form = 'q'
+relaycore/core/anonshare/session.go: type Secret struct { Kind Kind SID [16]byte Password []byte Form Form }
+relaycore/core/anonshare/session.go: type Sender struct { }
+relaycore/core/anonshare/session.go: func NewSender(s Secret, opened time.Time, now func() time.Time) *Sender
+relaycore/core/anonshare/session.go: func (sd *Sender) Exchange(ctx context.Context, mb Mailbox) (*Session, error)
+relaycore/core/anonshare/session.go: func ReceiveSession(ctx context.Context, mb Mailbox, s Secret, now func() time.Time) (*Session, error)
+relaycore/core/anonshare/session.go: func (s *Session) Within(ctx context.Context, d time.Duration) (wait context.Context, stop context.CancelFunc)

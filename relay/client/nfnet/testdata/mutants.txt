@@ -1,0 +1,126 @@
+# Planted bugs of a session's end under end-to-end TLS (scripts/go-mutants.sh
+# client/nfnet/testdata/mutants.txt, make test-go-mutants, in make ci): each
+# line "<mutant> | <file> | <exact line text> | <replacement> | <test>".
+# A Close after the peer's close_notify closed the session
+# whole before the FIN behind it arrived; the peer's CloseWriteSync read it
+# as a reset (link's truthful end acknowledgement; nfltr-pipe's relayed dialer exited 6).
+close-before-fin | ../tlsend/tlsend.go | 	take := c.raw.notified.Load() && syncsEnd(c.raw.Conn) | 	take := false | TestNF1CloseTakesThePeersEnd
+# CloseWrite under TLS was crypto/tls's alone (the close_notify), the
+# FIN left to Close: a peer's Close waited for it.
+closewrite-tls-only | ../tlsend/tlsend.go | 	if cw, ok := c.raw.Conn.(interface{ CloseWrite() error }); ok { | 	if cw, ok := c.raw.Conn.(interface{ CloseWrite() error }); false && ok { | TestNF1CloseWriteEndsTheSession
+# An open by name, <where>/<service>: the client checks the server by the
+# form negotiated (BIND:org.open, e2ee_tcp.pv OClient, queries 44-46; the
+# ProVerif mutants of the same names).
+open-client-no-name-check | ../orgid/identity.go | 		} else if until, err = m.CheckServer(cs.PeerCertificates, where, time.Now()); err != nil { | 		} else if until, err = time.Now().Add(time.Hour), nil; err != nil { | TestE2EETCPModelBindingsDialClient
+open-client-no-group-check | ../orgid/identity.go | 			if until, err = m.CheckServerGroup(cs.PeerCertificates, where, time.Now()); err != nil { | 			if until, err = time.Now().Add(time.Hour), nil; err != nil { | TestE2EETCPModelBindingsDialClient
+open-client-any-form | ../agent/service_alpn.go | 			if checkNegotiated(cs, p) == nil { | 			if p != "" { | TestE2EETCPModelBindingsDialClient
+# Config.LoadOrg reads the identity beside the open, never before it, and
+# a failed read fails the dial, never a plain session.
+loadorg-before-open | dial.go | 	return func() (*orgid.Identity, error) { | 	<-done; return func() (*orgid.Identity, error) { | TestLoadOrgBesideTheOpen
+loadorg-fail-plain | dial.go | 	org, err := loadOrg() | 	org, err := loadOrg(); if err != nil { c.s, c.done = ls, ls.Done(); return c, nil } | TestLoadOrgBesideTheOpen
+# A dial across accounts (the relay model Reach.tla CrossDialNamesOrg,
+# mutants xorg-bare-name, xorg-no-org): the open names the customer's
+# organisation when the caller did, and only then, whatever grants the
+# machine holds.
+xorg-open-no-org | dial.go | 	open := &pb.TCPData{AgentId: agentID(t), Name: openName(t), TargetAddr: t.session(), E2Ee: loadOrg != nil, Exclude: exclude, Org: t.Org} | 	open := &pb.TCPData{AgentId: agentID(t), Name: openName(t), TargetAddr: t.session(), E2Ee: loadOrg != nil, Exclude: exclude} | TestCrossDialCarriesTheOrganisationTheCallerNamed
+xorg-open-held-grant | dial.go | 	open := &pb.TCPData{AgentId: agentID(t), Name: openName(t), TargetAddr: t.session(), E2Ee: loadOrg != nil, Exclude: exclude, Org: t.Org} | 	open := &pb.TCPData{AgentId: agentID(t), Name: openName(t), TargetAddr: t.session(), E2Ee: loadOrg != nil, Exclude: exclude, Org: t.Org}; if h := d.cfg.Org; h != nil && t.Kind == NameTarget && len(h.CrossHeld(time.Now())) > 0 { open.Org = h.CrossHeld(time.Now())[0].Org } | TestOwnMachineIsReachedWhileACustomersGrantIsHeld
+xorg-group-names-org | dial.go | 	case t.Org != "" && (t.Kind != NameTarget || org == nil): | 	case t.Org != "" && t.Kind == AddressTarget: | TestCrossDialCarriesTheOrganisationTheCallerNamed
+xorg-cross-framed | org.go | 	if t.Org != "" { // relayed only | 	if false { | TestCrossDialCarriesTheOrganisationTheCallerNamed
+# A Reset while Close drains returns before what the Conn owns ended.
+reset-skips-close | conn.go | 		<-ended | 		_ = ended | TestResetWaitsForACloseUnderWay
+# A relayed Close returns at the relay's ENDACK, a frame the relay writes:
+# only a session whose path layer runs inside its TLS has the far end's own
+# acknowledgement. Calling every end-to-end session confirmed let nfltr
+# pipe say delivered for bytes its relay kept.
+relayed-close-is-the-peers-word | conn.go | func (c *Conn) EndConfirmedByPeer() bool { return c.peerEnd } | func (c *Conn) EndConfirmedByPeer() bool { return c.tc != nil } | TestNF1RelayedCloseIsNotThePeersWord
+# a Close takes the peer's end while it waits for the peer to take its own: two Closes that cross do not wait out the acknowledgement's idle bound
+close-takes-no-end | conn.go | 			c.takeEnd() | 			_ = c | TestNF1ClosesThatCrossBothReturn
+# a Close leaves the peer's data to a Read that runs on: one byte taken shifted a share's frames (a 256 MB share ended in a protocol error)
+close-takes-a-byte | conn.go | 		s.TakeEnd() | 		_, _ = c.s.Read(make([]byte, 1)); _ = s | TestCloseLeavesThePeersBytes
+# Every organisation session is framed inside its TLS (relay
+# spec/ConfirmedEnd.tla): its nil Close is the far machine's word, a
+# relay's own acknowledgement of bytes it dropped is not, and the reason a
+# serving machine ended it with reaches the program.
+org-close-not-the-peers-word | org.go | 	c.peerEnd = true // its Close waits for pathswitch's acknowledgement of the end, sealed by the session's channels | 	c.peerEnd = false | TestOrgSessionCloseIsTheFarMachinesWord
+org-session-unframed | dial.go | 	frame() // the handshake and the head exchange ran on the TLS itself; from here it carries the path layer | 	_ = frame | TestRelayCannotAcknowledgeBytesItDroppedOfAnOrganisationSession
+org-cut-reason-dropped | conn.go | 	if c.ds != nil && c.ds.Err() != nil { // this end ended it: the address's rule (no direct path any more), or its stream's own end and why | 	if false { | TestOrgSessionRevokedReadsItsReason
+# The direct paths' first control session, beside the dial (nf1.go
+# nf1EarlyControl): left when the session is refused or fails, never opened
+# again after one that failed, not opened, opened again at every dial to an
+# address that takes no direct path, or its registration left at the Dialer.
+early-left | nf1.go | 			control.Drop() | 			_ = control | TestNF1FailedDialLeavesNothing
+early-left-refused | nf1.go | 			control.Drop() | 			_ = control | TestNF1RefusedDialLeavesNothing
+early-once | nf1.go | 				d.nf1EarlyAgain(addr) | 				_ = addr | TestNF1RefusedDialLeavesNothing
+early-every-dial | nf1.go | 			if !up { | 			if true || !up { | TestNF1EarlyControlOncePerRelayedAddress
+early-none | nf1.go | 		control = d.nf1EarlyControl(ctx, addr) | 		control = nil | TestNF1RefusedDialLeavesNothing
+early-registered | nf1.go | 	return agent.StartNF1Early(lifeCtx{d.life, context.WithoutCancel(ctx)}, agent.NF1Route{Addr: addr, Open: d.nf1Relayed(addr, true, nil)}) | 	ectx, cancel := context.WithCancel(context.WithoutCancel(ctx)); context.AfterFunc(d.life, cancel); return agent.StartNF1Early(ectx, agent.NF1Route{Addr: addr, Open: d.nf1Relayed(addr, true, nil)}) | TestNF1EarlyControlLeavesNothingRegistered
+# A share's session starts as the apps in the stores have it.
+share-dial-told | nf1.go | 				if t.Share || anon { | 				if anon { | TestShareDialExpectsNoInstance
+share-serve-told | listen.go | 		s.E2EE, s.NF1, s.Share, s.Single, s.Direct, s.Detach = agentservices.E2EEOn, o.Address, o.Share, o.Single, o.Direct, cfg.Detach | 		s.E2EE, s.NF1, s.Single, s.Direct, s.Detach = agentservices.E2EEOn, o.Address, o.Single, o.Direct, cfg.Detach | TestShareListenerSaysSo
+# DialOptions.First goes right behind the proof (spec/FirstWords.tla): left
+# out, sent only after the verdict, or a refused framed session taken for
+# one that is up.
+first-left | ../nf1/nf1.go | 	if _, err := tc.Write(append(proof[:], first...)); err != nil { | 	if _, err := tc.Write(proof[:]); err != nil { | TestNF1FirstBytesGoWithTheProof
+first-after-verdict | nf1.go | 				if len(o.First) > 0 && !anon { | 				err = verdict(); verdict = func() error { return err }; if len(o.First) > 0 && !anon { | TestNF1FirstBytesGoWithTheProof
+first-refused-up | nf1.go | 			err = verdict() | 			_ = verdict() | TestNF1RefusedFirstBytes
+# A data connection opened ahead (nf1_ready.go; spec/FirstWords.tla
+# Ready, ready-left): not taken, closed under the session that took it, kept
+# past its hold, taken though it is another relay's, or waited for though it
+# hangs.
+ready-untaken | nf1.go | 	slots := []**readyConn{&d.kept, &d.ready} | 	slots := []**readyConn{&d.kept} | TestReady
+ready-taken-closed | nf1_ready.go | 	r.over = true | 	r.over = false | TestReady
+ready-left | nf1_ready.go | 	case <-hold.Done(): | 	case <-d.life.Done(): | TestReadyUnused
+ready-elsewhere | nf1_ready.go | 	if !sameRelay(r.hostport, hostport) { | 	if false { | TestReadyUnused
+ready-replaced-left | nf1_ready.go | 	if last != nil { | 	if false { | TestReadyUnused
+ready-hangs | nf1_ready.go | 		case <-join.C: | 		case <-(chan int)(nil): | TestReadyFailed
+# The one for the control session: not opened, not taken, or the first
+# session's taken in its place.
+ready-control-unopened | nf1_ready.go | 	if direct != DirectOff && direct != DirectRelayed { | 	if false { | TestReadyDirect
+ready-control-untaken | nf1.go | 		slots = []**readyConn{&d.readyControl} | 		slots = nil | TestReadyDirect
+ready-control-is-the-first | nf1.go | 		slots = []**readyConn{&d.readyControl} | 		slots = []**readyConn{&d.ready} | TestReadyDirect
+# The ClientHello of a dial with direct paths, and its control session's,
+# go with the open; the session is framed as the signed answer says.
+hello-waits | nf1.go | 	ls, mux, err := d.nf1Open(ctx, addr, false, o.Extra) | 	ls, mux, err := d.nf1Open(ctx, addr, true, o.Extra) | TestNF1DirectHellosGoWithTheOpen
+control-hello-waits | nf1.go | 		ls, mux, err := d.nf1Open(ctx, addr, !relaydial.NF1Control(ctx), extra || relaydial.NF1Watch(ctx)) | 		ls, mux, err := d.nf1Open(ctx, addr, true, extra || relaydial.NF1Watch(ctx)) | TestNF1DirectHellosGoWithTheOpen
+kind-early | nf1.go | 			if err := nf1.CheckKind(hints, t.datagram); err != nil { // BIND:cap.kind | 			if err := nf1.CheckKind(hints, t.datagram); false { | TestNF1RefusedDialLeavesNothing
+# QUIC again beside a leg on TCP (spec/RelayLeg.tla BDial, Back): the
+# connection that came up is the next session's, the dials end, and a control
+# session does not take it.
+again-not-kept | nf1_again.go | 	d.kept = k | 	_ = k | TestQUICAgainFindsQUIC
+again-control-takes-it | nf1.go | 	if relaydial.NF1Control(ctx) { // no session of its own: the others wait for one | 	if false { | TestQUICAgainFindsQUIC
+again-for-ever | nf1_again.go | 		d.again.Failed() | 		_ = 0 | TestQUICAgainIsBounded
+# The relay's looked-up addresses (internal/relaynames): a dead one kept, or a
+# live one left out as its dial lost the race to TCP.
+names-failed-untold | nf1_quic.go | 			d.names.Failed(hostport, at) | 			_ = at | TestOneLookupForAStart
+names-stopped-is-failed | nf1_quic.go | 		if err != nil && !remoteEnd(err) && !errors.Is(ctx.Err(), context.Canceled) { | 		if err != nil { | TestOneLookupForAStart
+# A network change while a connection opened ahead waits (nf1_ready.go
+# watchReady): it is not opened again, or not once the change broke it.
+ready-net-kept | nf1_ready.go | 			d.openReady(ctx, relay, &d.ready, false, true) | 			_ = d.openReady | TestReadyAcrossANetworkChange
+ready-net-broke-forgotten | nf1_ready.go | 		<-hold.Done() | 		_ = hold | TestReadyAcrossANetworkChange
+# A share's watch at the relay (agent direct_word.go): no session's place, no
+# connection opened ahead for one.
+watch-as-a-session | nf1.go | 		ls, mux, err := d.nf1Open(ctx, addr, !relaydial.NF1Control(ctx), extra || relaydial.NF1Watch(ctx)) | 		ls, mux, err := d.nf1Open(ctx, addr, !relaydial.NF1Control(ctx), extra) | TestAWatchTakesNoSessionsPlace
+watch-takes-the-kept-one | nf1.go | 		slots = nil // nobody waits for it | 		_ = slots | TestAWatchTakesNoSessionsPlace
+# A small message holds nf1.MaxMessage, at both ends (relay-core spec/ParkedAddr.tla)
+message-read-unbounded | conn.go | 	if c.message && in > nf1.MaxMessage { | 	if false && in > 0 { | TestMessageSize
+message-write-unbounded | conn.go | 	if c.message && c.out.Load()+int64(len(p)) > nf1.MaxMessage { | 	if false { | TestMessageSize
+# A session on access that a member passed on: it says so to the machine, and
+# its refusal or end names who passed it on and what to do.
+pass-unmarked | org.go | 			cfg.NextProtos[0] = agent.PassALPN(cfg.NextProtos[0]) | 			_ = pass | TestASessionOnAPass
+pass-unmarked-by-name | org.go | 		offer[0] = agent.PassALPN(machineP) | 		_ = machineP | TestASessionOnAPass
+pass-before-passes-unsaid | conn.go | const noProtocol = "tls: no application protocol" | const noProtocol = "" | TestASessionOnAPass
+pass-end-unexplained | conn.go | 	if !over || c.pass == nil { | 	if over || c.pass == nil { | TestASessionOnAPass
+pass-word-replaces-the-cause | conn.go | 	told.Message, told.OnPass = word+" ("+e.Message+")", true | 	told.Message, told.OnPass = word, true | TestASessionOnAPass
+pass-blamed-for-a-rules-end | conn.go | 	over := e.Code == CodeE2EEClientRefused || c.onPass && e.Code == CodeReset && | 	over := e.Code == CodeE2EEClientRefused || e.Code == CodeReset && | TestASessionOnAPass
+# A relay that answers nothing over QUIC (its connection lives), one named by
+# its IPv6 address, and the addresses dialled long ago.
+quic-mute-upgrade | nf1.go | 		if bound := time.Now().Add(quicfirst.AgainBound); overQUIC && (!ok || bound.Before(dl)) { | 		if bound := time.Now().Add(quicfirst.AgainBound); false && (!ok || bound.Before(dl)) { | TestNF1QUICThatNeverAnswersFallsToTCP
+quic-mute-session | nf1.go | 		quicfirst.Failed(r.failures, r.key, began) | 		_ = began | TestNF1QUICThatNeverAnswersFallsToTCP
+relay-v6-brackets | nf1.go | 	return net.JoinHostPort(strings.Trim(addr.Relay, "[]"), port) | 	return net.JoinHostPort(addr.Relay, port) | TestNF1RelayAddress
+early-kept | nf1.go | 	maps.DeleteFunc(d.nf1Early, func(_ [capaddr.RIDSize]byte, at time.Time) bool { return now.Sub(at) >= nf1EarlyKept }) | 	maps.DeleteFunc(d.nf1Early, func(_ [capaddr.RIDSize]byte, at time.Time) bool { return now.Sub(at) < 0 }) | TestNF1EarlyForgetsAddresses
+# A silent agent (a phone that suspended the app) taken for a relay that
+# answers nothing over QUIC: a share went on over TCP after a pause.
+quic-blamed-for-the-agent | nf1.go | 	if r := d.nf1Race(context.WithoutCancel(ctx), d.nf1HostPort(addr), nil); r.key != "" && !quicfirst.HasAnswered(r.failures, r.key, addr.Relay) { | 	if r := d.nf1Race(context.WithoutCancel(ctx), d.nf1HostPort(addr), nil); r.key != "" { | TestNF1SilentAgentKeepsQUIC
+# The far end's certificate is not checked: the proof and the first words go to whoever answers.
+pin-unchecked | ../nf1/nf1.go | 		VerifyConnection:   addr.VerifyConnection, | 		VerifyConnection:   nil, | TestAnotherCertificateGetsNoByte
+org-server-unchecked | ../orgid/identity.go | 			until, err := check(cs.PeerCertificates, time.Now()) | 			until, err := time.Now().Add(time.Hour), error(nil) | TestAnotherOrganisationsMachineGetsNoByte

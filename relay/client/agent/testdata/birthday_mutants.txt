@@ -1,0 +1,16 @@
+# Planted bugs of the birthday spray (scripts/go-mutants.sh
+# client/agent/testdata/birthday_mutants.txt, make test-go-mutants, in
+# make ci): each line "<mutant> | <file> | <exact line text> | <replacement> | <test>".
+# Model: spec/Birthday.tla (SprayBound: spray-no-cap, spray-no-pace;
+# SprayOnlyPeer: spray-any-addr; AuxClosed: keep-aux; SprayOnlyEasyHard:
+# spray-not-easy; one spray per pair per bound: spray-again; KeepsTheSame:
+# first-served, close-unserved).
+spray-no-cap | direct_birthday.go | 		for i := 0; i < rate && sent < n; i++ { | 		for i := 0; i < rate; i++ { | TestBirthdaySprayBound
+spray-no-pace | direct_birthday.go | 		for i := 0; i < rate && sent < n; i++ { | 		for i := 0; sent < n; i++ { | TestBirthdaySprayBound
+spray-any-addr | direct_birthday.go | 	a, err := e.candidate(s) | 	a, err := netip.ParseAddrPort(s) | TestBirthdaySprayOnlyThePeersOfferedAddress
+keep-aux | direct_birthday.go | 		case !a.won && !spare[a]: | 		case false && !a.won && !spare[a]: | TestBirthdayAuxClosedAtTheReturn
+spray-not-easy | direct_birthday.go | 	case role == sprayClientHard && edm == edmEasy: | 	case role == sprayClientHard: | TestBirthdayEasyAgentSpraysOnlyWhenItIsEasy
+spray-again | direct_birthday.go | 	if _, ok := s.last[key]; ok { | 	if _, ok := s.last[key]; false && ok { | TestBirthdaySprayOncePerPairPerBound
+first-served | direct_birthday.go | 	if a.closed.Load() || s.up == quiclink.MaxCandidates { | 	if a.closed.Load() || s.up == 1 { | TestGuessesTheClientsChoiceIsKept
+close-unserved | direct_birthday.go | 		set.closeOthers(served) | 		set.closeOthers(nil) | TestGuessWonAsItsLastFlightIsLost
+aux-unbounded | direct_birthday.go | 	if a.closed.Load() || s.up == quiclink.MaxCandidates { | 	if a.closed.Load() { | TestBirthdayAuxClosedAtTheReturn

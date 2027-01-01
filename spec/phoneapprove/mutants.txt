@@ -1,0 +1,41 @@
+# <mutant> <property> <config>: TLC on <config>.cfg with that Mutant must
+# report <property> violated (scripts/spec-phoneapprove.sh mutants). Each
+# is a threat of the design's threats.
+# A malicious relay or page host: a key the root never enrolled.
+unchained-key RootChained PhoneApprove
+unsigned-log RootChained PhoneApprove
+# The page at the relay operator's origin: it enrols its own key, and a
+# tap on one open request signs another (the tap-swap).
+page-at-nfltr EnrolOwnKey Swap
+page-at-nfltr TapIntended Swap
+# The relay swaps the key in the enrol message (no one-time secret's MAC).
+enrol-unauthenticated EnrolOwnKey Swap
+# A key of someone the root did not name approver.
+any-approver ApproverOnly Vendor
+self-approve ApproverOnly Vendor
+# The page composes the body: another principal, a later end (upgrade;
+# an honest issuer's NotAfter cap hides it, a hostile one's does not).
+page-sets-who RequestedOnly PhoneApprove
+page-sets-until RequestBound Issuer
+# The vendor path: today's approve --group, Who the approver's pick.
+group-widens RequestedOnly Vendor
+# A revoked approver (lost phone): the agent keeps or takes its approvals.
+removal-refuses-only RemovedBound PhoneApprove
+stale-log-admits RemovedBound PhoneApprove
+# Approve/revoke race and revocation by carrier serial.
+revoke-loses-race RevokeTakes PhoneApprove
+carry-after-revoke RevokeTakes PhoneApprove
+revoke-refuses-only RevokeTakes PhoneApprove
+no-rev-check RevokeTakes PhoneApprove
+# Delegated approver scope: the phone's key approves a
+# service the root's delegation does not name.
+out-of-scope ScopedOnly Vendor
+# Single-use request: the relay replays an approval; the issuer carries it
+# again (after a revoke too).
+replayed-approval SingleUse PhoneApprove
+replayed-approval RevokeTakes PhoneApprove
+# Connect by QR (option A): the phone takes a nonce a second request
+# carries, takes it after QrLife, or the QR stands in for membership.
+qr-reused IntroOnce Qr
+qr-expired IntroFresh Qr
+qr-as-identity IntroNotIdentity Qr

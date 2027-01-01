@@ -1,0 +1,72 @@
+# The findings of gosec that we accept: rule, file, hash of the line, the line.
+# Each group says why. A finding that is not here fails `make check-gosec`.
+
+## a close of something whose result is already known or already an error: a failed close changes nothing
+G104 cmd/nfltr/internal/diagnosecli/diagnose.go 38419d45614e81f0  # grpcConn.Close() //nolint:errcheck
+G104 cmd/nfltr/internal/diagnosecli/diagnose.go 6866af6921747d9c  # tlsConn.Close() //nolint:errcheck
+G104 cmd/nfltr/internal/statuscli/status.go bf160ffe13386785  # resp.Body.Close() //nolint:errcheck
+G104 internal/adapters/inbound/sshd/sshd.go 174629dcafdbd8c4  # tty.Close() //nolint:errcheck // parent doesn't need the slave side
+G104 internal/adapters/inbound/sshd/sshd.go bb354507f865eb2b  # stdin.Close() //nolint:errcheck
+G104 internal/platform/ptypair/pty_darwin.go 3bf27335503c77cf  # master.Close() //nolint:errcheck
+G104 internal/platform/ptypair/pty_darwin.go 3bf27335503c77cf  # master.Close() //nolint:errcheck
+G104 internal/platform/ptypair/pty_darwin.go 3bf27335503c77cf  # master.Close() //nolint:errcheck
+G104 internal/platform/ptypair/pty_darwin.go 3bf27335503c77cf  # master.Close() //nolint:errcheck
+G104 internal/platform/ptypair/pty_linux.go e82b23a2afe5acc7  # master.Close()
+G104 internal/platform/ptypair/pty_linux.go e82b23a2afe5acc7  # master.Close()
+G104 internal/platform/ptypair/pty_linux.go e82b23a2afe5acc7  # master.Close()
+
+## a fixed program, or nfltr's own file or its plugin; the arguments go as a list, with no shell
+G204 cmd/nfltr/internal/cliutil/browser.go 4aa50984694d4519  # cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", target)
+G204 cmd/nfltr/internal/cliutil/browser.go b660a65acdc9b0a0  # cmd = exec.Command("open", target)
+G204 cmd/nfltr/internal/cliutil/browser.go b89eb2bf36f2665c  # cmd = exec.Command("xdg-open", target)
+G204 cmd/nfltr/internal/plugin/exec_unix.go 8ef489800e56be05  # err := syscall.Exec(path, argv, os.Environ())
+G204 internal/platform/procguard/procguard_starttime_ps.go 6bf940d406dcef6b  # out, err := exec.Command("ps", "-o", "etime=", "-p", strconv.Itoa(pid)).Output()
+
+## a pointer to a local value handed to one system call, which has no safe form in the standard library
+G103 internal/adapters/inbound/sshd/pty_darwin.go 983dadb538823304  # uintptr(unsafe.Pointer(&ws)))
+G103 internal/adapters/inbound/sshd/pty_linux.go 983dadb538823304  # uintptr(unsafe.Pointer(&ws)))
+G103 internal/platform/ptypair/pty_darwin.go ea846649817cbfee  # uintptr(unsafe.Pointer(&buf[0])))
+G103 internal/platform/ptypair/pty_linux.go 40736f31e11865cd  # _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, master.Fd(), syscall.TIOCGPTN,
+G103 internal/platform/ptypair/pty_linux.go a4f8a21d5fd66610  # _, _, errno = syscall.Syscall(syscall.SYS_IOCTL, master.Fd(), syscall.TIOCSPTLCK
+
+## a test server or test helper: what it runs, writes and serves is the test's own
+G114 cmd/nfltr/testapps/main.go e2a15db5558a9b43  # if err := http.ListenAndServe(addr, handler); err != nil {
+G204 cmd/nfltr/internal/orchlocal/orchlocaltest/orchlocaltest.go b075829c0e742822  # cmd := exec.Command(nfltrtestbin.Relay(t), orchlocal.RelayServeArgs...)
+G204 internal/platform/nfltrtestbin/nfltrtestbin.go 62b9fdcb1c91319b  # cmd := exec.Command("go", "build", "-mod=vendor", "-tags", tags, "-o", filepath.
+G304 internal/platform/agentcliguard/agentcliguard.go 8788120eb6bcf364  # data, _ := os.ReadFile(logPath)
+G306 internal/platform/agentcliguard/agentcliguard.go 53a3062d3487c3a6  # if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0o755); err != 
+G306 internal/platform/execstub/execstub.go 027c70d21a75c3bb  # if err := os.WriteFile(path, []byte(guarded), 0o755); err != nil {
+G702 internal/platform/nfltrtestbin/nfltrtestbin.go 62b9fdcb1c91319b  # cmd := exec.Command("go", "build", "-mod=vendor", "-tags", tags, "-o", filepath.
+G703 internal/platform/nfltrtestbin/nfltrtestbin.go 2277793e557c4c0d  # if err := os.Rename(filepath.Join(tmp, name), filepath.Join(dir, name)); err != 
+G703 internal/platform/nfltrtestbin/nfltrtestbin.go 78e2d5c6cc7e2532  # defer func() { _ = os.RemoveAll(tmp) }()
+
+## an SSH server runs what the signed-in user asks for, or the command their key is held to
+G204 internal/adapters/inbound/sshd/sshd.go 71ac59f37a5de103  # cmd = exec.Command(shell, "-c", command) //nolint:gosec // user-requested comman
+G204 internal/adapters/inbound/sshd/sshd.go 939dead335c50f5e  # cmd = exec.Command(shell, "-c", opts.command) //nolint:gosec // the key's forced
+
+## false: the index is below the length, which the loop's own bound keeps
+G602 cmd/nfltr/internal/transportcli/peers.go a32465d986735268  # sleep(backoffs[attempt-1])
+
+## reads or opens the file that the user or this program names; no name comes from the network
+G304 cmd/nfltr/internal/capture/capture.go 517b207be1368fb6  # f, err := os.Create(filename)
+G304 cmd/nfltr/internal/cliconfig/config.go a2aa5560cbdbba25  # data, err := os.ReadFile(path)
+G304 cmd/nfltr/internal/cliutil/netconfig.go ade2549cc50c02f4  # caCert, err := os.ReadFile(caFile)
+G304 cmd/nfltr/internal/orchlocal/orchlocal.go a2aa5560cbdbba25  # data, err := os.ReadFile(path)
+G304 cmd/nfltr/internal/upcli/config.go a2aa5560cbdbba25  # data, err := os.ReadFile(path)
+G304 docs/reference/doccheck/doccheck.go 40198b332da0a69d  # raw, err := os.ReadFile(path)
+G304 internal/adapters/inbound/sshd/sshd.go a2aa5560cbdbba25  # data, err := os.ReadFile(path)
+G304 internal/platform/filelock/filelock.go f9a226d31caac0ca  # f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+G304 internal/platform/ptypair/pty_darwin.go a97811badf353858  # slave, err = os.OpenFile(sname, os.O_RDWR|syscall.O_NOCTTY, 0)
+G304 internal/platform/ptypair/pty_linux.go a97811badf353858  # slave, err = os.OpenFile(sname, os.O_RDWR|syscall.O_NOCTTY, 0)
+
+## the number is bounded where it comes from: a status code, a limit the caller sets, a length checked or counted before
+G115 internal/platform/releasesig/releasesig.go 5c8c99de660cd48c  # return append(binary.BigEndian.AppendUint32(b, uint32(len(s))), s...)
+
+## the request that opens a share carries the password its owner gave for it, over TLS, to the relay that checks it
+G117 cmd/nfltr/internal/tunnelcli/main_tunnel_routes.go 7e1eb4b33df83a04  # b, err := json.Marshal(body)
+
+## the size of a terminal window: a size past 65535 only draws wrong
+G115 internal/adapters/inbound/sshd/pty_darwin.go 5268e17fda8e9041  # }{uint16(h), uint16(w), 0, 0}
+G115 internal/adapters/inbound/sshd/pty_darwin.go 5268e17fda8e9041  # }{uint16(h), uint16(w), 0, 0}
+G115 internal/adapters/inbound/sshd/pty_linux.go 5268e17fda8e9041  # }{uint16(h), uint16(w), 0, 0}
+G115 internal/adapters/inbound/sshd/pty_linux.go 5268e17fda8e9041  # }{uint16(h), uint16(w), 0, 0}

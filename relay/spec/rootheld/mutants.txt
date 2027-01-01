@@ -1,0 +1,107 @@
+# <mutant> <property> [cfg]: TLC on MemberLog.cfg (or cfg) with that Mutant must report
+# <property> violated (scripts/spec-rootheld.sh mutants).
+issuer-member AdmitOnlyLogged
+undelegate-ignored RevokedDelegateRefused
+revoke-not-retroactive RevokedDelegateRefused
+admit-from-seen NoForkAccepted
+lowest-id-choice NoForkAdopted MemberLogFork.cfg
+lowest-id-choice AdoptedKept
+rm-in-copy-only RemovalTakesEffect
+old-branch-shuts-out AddedStays MemberLogMember.cfg
+one-addition-only SeenRemovalDenies MemberLogMember.cfg
+refused-stops RemovalHolds MemberLogTwice.cfg
+passed-over-adds RevokedDelegateRefused MemberLogTwice.cfg
+arrival-alone OrderFree MemberLogTwice.cfg
+passed-removal-lost CheckpointBound MemberLogTwiceCp.cfg
+valid-before-named CheckpointOnChain MemberLogTwiceCp.cfg
+passed-over-last OnTheWay MemberLogTwice.cfg
+passed-removal-everywhere RevokedShutsNobodyOut MemberLogTwice.cfg
+named-for-good OnTheWay MemberLogTwiceCp.cfg
+own-code-readmits SeenRemovalDenies MemberLogOwn.cfg
+shared-code-shuts-out AddedStays MemberLogCode.cfg
+shared-code-any-machine AddedStays MemberLogMember.cfg
+copy-unchecked SignedHeld
+copy-unchecked RemovalTakesEffect
+old-root-signs RevokedRootRefused MemberLogRotate.cfg
+rotation-not-tied RotationTied MemberLogRotate.cfg
+rotation-not-tied RotationTied MemberLogRotateCp.cfg
+join-twice OneShotOnce MemberLogJoin.cfg
+redeem-after-expiry UseBeforeExpiry MemberLogJoin.cfg
+admin-delegates OnlyRootDelegates MemberLogDlg.cfg
+keep-session SessionsAdmitted
+restart-forgets SeenKept
+ignore-lapse CheckpointBound MemberLogCheckpoint.cfg
+cp-any-signer CheckpointSigner MemberLogCheckpoint.cfg
+omit-removal CheckpointBound MemberLogCheckpoint.cfg
+renew-old-head CheckpointBound MemberLogCheckpoint.cfg
+cp-off-chain CheckpointOnChain MemberLogCheckpoint.cfg
+cp-future-taken CheckpointLapses MemberLogCheckpointAhead.cfg
+nolog-admits AdmitOnlyLogged
+cancel-local-only CancelledNeverLive MemberLogCancel.cfg
+cancel-used CancelledNeverLive MemberLogCancel.cfg
+cancel-ignored NoUseAfterCancel OneShotUse.cfg
+maker-gone-ignored NoUseAfterMaker OneShotUse.cfg
+expiry-at-append-only NoUseAfterDate OneShotUse.cfg
+own-date-only NoUseAfterDate OneShotUse.cfg
+dates-before-the-key OpenKeyWorks OneShotUse.cfg
+no-allowance OpenKeyWorks OneShotUse.cfg
+ahead-taken NoneAhead OneShotUse.cfg
+issuer-only DoneMeansBoth RoleChange.cfg
+refusal-ends RetryFinishes RoleChange.cfg
+any-copy DoneMeansBoth RoleChange.cfg
+older-rules NoOlder RulesFloor.cfg
+list-no-floor NoOlder RulesFloor.cfg
+newest-cp-only NoOlder RulesFloorAdmin.cfg
+floor-in-memory NoOlder RulesFloorAdmin.cfg
+no-number-taken Bound RulesFloor.cfg
+root-not-recorded RootBound RulesFloor.cfg
+word-is-floor RootStands RulesFloor.cfg
+word-is-floor Recovers RulesFloorLive.cfg
+signs-the-word RootStands RulesFloor.cfg
+restore-keeps-old RootStands RulesFloor.cfg
+other-key-alone OneKeyEvictsNone RecoveryKeys.cfg
+root-alone OneKeyEvictsNone RecoveryKeys.cfg
+one-key-rotates OneKeyNeverWins RecoveryKeys.cfg
+replaced-key-signs OneKeyNeverWins RecoveryKeys.cfg
+replaced-key-signs ReplacedKeyDead RecoveryKeys.cfg
+first-does-not-stand OneKeyNeverWins RecoveryKeys.cfg
+first-does-not-stand ReplacedKeyDead RecoveryKeys.cfg
+standing-off-chain StandingInForce RecoveryKeys.cfg
+place-on-arrival StandsKept RecoveryKeysHand.cfg
+restore-takes-the-copy RestoreKeeps RecoveryKeys.cfg
+restore-takes-the-longest RestoreKeeps RecoveryKeys.cfg
+own-hand-counts OneKeyEvictsNone RecoveryKeysHand.cfg
+two-sign-no-switch OneKeyNeverWins RecoveryKeysOld.cfg
+copy-is-void RemovalHolds RecoveryKeysTwice.cfg
+copy-is-void LogTaken RecoveryKeysTwice.cfg
+copy-by-anyone OnlyByTwo RecoveryKeysTwiceOld.cfg
+root-copies RemovalStays RecoveryKeysTwiceOld.cfg
+bad-note-refused SameAdmitted LaterKind.cfg
+anybody-notes SameAdmitted LaterKind.cfg
+note-admits SameAdmitted LaterKind.cfg
+note-binds-a-key SameAdmitted LaterKind.cfg
+mark-not-signed StopsAtCritical LaterKind.cfg
+critical-passed-over StopsAtCritical LaterKind.cfg
+critical-skips-the-line OldIsAPrefix LaterKind.cfg
+anybody-stops OnlySignersStop LaterKind.cfg
+refused-undoes OutStaysOut AdminOut.cfg
+refused-revokes-nobody NoSignatureBack AdminOut.cfg
+named-by-the-root NoSignatureBack AdminOut.cfg
+contested-adds NoSignatureBack AdminOut.cfg
+refused-removes RemovedShutsNoneOut AdminOut.cfg
+self-first CanFinish Leave.cfg
+resign-blind CanFinish Leave.cfg
+owner-code-unseen CanFinish Leave.cfg
+code-outlives-maker DoneMeansGone Leave.cfg
+forget-first CanFinish Leave.cfg
+no-check NeverAddedPast MachineLimit.cfg
+check-at-code NeverAddedPast MachineLimit.cfg
+limit-admins AdminsUnlimited MachineLimit.cfg
+count-lapsed RoomIsTaken MachineLimit.cfg
+refusal-spends RefusedCodeStays MachineLimit.cfg
+lower-removes OnlyRemovalRemoves MachineLimit.cfg
+first-copy-decides OneAnswer CopyOrder.cfg
+first-copy-decides OneAnswerNamed CopyOrder.cfg
+any-copy-admits NoMoreThanBefore CopyOrder.cfg
+lowest-copy-decides NoMoreThanBefore CopyOrder.cfg
+common-way-only NobodyOutForACopy CopyOrder.cfg
