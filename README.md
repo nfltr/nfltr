@@ -3,30 +3,33 @@
 Reach your software inside a customer's network with no VPN and no open port;
 the customer approves, sees and ends every access.
 
-## Build
+## Example
 
-You need the Go version that `go.mod` names. The dependencies are in `vendor/`.
-
-```sh
-make build     # bin/nfltr, bin/nfltr-send, bin/nfltr-pipe
-make test      # downloads the released nfltr-relay once, for the tests
-```
-
-Signed binaries come from [nfltr.xyz](https://nfltr.xyz):
-`curl -fsSL https://nfltr.xyz/install.sh | sh`.
-
-A Go program can use the client SDK, for example `relay/client/nfnet`:
-`go get github.com/nfltr/nfltr@main`. The Go API may change at any
-release.
-
-## Try it
-
-Send a file to another computer, with no account. `send` prints a code:
+Send a file from one computer to another, with no account. Install `nfltr` on
+both (macOS or Linux):
 
 ```sh
-bin/nfltr send report.pdf
-bin/nfltr receive <code>      # on the other computer
+curl -fsSL https://nfltr.xyz/install.sh | sh
 ```
+
+On the first computer, `send` prints a code:
+
+```console
+$ nfltr send report.pdf
+Sharing report.pdf (1 file, 17 bytes)
+Code: 33501-smoke-century-chapter
+```
+
+On the other one, use that code and accept:
+
+```console
+$ nfltr receive 33501-smoke-century-chapter
+The sender offers report.pdf (1 file, 17 bytes)
+Received 1 files (17 bytes) into /home/you, each verified.
+```
+
+The file is end-to-end encrypted. It goes directly between the two computers
+when their networks allow it, and through the relay when they do not.
 
 Then reach a service in another network:
 
@@ -36,6 +39,19 @@ Then reach a service in another network:
 
 The client uses the relay at nfltr.xyz unless you name
 [your own](web/docs/guides/own-relay.md).
+
+## Build
+
+You need the Go version that `go.mod` names. The dependencies are in `vendor/`.
+
+```sh
+make build     # bin/nfltr, bin/nfltr-send, bin/nfltr-pipe
+make test      # downloads the released nfltr-relay once, for the tests
+```
+
+A Go program can use the client SDK, for example `relay/client/nfnet`:
+`go get github.com/nfltr/nfltr@main`. The Go API may change at any
+release.
 
 ## What is open and what is not
 

@@ -10,6 +10,12 @@ lead: "What changed in each release, newest first. A behaviour change that can s
 
 <!-- nfltr-doccheck: skip-file historical -->
 
+## v2.1.167 {#v2-1-167}
+
+### Fixes {#v2-1-167-fixes}
+
+- **Nothing changes in the commands you use.** This release carries our own upkeep: its tests run the relay of v2.1.166, the check that our backup restores works before a first purchase exists, and the watch on file sharing reports again. The public repository's README starts with an example. There is no need to hurry with this update.
+
 ## v2.1.166 {#v2-1-166}
 
 ### Improvements {#v2-1-166-improvements}
