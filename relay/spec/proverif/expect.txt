@@ -1,0 +1,607 @@
+# <model> <flags> <results>: run.sh. T holds, F attack, ? not proved.
+# The query of each position is in README.md "Queries and results".
+#
+# Part 1: wire v1, removed (an F is a finding, README "Findings"; kept as
+# their evidence).
+a2a_today - FTTTTFF?FTTFF
+a2a_today skip-valid FTTTTFF?FFTFF
+a2a_today skip-peer-revoke FTTTTFF?FTFFF
+#
+# Part 2: wire v2, on the machine identity, what client/rpcclient ships.
+# Every query holds; each mutant fails the ones it targets. With X's hops
+# private ProVerif finds no trace for the first witness (?): it is
+# reachable in the other variants. Without the flag sess every call
+# handshakes (13-18 hold trivially, the resumed witnesses 22-24 and 28 read T:
+# unreachable); with it a call resumes its pair's session (README
+# "Sessions").
+a2a_machine - TTTTTTTTTTTTTTTTTTFFFTTTTTFT
+a2a_machine honestX TTTTTTTTTTTTTTTTTT?FFTTTTTFT
+a2a_machine honestY TTTTTTTTTTTTTTTTTTFFFTTTTTFT
+a2a_machine honestX,honestY TTTTTTTTTTTTTTTTTT?FFTTTTTFT
+a2a_machine leak TTTTTTTTTTTTTTTTTTFFFTTTTTFT
+a2a_machine drop-psk FFFFFFFFFFTTTFTFFFFFFTTTFFFT
+a2a_machine drop-txn TTTTFFFFFFTTTTTFFFFFFTTTFFFT
+a2a_machine skip-revoke TTTTTTTTTTFFTTTTTTFFFTTTTTFT
+a2a_machine relay-cert FFFFFFFFFFTTTFTFFFFFFTTTFFFT
+# no-target-check also fails 14: the callee's own ref is the relay's, so
+# only the key id R picks binds its call to the target.
+a2a_machine no-target-check FTTTFTTTFTTTTFTTTTFFFTTTFTFT
+# drop-role: the initiator's role out of the prologue; a machine's call to
+# R, returned to that machine told it is R, is answered (7, 16).
+a2a_machine drop-role TTTTTTFTTTTTTTTFTTFFFTTTTTFT
+a2a_machine sess,drop-role TTTTTTFTTTTTTTTFTTFFFFFFTTFF
+# wire v1's findings put back: F1 (one key both ways) fails no reflection
+# (9; 7, 8 not proved), F2 (the end in the clear) fails the authenticated end (10).
+a2a_machine one-key TTTTTTT?TTTTTTTT?TFFFTTTTFFT
+a2a_machine clear-end TTTTTTTTTFTTTTTTTFFFFTTTTTFT
+# Sessions: every query holds with calls resumed; each
+# mutant fails its query: sess-unbound 14, txn-unbound 9 and 16-18,
+# survive-revoke 13, counter-reset 15.
+a2a_machine sess TTTTTTTTTTTTTTTTTTFFFFFFTTFF full
+a2a_machine sess,honestX TTTTTTTTTTTTTTTTTT?FFFFFTTFF
+a2a_machine sess,honestY TTTTTTTTTTTTTTTTTTFFFFFFTTFF
+a2a_machine sess,leak TTTTTTTTTTTTTTTTTTFFFFFFTTFF
+a2a_machine sess,sess-unbound TTTTTTTTTTTTTFTTTTFFFFFFTTFF
+a2a_machine sess,txn-unbound TTTTTTTTFTTTTTFFFFFFFFFFFFFF
+a2a_machine sess,survive-revoke TTTTTTTTTTTTFTTTTTFFFFFFTTFF
+a2a_machine sess,counter-reset TTTTTTTTTTTTTTFTTTFFFFFFTTFF
+a2a_machine sess,warm-untyped TTTTFTTTTTTTTTTTTTFFFFFFTTFF
+a2a_machine early-data TTTTTTFTTTTTTTTTTTTFTTTTTTFT
+a2a_machine clear-header TTTTTTTTTTTTTTTTTTFFFTTTFTFT
+a2a_machine sess,clear-header TTTTTTTTTTTTTTTTTTFFFFFFFTFF
+a2a_machine mach-resp-clear TTTTTTTTTTTTTTTTTTFFFTTTTFTT
+a2a_machine sess,mach-resp-clear TTTTTTTTTTTTTTTTTTFFFFFFTFTT
+#
+# Part 3: deleted (p2p_e2e).
+#
+# Part 4: TCP sessions end to end encrypted, organisation mode, the only
+# mode (e2ee_tcp; queries in README "e2ee_tcp.pv"; pins deleted). Each check is its own mutant, the client's (1-5) and the
+# service's (6-10) apart; the downgrade mutants are a mode that falls back:
+# the client to plain on the relay's word (1), the service to a client
+# without an organisation certificate (6, 7). relay-names-target(-with-
+# forward): the plaintext to a target the relay names
+# (1). The ends: a raw end taken as a clean
+# end, either side (11, 12); a reset sent as close_notify, at the agent
+# (13) or the client (14). Direct paths (21-26, a design
+# before code): the agent's checks of the session's client also guard 23
+# (a client the agent admits wrongly holds the session's key, so binds a
+# direct connection to it). Re-attach (gap G2, 27-29): a relayed
+# re-attach is a fresh TLS handshake under both certificates, its OPEN
+# and tokens inside it. Its own certificate checks are not mutated here
+# (direct_once has them: org-reattach-no-machine-check, -no-client-cert),
+# so a client mutant that takes the relay's certificate for the session
+# still sends its re-attached bytes only to the machine (28 holds), and an
+# agent mutant that admits the relay's client still refuses its
+# re-attach (27 holds).
+e2ee_tcp - TTTTTTTTTTTTTTFFFFFFTTTTFFTTFTTTTFFTFTTFFTFTTTTTFF
+e2ee_tcp downgrade-plain FTTTTTTTTTTTTTFFFFFFTTTTFFTTFTTTTFFTFTTFFTFTTTTTFF
+e2ee_tcp client-no-chain-check FFFTFTTTTTFTFTFFFFFFTTTTFFTTFTTTTFFTFTTFFTFTTTTTFF
+e2ee_tcp no-name-check FFFTTTTTTTFTFTFFFFFFTTTTFFTTFTTTTFFTFTTFFTFTTTTTFF
+e2ee_tcp client-no-expiry-check FFTTFTTTTTFTFTFFFFFFTTTTFFTTFTTTTFFTFTTFFTFTTTTTFF
+e2ee_tcp client-no-crl-check FFTFTTTTTTFTFTFFFFFFTTTTFFTTFTTTTFFTFTTFFTFTTTTTFF
+e2ee_tcp agent-no-chain-check TTTTTFFFTFTFTFFFFFFFTTFTFFTTFTTTTFFTFTFFFFFTTTTTFF
+e2ee_tcp no-group-check TTTTTFFFTTTFTFFFFFFFTTFTFFTTFTTTTFFTFTFFFFFTTTTTFF
+e2ee_tcp agent-no-expiry-check TTTTTFFTTFTFTFFFFFFFTTFTFFTTFTTTTFFTFTFFFFFTTTTTFF
+e2ee_tcp agent-no-crl-check TTTTTFFTFTTFTFFFFFFFTTFTFFTTFTTTTFFTFTFFFFFTTTTTFF
+e2ee_tcp downgrade-any-client TFTTTFFTTTTTTTFFFFFFTTTTFFTTFTTFTFFTFTTFFTFTTTTTFF
+e2ee_tcp skip-certificate-verify TTTTTFFTTTTFTFFFFFFFTTFTFFTTFTTTTFFTFTFFFFFTTTTTFF
+e2ee_tcp relay-names-target FTTTTTTTTTTTTTFFFFFFTTTTFFTTFFTTTFFTFTTFFTFFFTTTFF
+e2ee_tcp relay-names-target-with-forward FTTTTTTTTTTTTTFFFFFFTTTTFFTTFFTTTFFTFTTFFTFFFTTTFF
+e2ee_tcp agreement-without-key-check TFTTTTTTTTTTTTFFTFFFTTTTFFTTFTTTTFFTFTTFFTFTTTTTFF
+e2ee_tcp clear-end TTTTTTTTTTFTFTFFFFFFTTTTFFTTFTTTTFFTFTTFFTFTTTTTFF
+e2ee_tcp agent-clear-end TTTTTTTTTTTFTFFFFFFFTTTTFFTTFTTTTFFTFTTFFTFTTTTTFF
+e2ee_tcp abort-as-close TTTTTTTTTTTTFTFFFFFFTTTTFFTTFTTTTFFTFTTFFTFTTTTTFF
+e2ee_tcp client-abort-as-close TTTTTTTTTTTTTFFFFFFFTTTTFFTTFTTTTFFTFTTFFTFTTTTTFF
+# Direct paths: the answer at the relay's address taken
+# without the certificate check (21, 24; with direct-no-token too, 22), the
+# agent's token unchecked at the client (22), tokens without the QUIC key
+# (alone: the certificate check holds; without it a relay in the middle,
+# 21-24), one token for both roles (22: reflected), the agent binding a
+# connection on the relay's word (23).
+e2ee_tcp direct-no-cert-check TTTTTTTTTTTTTTFFFFFFFTTFFFTTFTTTTFFFFFFFFTFTTTTTFF
+e2ee_tcp direct-no-token TTTTTTTTTTTTTTFFFFFFTFTTFFTTFTTTTFFTFTTFFTFTTTTTFF
+e2ee_tcp direct-no-cert-check,direct-no-token TTTTTTTTTTTTTTFFFFFFFFTFFFTTFTTTTFFFFFFFFTFTTTTTFF
+e2ee_tcp token-unbound TTTTTTTTTTTTTTFFFFFFTTTTFFTTFTTTTFFTFTTFFTFTTTTTFF
+e2ee_tcp direct-no-cert-check,token-unbound TTTTTTTTTTTTTTFFFFFFFFFFFFTTFTTTTFFFFFFFFTFTTTTTFF
+e2ee_tcp token-no-role TTTTTTTTTTTTTTFFFFFFTFTTFFTTFTTTTFFTFTTFFTFTTTTTFF
+e2ee_tcp agent-direct-no-token TTTTTTTTTTTTTTFFFFFFTTFTFFTTFTTTTFFTFTFFFTFTTTTTFF
+# The epoch in the token (gap G2): the row holds. The OPEN and its epoch
+# field travel inside the re-attach's own TLS, to which the token is
+# bound, so the relay has no OPEN to replay as another epoch's (27 failed
+# here while a relayed OPEN crossed the relay in the clear).
+e2ee_tcp token-no-epoch TTTTTTTTTTTTTTFFFFFFTTTTFFTTFTTTTFFTFTTFFTFTTTTTFF
+# Services by name (30-35): the client
+# ignoring the negotiated ALPN protocol lets the relay rewrite its offer and
+# route web/pg to web's vault (33), and pg@db to vault as a machine dial
+# (31); the agent taking any offer serves the service the open names (31,
+# 33); the group-dial client taking any organisation machine (eve, group
+# web) gives the relay its bytes (30, 32) and, its direct check taking the
+# session's machine, the direct path to eve too (21, 22, 24); the agent
+# serving <s>@<g> for a service not published under g serves mal's pg,
+# published under ops (31).
+e2ee_tcp client-no-alpn-check TTTTTTTTTTTTTTFFFFFFTTTTFFTTFTFTFFFTFTTFFFFTTTTTFF
+e2ee_tcp agent-no-alpn-check TTTTTTTTTTTTTTFFFFFFTTTTFFTTFTFTFFFTFTTFFFFTTTFFFF
+e2ee_tcp group-dial-no-group-check TTTTTTTTTTTTTTFFFFFFFFTFFFTTFFTFTFFTFTTFFTFTTTTTFF
+e2ee_tcp agent-no-publish-check TTTTTTTTTTTTTTFFFFFFTTTTFFTTFTFTTFFTFTTFFTFTTTTFFF
+# Direct paths under a group dial (36-37): the group's
+# check on the direct answer instead of the session's machine holds alone
+# (the tokens bind the session); with the agent's token unchecked too the
+# relay moves the session's direct path to another instance, mal (36). The
+# certificate check off fails 36 with every direct-no-cert-check line.
+e2ee_tcp group-direct-no-name-check TTTTTTTTTTTTTTFFFFFFTTTTFFTTFTTTTFFTFTTFFTFTTTTTFF
+e2ee_tcp group-direct-no-name-check,direct-no-token TTTTTTTTTTTTTTFFFFFFTFTTFFTTFTTTTFFFFTTFFTFTTTTTFF
+# Datagram services (queries 38-43): a direct datagram is secret
+# wherever a machine dial's direct path is (38 fails with its 21; the group
+# dial sends none) and handed only to its own session (39 fails with 23,
+# and with direct-no-cert-check, whose direct key leaks). The kind:
+# what reaches a service was dialled with its kind (42) wherever the
+# agent's admission holds (it fails with 7) and the ALPN is checked at both
+# ends (client-no-alpn-check, agent-no-alpn-check); the kind ignored by the
+# agent fails 42 alone, a datagram taken on an unbound connection 39 alone.
+e2ee_tcp agent-ignores-kind TTTTTTTTTTTTTTFFFFFFTTTTFFTTFTTTTFFTFTTFFFFTTTTTFF
+e2ee_tcp dgram-tag-unbound TTTTTTTTTTTTTTFFFFFFTTTTFFTTFTTTTFFTFTFFFTFTTTTTFF
+# The relay resolves the name at the open (org.open):
+# the name-resolving client checks where by the negotiated form.
+e2ee_tcp open-client-no-name-check TTTTTTTTTTTTTTFFFFFFTTTTFFTTFTTTTFFTFTTFFTFFFFTTFF
+e2ee_tcp open-client-no-group-check TTTTTTTTTTTTTTFFFFFFTTTTFFTTFTTTTFFTFTTFFTFFFFTTFF
+#
+# Part 5: the capability address nf1... (cap_address; a design, no code
+# yet; queries in README "cap_address.pv"). Every query holds; each mutant
+# fails the ones it targets. proof-unbound alone holds (the proof travels
+# only inside TLS to the pinned key); with client-no-pin-check the proof a
+# fooled client gives the attacker opens the real server (2, 3, 6), which
+# the exporter in the proof prevents (client-no-pin-check alone: 2, 3, 6
+# hold). cap_address_link is query 10 as an equivalence; ProVerif reads a
+# broken diff-equivalence as ? (its log has the derivation).
+cap_address - TTTTTTTTTTFFFFTTTTFFTTFFTFTF
+cap_address client-no-pin-check FTTFFTTTTTFFFFFFFTFFFTFFTFTF
+cap_address rendezvous-any-key FTTFFTFFTTFFFFFFFTFFFTFFFFTF
+cap_address relay-substitutes-relay TTTTTTTFTTFFFFTTTTFFTTFFTFTF
+cap_address server-no-secret-check TFFFTFTTTTFFFFTTFFFFTFFFTFTF
+cap_address address-secret-optional TFFTTFTTTFFFFFTTTFFFTFFFTFTF
+cap_address server-any-secret TFFFTFTTTTFFFFTTFFFFTFFFTFTF
+cap_address pin-unkeyed TTTTTTTTTFFFFFTTTTFFTTFFTFTF
+cap_address downgrade-plain FTTTTTTTFTFFFFTTTTFFTTFFTFTF
+cap_address proof-unbound TTTTTTTTTTFFFFTTTTFFTTFFTFTF
+cap_address client-no-pin-check,proof-unbound FFFFFFTTTTFFFFFFFFFFFFFFTFTF
+# Direct paths (queries 15-20): a hint the record does not
+# cover fails only 7 and the kind's 25 (the client frames or not; the direct queries hold:
+# a forged hint is a refusal or a relayed session, never a wrong peer); the
+# direct key unpinned fails 16 alone (the transcript-bound tokens still
+# refuse a middle) and 15-18 with the tokens unbound from the QUIC exporter,
+# which alone holds (the pin keeps the middle out). Datagrams (queries 21-24): secret on the direct connection wherever 15 holds;
+# handed to a session only on a connection bound to it (22) wherever 18
+# holds, and failed alone by dgram-tag-unbound.
+cap_address hint-unbound TTTTTTFTTTFFFFTTTTFFTTFFFFTF
+cap_address direct-no-pin-check TTTTTTTTTTFFFFTFTTFFTTFFTFTF
+cap_address nf1-token-unbound TTTTTTTTTTFFFFTTTTFFTTFFTFTF
+cap_address nf1-direct-no-token TTTTTTTTTTFFFFTTFTFFTTFFTFTF
+cap_address nf1-agent-no-token TTTTTTTTTTFFFFTTTFFFTFFFTFTF
+cap_address dgram-tag-unbound TTTTTTTTTTFFFFTTTTFFTFFFTFTF
+cap_address direct-no-pin-check,nf1-token-unbound TTTTTTTTTTFFFFFFFFFFFFFFTFTF
+# The kind (queries 25-26): a client takes an answer only for
+# the kind the record carries; the kind unchecked, or taken from the answer
+# frame, fails 25 alone (hint-unbound and rendezvous-any-key fail it too).
+cap_address client-no-kind-check TTTTTTTTTTFFFFTTTTFFTTFFFFTF
+cap_address hint-unbound-u1 TTTTTTTTTTFFFFTTTTFFTTFFFFTF
+# Registration (queries 27, 28): a declaration of A1's rid
+# from anyone but the server is taken once R skips the rid's binding to the
+# key, takes the rendezvous record as the proof, or skips the signature.
+cap_address rid-unbound TTTTTTTTTTFFFFTTTTFFTTFFTFFF
+cap_address reg-is-rec TTTTTTTTTTFFFFTTTTFFTTFFTFFF
+cap_address reg-unsigned TTTTTTTTTTFFFFTTTTFFTTFFTFFF
+cap_address_link - T
+cap_address_link pin-unkeyed ?
+enrol - TTTTTTTTTTTFFFFFFFFTFTFF
+enrol no-chain-check FFTFTTFTTTTFFFFFFFFTFTFF
+enrol no-name-check FFTFTTTTTTTFFFFFFFFTFTFF
+enrol no-expiry-check TTFTTTTTTTTFFFFFFFFTFTFF
+enrol stale-crl TTTFTTTTTTTFFFFFFFFTFTFF
+enrol no-crl-check TTTFTTTTTTTFFFFFFFFTFTFF
+enrol crl-any-signer TTTFTTTTTTTFFFFFFFFTFTFF
+enrol renew-expired TFTTTTTTTTTFFFFFFFFFFTFF
+enrol renew-revoked TTTFTTTTTTTFFFFFFFFTFTFF
+enrol reusable-token TTTTFTTTTTTFFFFFFFFTFTFF
+enrol name-from-request TFTFFFTTTTTFFFFFFFFFFFFF
+enrol token-in-request TFTTTTTTTTTFFFFFFFFFFFFF
+enrol no-group-check TTTTTTFTTTTFFFFFFFFTFTFF
+enrol rotate-by-primary TTTTTTTFFTTFFFFFFFFTFTFF
+enrol keep-old-root TTTTTTTTFTTFFFFFFFFTFTFF
+enrol reissue-any-key TTTTTTTTTFTFFFFFFFFTFTFF
+# a rebind token naming another name than its own: the
+# attacker moves web (2) and the revoked lost (4) with mallory's leaked one.
+enrol rebind-any-name TFTFTTTTTTFFFFFFFFFFFTFF
+# a move whose new relay machine id sits beside the signed
+# renewal: the relay moves web to an id of its own (20). Every mutant that
+# hands the attacker a key of web fails 20 too (it then signs a move).
+enrol move-id-unsigned TTTTTTTTTTTFFFFFFFFFFTFF
+# a join's relay machine id beside the token's HMAC: the
+# relay binds web to an id of its own (22). name-from-request and
+# token-in-request fail 22 too: the attacker redeems web's name itself.
+enrol bind-id-unmacd TTTTTTTTTTTFFFFFFFFTFFFF
+# a renewal asked again (24 its witness) answered for any
+# key: the old disk's rotated-out key renews web (2, and 20: it then signs a
+# move); the rejected zero-action recovery the same way: the
+# relay withholds web's renewal from its newer certificate.
+enrol repeat-any-key TFTTTTTTTTTFFFFFFFFFFTFF
+enrol reissue-unpresented TFTTTTTTTTTFFFFFFFFFFTFF
+orgmove - TTTFTTTF
+orgmove plain-bundle FTFFTTFF
+orgmove recipient-via-relay FTFFTTFF
+orgmove no-root-check TTFFTTTF
+orgmove root-moves TFTFFTTF
+orgmove sign-any-issuer TTFFFFFF
+orgmove unsigned-request TTTFTTFF
+orgmove answer-unbound TTTFTFTF
+#
+# Part 6: an nf1 address in a browser (browser_peer; a design, no code
+# yet; queries in README
+# "browser_peer.pv"). Every query holds; each mutant fails the ones it
+# targets. hosted-page: the relay's origin serves the code, so 1-4 (and
+# 5, 7) fail; fragment-sent: the visitor's own sessions stay secret (1, 2
+# hold) but the address is the attacker's (3-5, 7); ws-relay-tls and
+# dc-trust-dtls lose that path's bytes; dc-no-proof serves the attacker on
+# a data channel; signal-before-admit hands the agent's SDP out before the
+# proof.
+browser_peer - TTTTTTTTFFFF
+browser_peer hosted-page FFFFFTFTFFFF
+browser_peer fragment-sent TTFFFTFTFFFF
+browser_peer ws-relay-tls FFTTTTTTTTTF
+browser_peer dc-trust-dtls TFTTFTTTFFFF
+browser_peer dc-no-proof TTFTFFFTFFFF
+browser_peer signal-before-admit TTTTTTTFFFFF
+#
+# Part 7: an nf1 address served with no account, direct only (nf1_anon;
+# a design). Every query holds; each mutant fails the ones it targets
+# (README "nf1_anon.pv").
+nf1_anon - TTTTTTTTTTFFFFF
+nf1_anon cands-in-answer TFTTTTTTTTFFFFF
+nf1_anon cands-before-admit TFTFTTTTTTFFFFF
+nf1_anon client-cands-unbound TTTFTTTTTTFFFFF
+nf1_anon agent-cands-unbound TTTTFTTTTTFFFFF
+nf1_anon server-no-secret-check TFTFFTFFFTFFFFF
+# direct-no-pin-check fails 6 alone: the transcript-bound tokens refuse
+# a middle (as cap_address.pv's).
+nf1_anon direct-no-pin-check TTTTTFTTTTFFFFF
+nf1_anon nf1-agent-no-token TTTTTTTFTTFFFFF
+nf1_anon rid-unbound TTTTTTTTTFFFFFF
+nf1_anon reg-unsigned TTTTTTTTTFFFFFF
+orghosted - TTTTTTTTFFFF
+orghosted unattested-receive-key FTTFTTTTFFFF
+orghosted unsigned-move-order FTTFTFTTFFFF
+orghosted any-member-commands TTTTFTTTFFFF
+orghosted service-key-certifies TTTTTTFTFFFF
+orghosted ignore-root-crl TTTTTTTFFFFF
+#
+# app_enrol: an
+# app's device enrolled for a person by sign-in (OIDC code + PKCE, the
+# nonce committing both keys) or by an admin code. 1-4 hold; 5-8 are
+# witnesses (8: a leaked code enrols its own person and app once, the
+# residual enrol.pv states). Each mutant fails the queries it targets.
+app_enrol - TTTTFFFF
+app_enrol no-aud-check FFTFFFFF
+app_enrol no-nonce-check FTFTFFFF
+app_enrol no-nonce-check,nonce-relay-key-only FTFTFFFF
+app_enrol user-from-request FFFTFFFF
+app_enrol renew-takes-attrs FFFFFFFF
+app_enrol no-app-check TTFTFFFF
+#
+# orgdash.pv: the organisation in the dashboard. 1 status signed, 2 witness,
+# 3 revoke only as asked, 4 witness, 5 renewal only the root's, 6 approval
+# only for a Renew pressed, 7 witness, 8-9 keys stay.
+orgdash - TFTFTTFTT
+orgdash forged-status-accepted FFTFTTFTT
+orgdash notafter-unsigned FFTFTTFTT
+orgdash relay-only-revoke TFFFTTFTT
+orgdash order-by-name TFFFTTFTT
+orgdash no-owner-gate TFFFTFFTT
+orgdash renew-without-root TFTFFTFTT
+#
+# orggroup.pv: one set of groups (a design). 1 the relay's mirror takes only a placed
+# membership, 2 witness, 3 a peer admits only a placed one, 4 witness, 5 the
+# issuer places only by the owner's token or order, 6 witness, 7-8 keys stay.
+orggroup - TFTFTFTT
+orggroup mirror-no-pin FFTFTFTT
+orggroup relay-chosen-group TFFFTFTT
+orggroup relay-only-move TFTFFFTT
+orggroup no-owner-gate TFTFFFTT
+#
+# Part 8: the path layer inside per-epoch channels, each byte decrypted
+# once on a direct path (direct_once; queries in README "direct_once.pv").
+# The nf1 variant: 1-2 secrecy both ways, 3-4 each frame its
+# peer's at its offset in its session, 5 admission, 6-7 channel binding,
+# 8 no plain, 9 direct key, 10 no nonce reuse (both variants), 11-16
+# witnesses (each epoch, each direction). direct-no-pin-check alone fails
+# only 9 (the session-bound tokens keep a middle out); client-no-token
+# alone holds (the pin). The organisation variant (a design, its code
+# follows): 17-18 secrecy both ways, 19-20 each frame its peer's at its
+# offset in its session, 21 admission (a re-attach is no session), 22-23
+# every epoch's handshake between the session's two certificates, 24-25
+# channel binding, 26-27 the END and its ACK, 28-36 witnesses. The token
+# and the frame are one definition for both variants: token-no-session
+# and pos-unbound fail the organisation variant's queries too. 37-38 the
+# refusal of a re-attach ("the machine no longer holds the session") is
+# the session's own server's, said on that handshake (nf1, organisation);
+# 39-40 witnesses. It comes before any token, so the server's
+# authentication alone carries it: org-reattach-no-machine-check, whose
+# relay in the middle the token kept out of all but 23, fails 38 too.
+direct_once - TTTTTTTTTTFFFFFFTTTTTTTTTTTFFFFFFFFFTTFF
+direct_once direct-no-pin-check TTTTTTTTFTFFFFFFTTTTTTTTTTTFFFFFFFFFTTFF
+direct_once client-no-token TTTTTTTTTTFFFFFFTTTTTTTTTTTFFFFFFFFFTTFF
+direct_once direct-no-pin-check,client-no-token FTTFTTFTFTFFFFFFTTTTTTTTTTTFFFFFFFFFTTFF
+direct_once agent-no-token TFFTTFTTTTFFFFFFTTTTTTTTTTTFFFFFFFFFTTFF
+direct_once relayed-plain FTTTTTTFTTFFFFFFTTTTTTTTTTTFFFFFFFFFTTFF
+direct_once agent-plain-relayed TTFTTTTTTTFFFFFFTTTTTTTTTTTFFFFFFFFFTTFF
+direct_once token-no-session TFFFTFFTTTFFFFFFTTFFTTTFFFFFFFFFFFFFTTFF
+direct_once reattach-key-reuse TTTTTTTTTFFFFFFFTTTTTTTTTTTFFFFFFFFFFTFF
+direct_once pos-unbound TTFFTTTTTTFFFFFFTTFFTTTTTTTFFFFFFFFFTTFF
+# The organisation variant's mutants. The layering before: END and ACK
+# outside the session's TLS at epoch 0 (26, 27: the relay writes either);
+# a relayed re-attach with no TLS, kept by the client beside the new one
+# (27: the relay acknowledges), taken by the agent (alone it holds: no
+# client makes a token over no channel), by both (24: the OPEN replayed;
+# 26, 27).
+direct_once org-frames-under-tls TTTTTTTTTTFFFFFFTTTTTTTTTFFFFFFFFFFFTTFF
+direct_once org-client-clear-reattach TTTTTTTTTTFFFFFFTTTTTTTTTTFFFFFFFFFFTTFF
+direct_once org-agent-clear-reattach TTTTTTTTTTFFFFFFTTTTTTTTTTTFFFFFFFFFTTFF
+direct_once org-agent-clear-reattach,org-client-clear-reattach TTTTTTTTTTFFFFFFTTTTTTTFTFFFFFFFFFFFTTFF
+# A re-attach's three bindings, each enough without the others: its
+# tokens not over its own exporter holds alone (both certificates are
+# checked); the client taking any certificate fails only 23 and 38, the agent
+# only 22 (the handshake ends at the relay, which the token keeps out);
+# any two leave the same; the three together are a relay in the middle
+# (17-20, 22-27).
+direct_once org-reattach-token-unbound TTTTTTTTTTFFFFFFTTTTTTTTTTTFFFFFFFFFTTFF
+direct_once org-reattach-no-machine-check TTTTTTTTTTFFFFFFTTTTTTFTTTTFFFFFFFFFTFFF
+direct_once org-reattach-no-client-cert TTTTTTTTTTFFFFFFTTTTTFTTTTTFFFFFFFFFTTFF
+direct_once org-reattach-no-machine-check,org-reattach-token-unbound TTTTTTTTTTFFFFFFTTTTTTFTTTTFFFFFFFFFTFFF
+direct_once org-reattach-no-client-cert,org-reattach-token-unbound TTTTTTTTTTFFFFFFTTTTTFTTTTTFFFFFFFFFTTFF
+direct_once org-reattach-no-machine-check,org-reattach-no-client-cert TTTTTTTTTTFFFFFFTTTTTFFTTTTFFFFFFFFFTFFF
+direct_once org-reattach-no-machine-check,org-reattach-token-unbound,org-reattach-no-client-cert TTTTTTTTTTFFFFFFFFFFTFFFFFFFFFFFFFFFTFFF
+# The session's key continued on a re-attach, its counter restarted (10);
+# a re-attach's handshake under the service's ALPN, which the relay hands
+# to the service's acceptor: a session no client dialled (21).
+direct_once org-reattach-key-reuse TTTTTTTTTFFFFFFFTTTTTTTTTTTFFFFFFFFFTTFT
+direct_once org-reattach-no-alpn TTTTTTTTTTFFFFFFTTTTFTTTTTTFFFFFFFFFTTFF
+# The refusal taken outside the re-attach's TLS: the relay writes it (37, 38).
+direct_once refusal-in-clear TTTTTTTTTTFFFFFFTTTTTTTTTTTFFFFFFFFFFFFF
+#
+# people.pv: the people layer (org/orgpki people.go; queries in README
+# "people.pv"). 1-2 a person's certificate is their own device's key,
+# with the IdP and the relay the attacker's (the residual: an admin the
+# attacker holds), 3-5 only the owner makes an admin, 6 an offboard is
+# the owner's or of a member, 7-8 nothing for a leaver after the offboard,
+# 9-13 witnesses (12: phase 1 is live; 13: a leaked invite's residual).
+# no-deny and admin-after-offboard read ? (not proved): ProVerif finds the
+# derivation in phase 1 but not the trace.
+# Now (the invite a signature key, its public key in the
+# invite act) a mutant that gives an insider admin power also lets it
+# invite bob (2) or an admin (4) to the attacker's key: the old model's
+# invite sealed to pk(skIss), which it never published, hid that.
+people - TTTTTTTTFFFFFT
+people idp-honest TTTTTTTTFFFFFT
+people no-invite FFTTTTTTFFF?FT
+people invite-in-clear FFTTTTTTFFFFFF
+people role-from-request FFFFTTTTFFFFFF
+people no-role-check FFTFTTTTFFFFFF
+people admin-invites-admin TTFFFTTTFFFFFF
+people admin-offboards-any TTTTTFTTFFFFFT
+people no-deny ?TTTTT?TFFFFFT
+people admin-after-offboard TFTTTTTFFFFFFF
+people act-no-head TTTTTTTTFFF?FF
+#
+# svc_access (a design,
+# no code yet; queries in README "svc_access.pv"): 1 admission only by a
+# grant the issuer signed for that principal and service, 2 the grant is
+# what the authorised approver approved, 3 an admitted bob is bob, 4 a rule
+# only as the root signed it for the certified group, 5-6 the identity an
+# app takes (loopback, assertion) is an admitted session's certified name
+# and group, 7 an audit record the issuer takes as h's is h's agent's
+# 8-12 witnesses. Each mutant fails the queries it targets.
+svc_access - TTTTTTTFFFFF
+svc_access policy-unsigned TFTTTTTFFFFF
+svc_access approval-unbound TFTTTTTFFFFF
+svc_access grant-unsigned FTTTTTTFFFFF
+svc_access agent-any-principal FTTTTTTFFFFF
+svc_access agent-any-service FTTTTTTFFFFF
+svc_access rule-unsigned TTTFTTTFFFFF
+svc_access group-from-client TTTFFTTFFFFF
+svc_access header-from-client TTTTFTTFFFFF
+svc_access jwt-no-aud TTTTTFTFFFFF
+svc_access app-on-network TTTTFTTFFFFF
+svc_access audit-any-key TTTTTTFFFFFF
+svc_access audit-machine-unbound TTTTTTFFFFFF
+#
+# rootheld (a
+# design, no code yet; queries in README "rootheld.pv"): the attacker owns
+# the relay AND the issuer. 1 admission by a rule only for a key a
+# delegated signer enrolled, by a root rule; 2 by a grant only what an
+# approver the root named approved; 3-4 an admitted session is its key
+# holder's; 5 its secret is not the attacker's; 6-8 witnesses; 9 a
+# checkpoint taken is one the root or a delegated admin signed, every
+# field; 10 its witness; 11 an admin's approval admits
+# (the owner's own machine is an admin). Each mutant fails the queries it
+# targets.
+rootheld - TTTTTFFFTFF
+rootheld issuer-member FTFTFFFFTFF
+rootheld delegate-unchecked FTFTFFFFTFF
+rootheld approver-issuer TFTTTFFFTFF
+rootheld grant-issuer TFTTTFFFTFF
+rootheld cp-issuer TTTTTFFFFFF
+rootheld cp-at-unbound TTTTTFFFFFF
+rootheld admin-unchecked TFTTTFFFTFF
+#
+# codescope (a design, no code yet): a join code that names what the
+# machine it enrols may become; the attacker owns the relay, holds two
+# leaked codes and, in phase 1, the issuer's key and a maker's key.
+# 1 a machine is admitted only with groups and powers the root signed
+# into a code or into its maker's own entry; 2 by the root's code only
+# under the name, groups and powers that entry names; 3 by a code that
+# did not leak, only the key its holder asked for; 4 the honest issuer
+# signs a leaf only with such groups and powers; 5 the relay does not
+# learn a code it carries a join for; 6-8 witnesses.
+codescope - TTTTTFFF
+codescope leaf-vouches FTTTTFFF
+codescope name-unsigned TFTTTFFF
+codescope maker-unchecked FFTFTFFF
+codescope no-attenuation FTTTTFFF
+codescope key-unbound TTFTTFFF
+codescope code-in-clear TTFTFFFF
+codescope issuer-request-groups TTTFTFFF
+#
+# crossgrant (a design, no code yet): a vendor's engineer on a customer's
+# cross-organisation grant; the attacker owns both relays, both issuers
+# and an organisation of its own. 1 admission only on a grant the
+# customer's root or a named approver signed, every field; 2 on a grant
+# to the vendor only a key the vendor's root bound to the person or group
+# named; 3 its holder opened it; 4 the engineer's session secret stays
+# secret; 5-6 witnesses (person, group).
+crossgrant - TTTTFF
+crossgrant grant-issuer FTTTFF
+crossgrant approver-unchecked FTTTFF
+crossgrant svc-unbound FTTTFF
+crossgrant vorg-unpinned TFFTFF
+crossgrant vissuer-member TFFTFF
+crossgrant who-unbound TFTTFF
+#
+# approvedirect (a design, no code yet): an approver-signed grant that
+# needs no issuer; the attacker owns the relay, the hosted signer's key and
+# an organisation of its own. 1 admission only on a grant a key the root
+# names for that service signed, every field; 2 the admitted key's holder
+# opened it; 3 on a grant naming the vendor, only a key its root listed;
+# 4 the engineer's session secret stays secret; 5-6 witnesses.
+approvedirect - TTTTFF
+approvedirect unlisted-approver FTTTFF
+approvedirect hosted-grants FTTTFF
+approvedirect relay-extends FTTTFF
+approvedirect other-requester FTTTFF
+approvedirect no-session-proof TFTTFF
+approvedirect org-unbound TTFTFF
+#
+# partnerroot: an organisation's root rotation as
+# another organisation's machine takes it; the attacker owns the relay
+# and, in phase 1, the organisation's first root. 1 a partner given the
+# genesis id moves only to a root the owner's recovery key signed for
+# that organisation and position, also once the first root is stolen;
+# 2 a partner given only the organisation id too, while the first root is
+# the owner's; 3 the stated limit: not once it is stolen (reads F);
+# 4-6 witnesses.
+partnerroot - TTFFFF
+partnerroot rotate-by-root FTFFFF
+partnerroot gid-unpinned FTFFFF
+partnerroot gid-unbound FFFFFF
+partnerroot genesis-unsigned TFFFFF
+#
+# inbox_grant: a device paired with an inbox and its proof at each session,
+# in both directions; the attacker owns the relay, holds the address, a
+# device and an inbox; "leaked": it read the QR and learns each proof once
+# used. 1 the inbox stores only the person's device and its address; 2 one
+# QR, one pairing; 3 the device asks for Enter only at the inbox of its QR,
+# which took its key; 4 a session is admitted only for the paired device's
+# proof for this inbox and challenge, once; 5 what is taken was sent there;
+# 6 the file stays secret; 7 the device lets in only the sending key of the
+# side with the QR; 8-10 are 4-6 the other way; 11-14 witnesses (14, a file
+# the other way, never comes to an app that knows one direction: old-scan).
+# "computer": the inbox sends with its address's key. "later" (17 results):
+# the device lets a computer send that it was paired with before: 15 only
+# after its person's yes, 16 only by the key of the address it was paired
+# with; 17 the inbox keeps the device's own address. "no-fp" with
+# nobody else reading the secret is a typed code in place of the QR.
+inbox_grant - TTTTTTTTTTFFFF
+inbox_grant leaked TTTTTTTTTTFFFF full
+inbox_grant leaked,old-scan TTTTTTTTTTFFFT full
+inbox_grant leaked,no-fp FFFFFTXXXFXXXX
+inbox_grant leaked,seen-unbound FFFFFTFTTFXXXX
+inbox_grant leaked,door-unbound TTTTTTFFFTXXXX
+inbox_grant leaked,back-unbound FFFTTTFTTFXXXX
+inbox_grant leaked,store-early TTTTTTFXXTXXXX
+inbox_grant leaked,no-challenge TTT??TT??TXXXX
+inbox_grant leaked,no-address TTTFFTTFFTXXXX
+inbox_grant key-only TTTFFTTXTTXXXX
+inbox_grant no-fp TTTTTTTTTTFFFF full
+inbox_grant computer TTTTTTTTTTFFFF full
+inbox_grant computer,no-fp TTTTTTTTTTFFFF full
+inbox_grant leaked,computer TTTTTTTTTTFFFF full
+inbox_grant leaked,old-scan,computer,later TTTTTTTTTTFFFFTTT full
+inbox_grant leaked,old-scan,computer,later,self-grant TTTTTTTTTTFFFFFTT
+inbox_grant leaked,old-scan,computer,later,wrong-key TTTTTTTTTTFFFFTFT
+inbox_grant leaked,old-scan,computer,later,back-named TTTTTTTTTFFFFFTTF
+#
+# phone_buffer: a person's own computers, two, keep files for their phone; the
+# attacker owns the relay, holds every authorisation, proof and receipt once
+# used, and is another authorised sender; "computer": it is one of them. 1
+# nobody reads a file whose key the phone did not release; 2 a stranger reads
+# none (the computer reads a released one: F); 3 items are handed to the phone
+# only; 4 taken only from an authorised sender that proved its key; 5 deleted
+# only on the phone's receipt; 6 so told to the sender only by the phone; 7
+# what the phone takes, the sender sent; 8 released only when the sender was
+# told; 9 the sender goes only to a computer the phone named; 10 what became of
+# an item is told to its sender only; 11-15 witnesses.
+phone_buffer - TTTTTTTTTTFFFFF
+phone_buffer computer TFTTTTTTTTFFFFF full
+phone_buffer deposit-unsigned FFTTTTTTFTXXXXX
+phone_buffer any-computer TTTTTTTTFTXXXXX
+phone_buffer bearer TTTFTTTTTTXXXXX
+phone_buffer no-challenge TTFFTTTTTTXXXXX
+phone_buffer any-fetch TTFTTTTTTTXXXXX
+phone_buffer release-all TTTTTTTFTTXXXXX
+phone_buffer receipt-unsigned TTTTFFTTTTXXXXX
+phone_buffer receipt-unbound TTTTFFTTTTXXXXX
+phone_buffer ask-any TTTTTTTTTFXXXXX
+phone_buffer ask-unproved TTTTTTTTTFXXXXX
+phone_buffer done-on-word TTTTTFTTTTXXXXX
+phone_buffer computer,seal-computer FFTTTTTTTTXXXXX
+phone_buffer computer,one-key FFTTTTTTTTXXXXX
+phone_buffer computer,item-unsigned TXXXXTFTTXXXXXX
+#
+# passon.pv: access that its holder passes on. Queries 1-10: a session on
+# what a giver signed under the root's rule (1), two steps only where the
+# rule (2) and the first step (3) let one follow, on the chain as each
+# holder was shown it (4), of a key that opened it for this machine and
+# service (5, 6), of members (7, 8); a step is no approver's grant (9); an
+# honest holder's session key is not the attacker's (10). 11-13: witnesses,
+# a session on one step, on two, on a grant. 14-17: a run's session is of a
+# key that the giver's nfltr made for it and that opened it itself (14, 15),
+# under members alone (16), with a session key nobody else has (17). 18-19:
+# witnesses, a run on one step, on two.
+passon - TTTTTTTTTTFFFTTTTFF
+passon any-holder FTTTTTTTTTFFFFTTTFF
+passon any-machine FTTTTTTTTTFFFTTTTFF
+passon any-service FTTTTTTTTTFFFTTTTFF
+passon first-has-parent FTTTTTTTTTFFFTTTTFF
+passon stranger-starts FTTTTTTTTTFFFFTTTFF
+passon rule-steps-ignored TFTTTTTTTTFFFTTTTFF
+passon steps-unchecked TTFTTTTTTTFFFTTTTFF
+passon link-unchecked TTTFTTTTTTFFFTFTTFF
+passon last-service-only TTTFTTTTTTFFFTTTTFF
+passon up-body-only TTTFTTTTTTFFFTTTTFF
+passon up-unchecked TTTFTTTTTTFFFTTTTFF
+passon no-session-proof TTTTFFTTTTFFFFFTTFF
+passon proof-names-no-machine TTTTFFTTTTFFFFFTTFF
+passon holder-unchecked TTTTTTFFTTFFFTTTTFF
+passon middle-unchecked TTTTTTTFTTFFFTTFTFF
+passon one-prefix TTTTTTTTFTFFFTTTTFF
+passon run-key-shown TTTTTTTTTTFFFFFTFFF
+#
+# passvendor.pv: a pass to another organisation's key. Queries 1-3: an
+# outsider, and the colleague under them, on what a giver signed for that key
+# and organisation by a rule that lets outsiders in; 4: a chain that left the
+# customer stays in one organisation; 5, 6: whoever a step calls the vendor's
+# is one the vendor's own root named; 7: what ana signed lets in whom she had
+# on the phone; 8-11: the session is the key's own, and its secret; 12: a
+# revoke counts by who signed it; 13: what the issuer lists. 14-17: witnesses.
+passvendor - TTTTTTTTTTTTTFFFF
+passvendor relay-decides FFTTTTTTTTTTTFFFF
+passvendor outside-by-colleagues-rule FFTTTTTTTTTTTFFFF
+passvendor any-organisation TTTTFFTTTTTTTFFFF
+passvendor claim-unchecked TTTTFFTTTTTTTFFFF
+passvendor middle-unchecked TTTTTFTTTTTTTFFFF
+passvendor link-unchecked TTFTTTTTTTTTTFFFF
+passvendor up-unchecked TTFTTTTTTTTTTFFFF
+passvendor leaves-again TTTFTTTTTTTTTFFFF
+passvendor no-phone TTTTTTFTTTTTFFFFF
+passvendor code-names-no-organisation TTTTTTFTTTTTFFFFF
+passvendor no-session-proof TTTTTTTFFTTTTFFFF
+passvendor proof-names-no-machine TTTTTTTFFTTTTFFFF
+passvendor revoke-unsigned TTTTTTTTTTTFTFFFF
+passvendor lists-unsigned TTTTTTTTTTTTFFFFF

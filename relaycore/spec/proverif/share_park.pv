@@ -1,0 +1,184 @@
+(* Copyright 2026 nfltr
+   SPDX-License-Identifier: Apache-2.0
+
+   share_park.pv: a share's end that is paused by its phone and comes back
+   (README.md "share_park.pv"; the bounds and the bytes are
+   spec/SharePark.tla's). The handshake is anon_share.pv's: one CPace under
+   the code, both confirmations. After it an end says PARK and BACK as
+   control words: sealed under its direction's control key (HKDF of the
+   ISK salted with sid_output) at the next sequence number, which is the
+   AEAD's nonce. The attacker is the relay and the network, and once the
+   share is paired (phase 1) it has the code too, as a third party who read
+   it over a shoulder has. It holds every token and every sealed word.
+
+   Queries: 1, 2 an end takes the other as paused, or as back, only on that
+   end's own word at that number, each once (injective), in this session;
+   3 the nf1 address's secret, which opens the resumed data session, stays
+   secret with the code leaked; 4, 5 witnesses (F: reached).
+   Before the pairing there is no key: the sender's PARK and BACK, and the
+   relay's word of them to the claimer, are the attacker's to say here, and
+   an end takes nothing from them but how long it waits (SharePark.tla
+   Open). Whether an end can pause is a mark beside its share of the
+   handshake, in the ISK as CPace's associated data; the relay picks which
+   build the receiver is (an older one marks nothing). 6 an end takes the
+   other as one that can pause only when that end said so in this session;
+   7 the receiver is paired only with a sender that answered it itself,
+   whatever was said of a pause meanwhile; 8 a witness (F).
+   Mutants: park-clear, back-clear (the relay's own notice does), code-key
+   (the control keys from the code and the session id: whoever has the code
+   resumes), no-number (a word opens at any number: the relay repeats an old
+   BACK), one-key (one key both ways: an end's own word sent back to it),
+   cap-clear (the mark is not in the ISK: the relay sets it), notice-pairs
+   (the receiver takes the relay's word that the sender is back as its
+   answer). *)
+
+type G.
+type exponent.
+type key.
+type num.
+
+free c: channel.
+
+const g: G.
+fun exp(G, exponent): G.
+equation forall x: exponent, y: exponent; exp(exp(g, x), y) = exp(exp(g, y), x).
+fun penc(G, bitstring, bitstring): G.
+fun pdec(G, bitstring, bitstring): G.
+equation forall x: G, p: bitstring, s: bitstring; pdec(penc(x, p, s), p, s) = x.
+equation forall x: G, p: bitstring, s: bitstring; penc(pdec(x, p, s), p, s) = x.
+
+fun isk(G, G, G, bitstring, bitstring): key. (* and both ends' associated data *)
+fun mackey(key): key.
+fun sidout(G, G): bitstring.
+fun kaddr(key, bitstring): key.
+fun kctlR(key, bitstring): key. (* "control S->R" *)
+fun kctlS(key, bitstring): key. (* "control R->S" *)
+fun pwkey(bitstring): key.
+fun hmac(key, bitstring): bitstring.
+(* AEAD with the sequence number as its nonce *)
+fun seal(key, num, bitstring): bitstring.
+reduc forall k: key, n: num, m: bitstring; unseal(k, n, seal(k, n, m)) = m.
+reduc forall k: key, n: num, m: bitstring; unsealAny(k, seal(k, n, m)) = m.
+
+const n0, n1, n2, n3, na: num.
+const park, back, sndr, rcvr, addrTag, can, cannot, old: bitstring.
+
+event ParkSaid(bitstring, bitstring, num).
+event BackSaid(bitstring, bitstring, num).
+event Paused(bitstring, bitstring, num).
+event Resumed(bitstring, bitstring, num).
+event CanSaid(bitstring, bitstring, bitstring).
+event CanTaken(bitstring, bitstring, bitstring).
+event Answered(bitstring).
+event PairedR(bitstring).
+
+(* 1 *)
+query s: bitstring, r: bitstring, n: num; inj-event(Paused(s, r, n)) ==> inj-event(ParkSaid(s, r, n)).
+(* 2 *)
+query s: bitstring, r: bitstring, n: num; inj-event(Resumed(s, r, n)) ==> inj-event(BackSaid(s, r, n)).
+(* 3 *)
+query secret sec.
+(* 4, 5 *)
+query s: bitstring; event(Resumed(s, sndr, n3)) ==> false.
+query s: bitstring; event(Resumed(s, rcvr, n3)) ==> false.
+(* 6 *)
+query s: bitstring, r: bitstring; event(CanTaken(s, r, can)) ==> event(CanSaid(s, r, can)).
+(* 7 *)
+query s: bitstring; inj-event(PairedR(s)) ==> inj-event(Answered(s)).
+(* 8 *)
+query s: bitstring; event(CanTaken(s, rcvr, can)) ==> false.
+
+(* what a word says to the end that reads it at number n *)
+letfun opened(k: key, n: num, w: bitstring) = unseal(k, n, w). (* NOT:no-number *)
+letfun opened(k: key, n: num, w: bitstring) = unsealAny(k, w). (* ONLY:no-number *)
+letfun saysPark(k: key, n: num, w: bitstring) = opened(k, n, w). (* NOT:park-clear *)
+letfun saysPark(k: key, n: num, w: bitstring) = w. (* ONLY:park-clear *)
+letfun saysBack(k: key, n: num, w: bitstring) = opened(k, n, w). (* NOT:back-clear *)
+letfun saysBack(k: key, n: num, w: bitstring) = w. (* ONLY:back-clear *)
+(* what the control keys come from, and the receiver's direction's *)
+letfun root(k: key, pw: bitstring) = k. (* NOT:code-key *)
+letfun root(k: key, pw: bitstring) = pwkey(pw). (* ONLY:code-key *)
+letfun otherKey(k: key, so: bitstring) = kctlS(k, so). (* NOT:one-key *)
+letfun otherKey(k: key, so: bitstring) = kctlR(k, so). (* ONLY:one-key *)
+
+(* what of the marks is in the ISK *)
+letfun ad(m: bitstring) = m. (* NOT:cap-clear *)
+letfun ad(m: bitstring) = cannot. (* ONLY:cap-clear *)
+(* what the receiver takes as the sender's answer *)
+letfun answers(k: key, m: bitstring, t: bitstring) = t = hmac(mackey(k), m). (* NOT:notice-pairs *)
+letfun answers(k: key, m: bitstring, t: bitstring) = t = back. (* ONLY:notice-pairs *)
+
+(* The end who pauses twice, k its direction's key. *)
+let Parker(so: bitstring, who: bitstring, k: key) =
+	event ParkSaid(so, who, n0);
+	out(c, seal(k, n0, park));
+	event BackSaid(so, who, n1);
+	out(c, seal(k, n1, back));
+	event ParkSaid(so, who, n2);
+	out(c, seal(k, n2, park));
+	event BackSaid(so, who, n3);
+	out(c, seal(k, n3, back)).
+
+(* The other end reads who's words in turn, k that direction's key. *)
+let Watcher(so: bitstring, who: bitstring, k: key) =
+	in(c, w0: bitstring);
+	if saysPark(k, n0, w0) = park then
+	event Paused(so, who, n0);
+	in(c, w1: bitstring);
+	if saysBack(k, n1, w1) = back then
+	event Resumed(so, who, n1);
+	in(c, w2: bitstring);
+	if saysPark(k, n2, w2) = park then
+	event Paused(so, who, n2);
+	in(c, w3: bitstring);
+	if saysBack(k, n3, w3) = back then
+	event Resumed(so, who, n3).
+
+let Sender(pw: bitstring, sn: bitstring, sec: bitstring) =
+	new a: exponent;
+	let ya = exp(g, a) in
+	out(c, (sn, penc(ya, pw, sn), can));
+	in(c, (=sn, wb: G, mr: bitstring));
+	let yb = pdec(wb, pw, sn) in
+	if yb <> ya then
+	let k = isk(exp(yb, a), ya, yb, ad(can), ad(mr)) in
+	let so = sidout(ya, yb) in
+	in(c, tr: bitstring);
+	if tr = hmac(mackey(k), (yb, sn)) then
+	event CanSaid(so, sndr, can);
+	event CanTaken(so, rcvr, mr);
+	event Answered(so);
+	out(c, hmac(mackey(k), (ya, sn)));
+	out(c, seal(kaddr(k, so), na, (addrTag, sec)));
+	let kr = kctlR(root(k, pw), so) in
+	let ks = otherKey(root(k, pw), so) in
+	phase 1;
+	(Parker(so, sndr, kr) | Watcher(so, rcvr, ks)).
+
+let Receiver(pw: bitstring, sn: bitstring, mine: bitstring) =
+	in(c, (=sn, wa: G, ms: bitstring));
+	let ya = pdec(wa, pw, sn) in
+	new b: exponent;
+	let yb = exp(g, b) in
+	out(c, (sn, penc(yb, pw, sn), mine));
+	let k = isk(exp(ya, b), ya, yb, ad(ms), ad(mine)) in
+	let so = sidout(ya, yb) in
+	event CanSaid(so, rcvr, mine);
+	out(c, hmac(mackey(k), (yb, sn)));
+	in(c, ts: bitstring);
+	if answers(k, (ya, sn), ts) then
+	event PairedR(so);
+	event CanTaken(so, sndr, ms);
+	let kr = kctlR(root(k, pw), so) in
+	let ks = otherKey(root(k, pw), so) in
+	phase 1;
+	(Parker(so, rcvr, ks) | Watcher(so, sndr, kr)).
+
+process
+	!(
+	in(c, sn: bitstring);
+	new s: bitstring;
+	new sec: bitstring;
+	in(c, v: bitstring);
+	let mine = (if v = old then cannot else can) in
+	(Sender(s, sn, sec) | Receiver(s, sn, mine) | phase 1; out(c, s)))

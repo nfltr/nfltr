@@ -1,0 +1,10 @@
+nfltr relay-core
+Copyright 2026 nfltr
+
+This product includes software developed by nfltr
+(https://nfltr.xyz), licensed under the Apache License, Version 2.0.
+
+core/pair/bip39_english.txt is the BIP-39 English wordlist
+(https://github.com/bitcoin/bips/blob/master/bip-0039/english.txt), by
+Marek Palatinus, Pavol Rusnak, Aaron Voisine and Sean Bowe, licensed under
+the MIT License.

@@ -1,0 +1,15 @@
+# <mutant> <property>: TLC on GroupIssuer.cfg with that Mutant must report
+# <property> violated (scripts/spec-onegroup.sh mutants). Each is a Go
+# mutant too (org/orgpki/testdata/mutants.txt, the same name).
+issuer-signs-entry LogOnlySigned
+append-stale LogOnlySigned
+leaf-unlogged-key LeafLogged
+leaf-removed-key LeafLogged
+renew-old-groups LeafLogged
+leaf-outside-bound InBound
+move-keeps-old-cert StatusWithItsCRL
+removal-not-listed StatusWithItsCRL
+status-before-crl StatusWithItsCRL
+append-over-stop StatusWithItsCRL
+issue-while-apart StatusSaysTheLog
+order-past-log StatusSaysTheLog

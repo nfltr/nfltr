@@ -1,0 +1,32 @@
+# knock: a request is gone at its TTL (spec/Knock.tla mutant no-expiry; scripts/go-mutants.sh)
+knock-no-expiry | knock.go | 		if !now.Before(r.until) { | 		if false && !now.Before(r.until) { | TestRequestExpires
+# knock: a duplicate knock keeps the one request and pushes nothing (mutant dup-adds)
+knock-dup-adds | knock.go | 	if r := sh.reqs[c]; r != nil { | 	if r := sh.reqs[c]; false && r != nil { | TestDuplicateKnockKeepsOne
+# knock: a share holds at most Cap pending requests (mutant no-cap)
+knock-no-cap | knock.go | 	if sh.pending() >= st.s.Cap { | 	if false { | TestKnockCap
+# knock: an answer is taken once and leaves Pending (mutant answer-late)
+knock-answer-twice | knock.go | 	if r == nil || r.answered { | 	if r == nil { | TestAnswerWakesOnlyTheKnocker
+# knock: revoke forgets the share (mutants revoke-keeps, knock-revoked)
+knock-revoke-keeps | knock.go | 	if sh := st.shares[rid]; sh != nil { | 	if sh := st.shares[rid]; false && sh != nil { | TestRevoke
+# knock: only the address key's holder parks, lists, answers, revokes
+knock-no-proof | knock.go | 		if agentservices.CheckRegistration(h, rid, proof) == nil { | 		if true || agentservices.CheckRegistration(h, rid, proof) == nil { | TestOwnerNeedsProof
+# knock: one source keeps at most PerSource shares parked (no flood fills the relay's cap)
+knock-no-source-cap | knock.go | 		if st.parks[src] >= st.s.PerSource { | 		if false { | TestSourceFloodRefused
+# knock: a source's parks and knocks draw on its token bucket
+knock-no-rate | knock.go | 	if !st.budget(src).parks.AllowN(now, 1) { | 	if false { | TestSourceRateLimit
+# knock: a park with a spent Plus pass stays 7 days (the relay's lifetime, from the pass)
+knock-plus-free-ttl | knock.go | 	err = st.park(src, rid, token, st.s.PlusParkTTL, false) | 	err = st.park(src, rid, token, st.s.ParkTTL, false) | TestParkLifetime
+# knock: a free re-park never shortens a Plus park
+knock-repark-shortens | knock.go | 	if u := now.Add(ttl); u.After(sh.until) { | 	if u := now.Add(ttl); true { | TestParkLifetime
+# knock: a pass is spent before it extends a park
+knock-no-spend | knock.go | 	gen, _, err := st.Passes.Spend(ctx, pass, rid) | 	gen, err := uint64(0), error(nil) | TestParkLifetime
+# knock: a push token is of a type the relay takes, with a value of 1 to Token bytes
+knock-token-untyped | knock.go | 	if !slices.Contains(TokenTypes, t.Type) || len(t.Value) == 0 || len(t.Value) > max { | 	if slices.Contains(TokenTypes, "") || len(t.Value) > max { | TestTokenTyped
+park-unknown-critical-accepted | serve.go | 		ts, terr := carriage.Decode(raw, carriage.PlusPass) | 		ts, terr := carriage.Decode(raw, carriage.PlusPass, carriage.Critical|2) | TestHTTPParkTokens
+# knock: the waits held are bounded a contact, a source and in all, and given back (limits.go)
+knock-contact-waits | limits.go | 	case r.waits >= contactWaits || st.waits[src] >= sourceWaits: | 	case st.waits[src] >= sourceWaits: | TestWaitsHeldAreBounded
+knock-source-waits | limits.go | 	case r.waits >= contactWaits || st.waits[src] >= sourceWaits: | 	case r.waits >= contactWaits: | TestWaitsHeldAreBounded
+knock-relay-waits | limits.go | 	case st.held >= relayWaits: | 	case false: | TestWaitsHeldAreBounded
+knock-wait-kept | serve.go | 		defer release() | 		_ = release | TestWaitsHeldAreBounded
+# knock: a source's proof checks draw on its bucket, before the check
+knock-proofs-unlimited | limits.go | 	if !st.budget(connlimit.SourceKey(src)).proofs.AllowN(st.now(), 1) { | 	if false { | TestProofChecksAreLimitedPerSource

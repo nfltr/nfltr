@@ -1,0 +1,19 @@
+# services: a service agent answers only the request the relay signed: its service, method, target, X- headers, body, within its life, once, and the relay sends it only a body it signed (scripts/go-mutants.sh, make test-go-mutants).
+token-unsigned | relaytoken.go | 		return len(k) == ed25519.PublicKeySize && ed25519.Verify(k, []byte(in), sig) | 		return len(k) == ed25519.PublicKeySize && (ed25519.Verify(k, []byte(in), sig) || true) | TestRelayOnly
+token-any-service | relaytoken.go | 	if c.Aud != service || // another service's | 	if c.Aud != service && false || | TestRelayOnly
+token-any-method | relaytoken.go | 		c.Method != r.Method || | 		c.Method != r.Method && false || | TestRelayOnly
+token-any-target | relaytoken.go | 		c.Target != r.URL.RequestURI() || | 		c.Target != r.URL.RequestURI() && false || | TestRelayOnly
+token-any-headers | relaytoken.go | 		c.Headers != headerDigest(r.Header) || | 		c.Headers != headerDigest(r.Header) && false || | TestRelayOnly
+token-never-expires | relaytoken.go | 	if now.After(exp) { // now, its body read: past exp its first use may be forgotten | 	if now.After(exp) && false { | TestRelayTokenExpires
+token-any-body | relaytoken.go | 	if got, err := bodyDigest(r, trust.MaxBody); err != nil || got != c.Body { | 	if got, err := bodyDigest(r, trust.MaxBody); err != nil || got != c.Body && false { | TestRelayOnly
+token-second-copy | relaytoken.go | 	if !ok || len(r.Header.Values(RelayTokenHeader)) != 1 { | 	if !ok || len(r.Header.Values(RelayTokenHeader)) < 1 { | TestRelayOnly
+token-no-id | relaytoken.go | 		ID: rand.Text(), Aud: s.service, Iat: now.Unix(), Exp: now.Add(RelayTokenLife).Unix(), | 		ID: rand.Text()[:0] + "x", Aud: s.service, Iat: now.Unix(), Exp: now.Add(RelayTokenLife).Unix(), | TestRelayTokenUsedOnce
+token-used-again | relaytoken.go | 	if _, used := u.exp[id]; used || id == "" { | 	if _, used := u.exp[id]; used && false || id == "" { | TestRelayTokenUsedOnce
+token-used-after-expiry | relaytoken.go | 	if now.After(exp) { // now, its body read: past exp its first use may be forgotten | 	if now.After(exp) && false { | TestRelayTokenUsedOnceAcrossItsExpiry
+token-memory-unbounded | relaytoken.go | 	if len(u.exp) >= u.max { | 	if len(u.exp) >= u.max<<20 { | TestRelayTokensRememberedAreBounded
+token-forgotten-early | relaytoken.go | 		maps.DeleteFunc(u.exp, func(_ string, exp time.Time) bool { return now.After(exp) }) | 		maps.DeleteFunc(u.exp, func(_ string, exp time.Time) bool { return now.After(exp.Add(-RelayTokenLife)) || true }) | TestRelayTokensRememberedAreBounded
+body-any-size | relaytoken.go | 	if r.ContentLength > limit { | 	if r.ContentLength > limit<<20 { | TestRelayTokenBodies
+body-no-length | relaytoken.go | 	if r.ContentLength <= 0 { | 	if r.ContentLength < -1 { | TestRelayTokenBodies
+own-body-as-a-callers | relaytoken.go | 	if r.GetBody != nil { | 	if r.GetBody != nil && false { | TestRelayTokenBodies
+start-without-body-check | relaytoken.go | 	if t.MaxBody <= 0 { | 	if t.MaxBody < 0 { | TestRelayTrustCheck
+start-without-memory | relaytoken.go | 	if t.MaxUsed <= 0 { | 	if t.MaxUsed < 0 { | TestRelayTrustCheck

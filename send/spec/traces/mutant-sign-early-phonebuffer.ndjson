@@ -1,0 +1,9 @@
+{"ev":"Init"}
+{"ev":"Put"}
+{"ev":"Sync"}
+{"ev":"Say"}
+{"ev":"Fetch"}
+{"ev":"Whole"}
+{"ev":"Sign"}
+{"ev":"Land"}
+{"ev":"Confirm"}

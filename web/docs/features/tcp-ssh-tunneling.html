@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<title>TCP &amp; SSH Tunneling — Forward Any Protocol | NFLTR</title>
+<meta name="description" content="Forward SSH, databases, RDP, or any TCP protocol through a secure tunnel. Native SSH proxy and port forwarding included.">
+<meta name="keywords" content="TCP tunnel, SSH tunnel, port forwarding, SSH over browser, remote SSH, database tunnel, RDP tunnel, remote desktop tunnel">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://nfltr.xyz/docs/features/tcp-ssh-tunneling">
+<meta property="og:type" content="article">
+<meta property="og:title" content="TCP &amp; SSH Tunneling — Forward Any Protocol | NFLTR">
+<meta property="og:description" content="Forward SSH, databases, RDP, or any TCP protocol through a secure tunnel. Native SSH proxy and port forwarding included.">
+<meta property="og:url" content="https://nfltr.xyz/docs/features/tcp-ssh-tunneling">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0d1117">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","headline":"TCP & SSH Tunneling — Forward Any Protocol","description":"Forward SSH, databases, RDP, or any TCP protocol through a secure tunnel.","url":"https://nfltr.xyz/docs/features/tcp-ssh-tunneling","publisher":{"@type":"Organization","name":"NFLTR","url":"https://nfltr.xyz"}}
+</script>
+    <link rel="stylesheet" href="/docs/doc.css">
+<script src="/docs/components.js"></script>
+</head>
+<body>
+
+<nfltr-header></nfltr-header>
+
+<div class="page-layout">
+  <nfltr-sidebar></nfltr-sidebar>
+
+  <main id="main" class="content">
+    <div class="breadcrumb"><a href="/">NFLTR</a><span>›</span><a href="/docs/">Docs</a><span>›</span>TCP &amp; SSH Tunneling</div>
+
+    <h1>TCP &amp; SSH Tunneling <span class="tag">Core</span></h1>
+    <p>Forward any TCP protocol — SSH, databases, RDP, custom protocols — over nfltr's outgoing TLS connection to the relay. Access remote machines via SSH, or forward any port to your machine.</p>
+    <p>Tutorials: <a href="/docs/guides/ssh-behind-nat">SSH to a machine behind NAT</a> · <a href="/docs/guides/private-lan">Reach a private LAN</a> · <a href="/docs/guides/diagnostics">Diagnose connection problems</a></p>
+    <hr>
+
+    <h2>How TCP Tunneling Works</h2>
+    <p>Each machine makes one outgoing TLS connection to the relay (TCP by default, gRPC as a fallback). The agent connects to a local TCP port (e.g., SSH port 22) and carries each connection as a session over it; a session moves to a direct UDP path when both ends ask for it and their networks allow, and back to the relay when that path fails. The machine that has the service runs <code>nfltr serve</code>, which names the service; the other side runs <code>nfltr forward</code> to establish a local listener that forwards to it.</p>
+
+    <div class="diagram-box">
+      <svg viewBox="0 0 820 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TCP tunnel architecture">
+        <rect x="10" y="20" width="200" height="180" rx="12" fill="#161b22" stroke="#30363d"/>
+        <text x="110" y="48" text-anchor="middle" fill="#8b949e" font-size="11" font-weight="600">REMOTE MACHINE</text>
+        <rect x="30" y="62" width="160" height="34" rx="6" fill="#1c2d1c" stroke="#238636"/>
+        <text x="110" y="84" text-anchor="middle" fill="#3fb950" font-size="11">nfltr serve (ssh)</text>
+        <rect x="30" y="108" width="160" height="34" rx="6" fill="#21262d" stroke="#30363d"/>
+        <text x="110" y="130" text-anchor="middle" fill="#c9d1d9" font-size="11">SSH daemon (sshd)</text>
+        <rect x="30" y="154" width="160" height="34" rx="6" fill="#21262d" stroke="#30363d"/>
+        <text x="110" y="176" text-anchor="middle" fill="#c9d1d9" font-size="11">PostgreSQL (:5432)</text>
+
+        <rect x="280" y="40" width="260" height="140" rx="12" fill="#1a2233" stroke="#388bfd44"/>
+        <text x="410" y="68" text-anchor="middle" fill="#58a6ff" font-size="11" font-weight="600">NFLTR SERVER</text>
+        <rect x="300" y="84" width="220" height="36" rx="6" fill="#0d419d" stroke="#388bfd"/>
+        <text x="410" y="107" text-anchor="middle" fill="#fff" font-size="11">Encrypted TLS Tunnel</text>
+        <rect x="300" y="132" width="220" height="36" rx="6" fill="#21262d" stroke="#30363d"/>
+        <text x="410" y="155" text-anchor="middle" fill="#c9d1d9" font-size="11">TCP Stream Multiplexing</text>
+
+        <rect x="610" y="20" width="200" height="180" rx="12" fill="#161b22" stroke="#30363d"/>
+        <text x="710" y="48" text-anchor="middle" fill="#8b949e" font-size="11" font-weight="600">YOUR LAPTOP</text>
+        <rect x="630" y="62" width="160" height="34" rx="6" fill="#21262d" stroke="#30363d"/>
+        <text x="710" y="84" text-anchor="middle" fill="#c9d1d9" font-size="11">ssh user@remote</text>
+        <rect x="630" y="108" width="160" height="34" rx="6" fill="#21262d" stroke="#30363d"/>
+        <text x="710" y="130" text-anchor="middle" fill="#c9d1d9" font-size="11">rdp localhost:3389</text>
+        <rect x="630" y="154" width="160" height="34" rx="6" fill="#21262d" stroke="#30363d"/>
+        <text x="710" y="176" text-anchor="middle" fill="#c9d1d9" font-size="11">psql -h localhost</text>
+
+        <line x1="212" y1="79" x2="278" y2="100" stroke="#3fb950" stroke-width="2" marker-end="url(#a1)"/>
+        <line x1="542" y1="100" x2="628" y2="79" stroke="#58a6ff" stroke-width="2" marker-end="url(#a2)"/>
+        <line x1="542" y1="100" x2="628" y2="125" stroke="#58a6ff" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#a2)"/>
+        <line x1="542" y1="150" x2="628" y2="171" stroke="#58a6ff" stroke-width="1.5" marker-end="url(#a2)"/>
+
+        <defs>
+          <marker id="a1" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#3fb950"/></marker>
+          <marker id="a2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#58a6ff"/></marker>
+        </defs>
+      </svg>
+    </div>
+
+    <h2>SSH Tunneling — Two Ways</h2>
+
+    <div class="callout">
+      <div class="callout-title">&#9888;&#65039; Prerequisite</div>
+      <p>With <code>--forward localhost:22</code> the <strong>target machine needs its own SSH server</strong> (e.g. <code>sshd</code>) on that port; the NFLTR agent proxies its traffic. <code>nfltr serve ssh --ssh</code> serves an embedded SSH server instead (a shell for a machine an access rule names for that service, <code>nfltr access allow laptop raspberry-pi/ssh</code>, or for a key in <code>authorized_keys</code>; the machine must be enrolled in your organisation: <code>nfltr machines add</code> on the issuer's machine, then <code>nfltr join</code> on this one).</p>
+    </div>
+
+    <h3>1. Embedded SSH server and <code>nfltr ssh</code></h3>
+    <p>No <code>sshd</code> needed: the remote machine serves nfltr's embedded SSH server, and <code>nfltr ssh</code> connects to it from an enrolled machine:</p>
+    <pre><code># On the remote machine (enrolled)
+nfltr serve ssh --ssh --agent raspberry-pi
+
+# On your laptop (enrolled)
+nfltr ssh pi@raspberry-pi/ssh
+
+# or save it once: plain ssh, scp and rsync then use the name
+nfltr ssh add raspberry-pi pi@raspberry-pi/ssh
+ssh raspberry-pi</code></pre>
+
+    <h3>2. Your own sshd and plain <code>ssh</code></h3>
+    <p>Use NFLTR as an SSH <code>ProxyCommand</code> in front of the machine's own <code>sshd</code>. This integrates seamlessly with your existing SSH configuration — agent forwarding, keys, configs all work normally:</p>
+    <pre><code># On the remote machine
+nfltr serve ssh --forward localhost:22 --agent raspberry-pi   # SSH encrypts end to end itself
+
+# On your laptop — connect via native SSH
+ssh -o ProxyCommand="nfltr pipe --plain %h/ssh" pi@raspberry-pi</code></pre>
+
+    <h3>3. Port Forwarding</h3>
+    <p>Forward any remote TCP port to a local port on your machine:</p>
+    <pre><code># On the remote server
+nfltr serve pg --forward localhost:5432 --agent db-server --e2ee
+
+# On your laptop — PostgreSQL appears on localhost:5432
+nfltr forward db-server/pg --listen :5432
+psql -h localhost -p 5432 -U myuser mydb</code></pre>
+
+    <h2>Supported Protocols</h2>
+    <table>
+      <thead><tr><th>Protocol</th><th>Remote Command</th><th>Local Access</th></tr></thead>
+      <tbody>
+        <tr><td>SSH (embedded server)</td><td><code>nfltr serve ssh --ssh --agent myhost</code></td><td><code>nfltr ssh user@myhost/ssh</code></td></tr>
+        <tr><td>SSH (your sshd)</td><td><code>nfltr serve ssh --forward localhost:22 --agent myhost</code></td><td><code>ssh -o ProxyCommand="nfltr pipe --plain %h/ssh" user@myhost</code></td></tr>
+        <tr><td>PostgreSQL</td><td><code>nfltr serve pg --forward localhost:5432 --agent db --e2ee</code></td><td><code>nfltr forward db/pg --listen :5432</code></td></tr>
+        <tr><td>MySQL</td><td><code>nfltr serve mysql --forward localhost:3306 --agent mysql --e2ee</code></td><td><code>nfltr forward mysql/mysql --listen :3306</code></td></tr>
+        <tr><td>Redis</td><td><code>nfltr serve redis --forward localhost:6379 --agent redis --e2ee</code></td><td><code>nfltr forward redis/redis --listen :6379</code></td></tr>
+        <tr><td>RDP</td><td><code>nfltr serve rdp --forward localhost:3389 --agent desktop --e2ee</code></td><td><code>nfltr forward desktop/rdp --listen :3389</code></td></tr>
+        <tr><td>Kubernetes API</td><td><code>nfltr serve api --forward localhost:6443 --agent k8s --e2ee</code></td><td><code>nfltr forward k8s/api --listen :6443</code></td></tr>
+        <tr><td>Any TCP</td><td><code>nfltr serve svc --forward localhost:&lt;port&gt; --e2ee</code></td><td><code>nfltr forward &lt;where&gt;/svc --listen :&lt;port&gt;</code></td></tr>
+      </tbody>
+    </table>
+
+    <h2>SSH Config Integration</h2>
+    <p>Add NFLTR as a permanent SSH proxy for specific hosts in <code>~/.ssh/config</code>:</p>
+    <pre><code># ~/.ssh/config
+Host raspberry-pi
+    HostName raspberry-pi
+    User pi
+    ProxyCommand nfltr pipe --plain %h/ssh
+
+Host office-server
+    HostName office-server
+    User admin
+    ProxyCommand nfltr pipe --plain %h/ssh</code></pre>
+    <p>Now <code>ssh raspberry-pi</code> works from anywhere — no VPN, no port forwarding.</p>
+
+    <h2>End-to-End Encryption (E2EE)</h2>
+    <p>A service served with <code>--e2ee</code> is end-to-end encrypted in organisation mode: the NFLTR server only relays opaque ciphertext and never sees your plaintext traffic. Without <code>--e2ee</code> the sessions are plain to the relay.</p>
+
+    <div class="diagram-box">
+      <svg viewBox="0 0 820 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="E2EE TCP tunnel encryption layers">
+        <rect x="10" y="20" width="180" height="80" rx="12" fill="#161b22" stroke="#3fb950"/>
+        <text x="100" y="48" text-anchor="middle" fill="#3fb950" font-size="11" font-weight="600">CLIENT</text>
+        <text x="100" y="70" text-anchor="middle" fill="#c9d1d9" font-size="10">TLS handshake with agent</text>
+
+        <rect x="240" y="20" width="340" height="80" rx="12" fill="#1a2233" stroke="#388bfd44"/>
+        <text x="410" y="48" text-anchor="middle" fill="#58a6ff" font-size="11" font-weight="600">NFLTR SERVER</text>
+        <text x="410" y="70" text-anchor="middle" fill="#8b949e" font-size="10">Relays opaque ciphertext — zero plaintext visibility</text>
+
+        <rect x="630" y="20" width="180" height="80" rx="12" fill="#161b22" stroke="#3fb950"/>
+        <text x="720" y="48" text-anchor="middle" fill="#3fb950" font-size="11" font-weight="600">AGENT</text>
+        <text x="720" y="70" text-anchor="middle" fill="#c9d1d9" font-size="10">Terminates TLS, forwards plaintext</text>
+
+        <line x1="192" y1="60" x2="238" y2="60" stroke="#3fb950" stroke-width="2" marker-end="url(#e1)"/>
+        <line x1="582" y1="60" x2="628" y2="60" stroke="#3fb950" stroke-width="2" marker-end="url(#e1)"/>
+        <defs><marker id="e1" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#3fb950"/></marker></defs>
+      </svg>
+    </div>
+
+    <h3>Default Behaviour</h3>
+    <p>E2EE works in organisation mode: both machines are enrolled in your organisation (<code>nfltr machines add</code> on the issuer's machine, then <code>nfltr join</code> on the new one; see the organisation enrolment guide), the agent serves with <code>--e2ee</code>, your organisation's access rules (<code>nfltr access allow</code>, signed by your root) say who may connect, and each side checks the other's organisation certificate. The relay holds neither key. An enrolled client opens organisation-mode sessions by default; a machine that is not enrolled is refused (exit 4, <code>ERROR_REASON_E2EE_REQUIRED</code>), and a machine no access rule admits gets exit 10 (<code>e2ee_client_refused</code>).</p>
+    <pre><code># Agent side (an enrolled machine named my-db)
+nfltr serve pg --forward localhost:5432 --agent my-db --e2ee
+
+# Once, on your root's machine: group ops may use pg on my-db
+nfltr access allow ops my-db/pg
+
+# Client side (an enrolled machine in group ops)
+nfltr forward my-db/pg --listen :5432
+psql -h localhost -p 5432 -U myuser mydb</code></pre>
+
+    <h3>Plain services</h3>
+    <p>If your protocol already handles its own encryption (e.g., SSH), serve it without <code>--e2ee</code>; the sessions are then plain to the relay, and clients reach the service with <code>--plain</code>:</p>
+    <pre><code>nfltr serve ssh --forward localhost:22 --agent my-ssh</code></pre>
+
+    <h2>Security</h2>
+    <ul>
+      <li><strong>End-to-end encryption</strong> — A service served with <code>--e2ee</code> takes only end-to-end encrypted sessions; the server never sees their plaintext</li>
+      <li><strong>Encrypted transport</strong> — Traffic to and from the relay is additionally carried in each machine's TLS connection</li>
+      <li><strong>Authentication required</strong> — Both sides must authenticate with their machine certificate</li>
+      <li><strong>No exposed ports</strong> — The agent connects outbound; no inbound ports are opened</li>
+    </ul>
+
+    <div class="callout">
+      <div class="callout-title">💡 SCP &amp; SFTP work too</div>
+      <p>Since NFLTR acts as a transparent TCP proxy, <code>scp</code> and <code>sftp</code> work with the same ProxyCommand.</p>
+    </div>
+
+    <div class="cta-box">
+      <h3>Ready to tunnel TCP?</h3>
+      <p>Forward SSH, databases, or any TCP protocol in seconds.</p>
+      <a href="/docs/cli#installation" class="btn btn-primary">Install the CLI</a>
+      <a href="/docs/features/dashboard" class="btn btn-secondary" style="margin-left:.5rem">Dashboard →</a>
+    </div>
+  </main>
+</div>
+
+<nfltr-footer></nfltr-footer>
+</body>
+</html>

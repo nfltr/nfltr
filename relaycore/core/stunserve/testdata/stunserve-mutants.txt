@@ -1,0 +1,4 @@
+# core/stunserve: the relay's STUN answer, each bug put back (scripts/go-mutants.sh, make test-go-mutants).
+wrong-mapping | stunserve.go | 	binary.BigEndian.PutUint16(xa[6:8], uint16(ua.Port)^(magicCookie>>16)) // #nosec G115 -- a UDP port fits 16 bits | 	binary.BigEndian.PutUint16(xa[6:8], uint16(ua.Port+1)^(magicCookie>>16)) // #nosec G115 -- a UDP port fits 16 bits | TestTwoNATsGoDirect
+answers-any | stunserve.go | 		binary.BigEndian.Uint16(req[0:2]) != bindingReq || | 		false || | TestAnswerMapsTheSender
+bad-fingerprint | stunserve.go | 	crc := crc32.ChecksumIEEE(res) ^ fingerXOR | 	crc := crc32.ChecksumIEEE(res) | TestAnswerMapsTheSender

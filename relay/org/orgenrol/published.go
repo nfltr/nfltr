@@ -1,0 +1,280 @@
+// Copyright 2026 nfltr
+// SPDX-License-Identifier: Apache-2.0
+
+package orgenrol
+
+import (
+	"bytes"
+	"context"
+	"crypto/x509"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math/big"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/nfltr/nfltr/relay/client/mailboxclient"
+	"github.com/nfltr/nfltr/relay/client/orgid"
+	"github.com/nfltr/nfltr/relay/org/internal/orgfiles"
+	"github.com/nfltr/nfltr/relay/org/orgpki"
+)
+
+// What members read, as against what the issuer holds: the relay may
+// refuse the issuer's publish while the issuer's own CRL stays current,
+// and members fail closed once the CRL they read lapses.
+
+const (
+	// PublishGrace: how long a CRL the issuer signed may take to reach
+	// the relay (Service.Run publishes each round, 10 s apart).
+	PublishGrace = 2 * time.Minute
+	// PublishAlarm: a publish failing this long is logged as
+	// "org issuer: PUBLISH FAILING".
+	PublishAlarm = 5 * time.Minute
+	// publishFailingFile, in the issuer directory: the failing publish's
+	// PublishFailure while it fails; removed by the next publish.
+	publishFailingFile = "publish-failing.json"
+	alarmMsg           = "org issuer: PUBLISH FAILING: members refuse every organisation session once the CRL they hold lapses"
+)
+
+// PublishedCRL is the CRL of root's organisation as a member reads it
+// from the relay (the broadcast orgid.CRLMailbox, newest message): its
+// number and NextUpdate. It is an error unless the issuer certificate the
+// message carries verifies under root at now and signed the CRL, as
+// members check it (orgid.Verifier.TakeCRL): a relay's forged issuer, or
+// an expired one members refuse while the CRL is still current. root is
+// the organisation root the caller trusts (a member's
+// orgid.Identity.Verifier().Root(), the issuer's Root()). mb declares
+// member on an organisation's mailboxes (transportcli.DeclareOrg).
+func PublishedCRL(ctx context.Context, mb Mailbox, root *x509.Certificate, now time.Time) (number int64, next time.Time, err error) {
+	crl, _, _, err := publishedCRL(ctx, mb, root, now)
+	if err != nil {
+		return 0, time.Time{}, err
+	}
+	return crl.Number.Int64(), crl.NextUpdate, nil
+}
+
+// PublishedIssuer is the issuer certificate of PublishedCRL's message,
+// checked the same way: the issuer's current one within a round of its
+// service (it publishes at once when the certificate changes), where a
+// member's own chain names the issuer of its last renewal until its next.
+// Its groups are what the issuer issues now (nfltr machines add after
+// nfltr org issuer renew --groups).
+func PublishedIssuer(ctx context.Context, mb Mailbox, root *x509.Certificate, now time.Time) (*x509.Certificate, error) {
+	_, _, iss, err := publishedCRL(ctx, mb, root, now)
+	return iss, err
+}
+
+// Published is what the relay holds of root's organisation, for a restore
+// from a backup (orgissuer.Restore): the newer of the published CRL and
+// the relay's copy of it, the copy of the signed status, and the member
+// log. What it could not read is empty and named in the error, beside the
+// rest: a member's files may complete it, a CRL as new as Newest names.
+func Published(ctx context.Context, mb Mailbox, root *x509.Certificate, now time.Time) (orgpki.Published, error) {
+	var p orgpki.Published
+	orgID, err := orgid.OrgIDOfRoot(root)
+	if err != nil {
+		return p, err
+	}
+	var errs []error
+	crl, der, _, err := publishedCRL(ctx, mb, root, now)
+	p.CRL = der
+	if err != nil {
+		errs = append(errs, err)
+	}
+	if c, ok := mb.(orgid.CRLCopy); ok {
+		data, err := c.OrgCRL(ctx, orgID)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("read the relay's CRL copy: %w", err))
+		} else if data != nil {
+			if n := markedCRL(data, root, orgID, now); n > 0 && (crl == nil || crl.Number.Cmp(big.NewInt(n)) < 0) { // a restore from an older list would forget what was revoked since
+				p.Newest = n
+				errs = append(errs, fmt.Errorf("the relay's copy says CRL %d is the newest and too long for it, and the mailbox does not hold that one", n))
+			} else if cp, der, _, err := checkCRL(data, root, now); err == nil && (crl == nil || cp.Number.Cmp(crl.Number) > 0) {
+				p.CRL = der
+			}
+		}
+	}
+	if s, ok := mb.(orgid.StatusCopy); ok {
+		if p.Status, err = s.OrgStatus(ctx, orgID); err != nil {
+			errs = append(errs, fmt.Errorf("read the relay's status copy: %w", err))
+		}
+	}
+	m, err := PulledLog(ctx, mb, orgID, 0)
+	if err != nil {
+		errs = append(errs, fmt.Errorf("read the published member log: %w", err))
+	}
+	p.Log = m.Lines
+	return p, errors.Join(errs...)
+}
+
+// PublishedRevocationList is PublishedCRL's CRL itself (DER), checked the
+// same way.
+func PublishedRevocationList(ctx context.Context, mb Mailbox, root *x509.Certificate, now time.Time) ([]byte, error) {
+	_, der, _, err := publishedCRL(ctx, mb, root, now)
+	return der, err
+}
+
+func publishedCRL(ctx context.Context, mb Mailbox, root *x509.Certificate, now time.Time) (*x509.RevocationList, []byte, *x509.Certificate, error) {
+	orgID, err := orgid.OrgIDOfRoot(root)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	data, err := latest(ctx, mb, orgid.CRLMailbox(orgID), 0)
+	if err == nil && data == nil {
+		err = ErrNoMessage
+	}
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("read the published CRL: %w", err)
+	}
+	return checkCRL(data, root, now)
+}
+
+// markedCRL is the number of the CRL that data, the relay's copy, says it does
+// not hold (orgid.CRLMark), 0 when it says no such thing or its issuer is
+// not one under root.
+func markedCRL(data []byte, root *x509.Certificate, orgID string, now time.Time) int64 {
+	var m orgid.CRLMessage
+	if json.Unmarshal(data, &m) != nil || m.Incomplete == nil {
+		return 0
+	}
+	iss, err := x509.ParseCertificate(m.Issuer)
+	if err != nil || iss.CheckSignatureFrom(root) != nil || !now.Before(iss.NotAfter) {
+		return 0
+	}
+	mark, err := m.Incomplete.Verify(iss, orgID)
+	if err != nil {
+		return 0
+	}
+	return mark.Number
+}
+
+// checkCRL is the CRL of data, a CRLMessage, under root at now, and the
+// issuer certificate the message carries.
+func checkCRL(data []byte, root *x509.Certificate, now time.Time) (*x509.RevocationList, []byte, *x509.Certificate, error) {
+	var m orgid.CRLMessage
+	if err := json.Unmarshal(data, &m); err != nil {
+		return nil, nil, nil, fmt.Errorf("the published CRL: %w", err)
+	}
+	iss, err := x509.ParseCertificate(m.Issuer)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("the published CRL's issuer: %w", err)
+	}
+	crl, err := x509.ParseRevocationList(m.CRL)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("the published CRL: %w", err)
+	}
+	roots := x509.NewCertPool()
+	roots.AddCert(root)
+	if _, err := iss.Verify(x509.VerifyOptions{Roots: roots, CurrentTime: now, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny}}); err != nil {
+		return nil, nil, nil, fmt.Errorf("the published CRL's issuer certificate (valid %s to %s): members refuse it: %w (expired: nfltr org issuer renew)",
+			iss.NotBefore.UTC().Format(time.RFC3339), iss.NotAfter.UTC().Format(time.RFC3339), err)
+	}
+	if err := crl.CheckSignatureFrom(iss); err != nil {
+		return nil, nil, nil, fmt.Errorf("the published CRL: %w", err)
+	}
+	return crl, m.CRL, iss, nil
+}
+
+// PublishedLate is an error when a published CRL whose NextUpdate is next
+// is lapsed at now, or was due to be replaced more than PublishGrace ago
+// (the issuer signs its successor once it is orgpki.CRLEvery old, each
+// round of Service.Run): its successor was not published.
+func PublishedLate(next, now time.Time) error {
+	left := next.Sub(now)
+	switch {
+	case left <= 0:
+		return fmt.Errorf("the published CRL lapsed at %s: every organisation session is refused until the issuer publishes a new one", next.UTC().Format(time.RFC3339))
+	case left < orgpki.CRLLife-orgpki.CRLEvery-PublishGrace:
+		return fmt.Errorf("the published CRL lapses at %s and its successor, due %s ago, is not published: is the issuer serving and its publish accepted?", next.UTC().Format(time.RFC3339), (orgpki.CRLLife - orgpki.CRLEvery - left).Round(time.Second))
+	}
+	return nil
+}
+
+// PublishFailure is a failing publish of the CRL or the root: since when,
+// and the latest error.
+type PublishFailure struct {
+	Since time.Time `json:"since"`
+	Error string    `json:"error"`
+}
+
+// PublishFailing is the issuer directory dir's failing publish, if one is
+// failing now (as its serving process last recorded it).
+func PublishFailing(dir string) (PublishFailure, bool) {
+	var p PublishFailure
+	data, err := os.ReadFile(filepath.Join(dir, publishFailingFile)) // #nosec G304 -- the issuer directory's own file
+	return p, err == nil && json.Unmarshal(data, &p) == nil
+}
+
+// maintained records a round's maintain error (nil: the CRL and root are
+// published): the first failure's time and the latest error in
+// publishFailingFile, a warning, and alarmMsg once it has failed for
+// PublishAlarm; a success removes the record.
+func (s *service) maintained(err error, now time.Time) {
+	if err == nil {
+		if !s.failingSince.IsZero() {
+			s.Logger.Info("org issuer: the CRL and root are published again", "failing_since", s.failingSince)
+			s.failingSince = time.Time{}
+			_ = os.Remove(filepath.Join(s.Dir, publishFailingFile))
+		}
+		return
+	}
+	if s.failingSince.IsZero() {
+		s.failingSince = now
+	}
+	if data, jerr := json.Marshal(PublishFailure{Since: s.failingSince, Error: err.Error()}); jerr == nil {
+		if werr := orgfiles.Write(filepath.Join(s.Dir, publishFailingFile), data, 0o600); werr != nil {
+			err = errors.Join(err, werr)
+		}
+	}
+	if now.Sub(s.failingSince) >= PublishAlarm {
+		s.Logger.Error(alarmMsg, "failing_since", s.failingSince, "error", err)
+		return
+	}
+	s.Logger.Warn("org issuer: CRL or root not published (again shortly)", "error", err)
+}
+
+// PublishIssuers publishes der, the root's CRL of issuers
+// (orgpki.SignIssuerCRL), from the root's machine into the organisation's
+// root mailbox beside the root and recovery the relay holds there, which
+// must be root (a relay's other root, or a rotation since, is refused).
+// For a revoke the revoked issuer would not publish; a running issuer
+// service keeps the newer one it finds there. The root mailbox is a
+// broadcast only its holder machine writes: from a root's machine that is not
+// the issuer's, the append is refused until that machine is revoked at
+// the relay and its hold vacated.
+func PublishIssuers(ctx context.Context, mb Mailbox, root *x509.Certificate, der []byte, wait time.Duration) error {
+	orgID, err := orgid.OrgIDOfRoot(root)
+	if err != nil {
+		return err
+	}
+	data, err := latest(ctx, mb, orgpki.RootMailbox(orgID), wait)
+	if err == nil && data == nil {
+		err = ErrNoMessage
+	}
+	if err != nil {
+		return fmt.Errorf("the organisation's root: %w", err)
+	}
+	var rm orgpki.RootMessage
+	if err := json.Unmarshal(data, &rm); err != nil {
+		return err
+	}
+	if !bytes.Equal(rm.Root, root.Raw) {
+		return errors.New("the relay holds another root than this machine's: nothing was published")
+	}
+	n := issuersNumber(der, root)
+	if n == nil {
+		return errors.New("not a CRL of issuers this root signed: nothing was published")
+	}
+	if held := issuersNumber(rm.Issuers, root); held != nil && held.Cmp(n) >= 0 {
+		return fmt.Errorf("the relay holds CRL of issuers %s, not older than this one (%s): nothing was published", held, n)
+	}
+	rm.Issuers = der
+	out, err := json.Marshal(rm)
+	if err != nil {
+		return err
+	}
+	_, err = mb.Append(ctx, orgpki.RootMailbox(orgID), out, mailboxclient.AppendOptions{ReplaceKey: "current", ContentType: "application/json"})
+	return err
+}

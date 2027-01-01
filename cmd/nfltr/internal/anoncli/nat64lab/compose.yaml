@@ -1,0 +1,59 @@
+# The NAT64 lab (lab_test.go): an IPv6-only client reaches an IPv4-only
+# relay by its hostname only, through a NAT64 router and DNS64, as on an
+# iOS App Review network. Both networks internal (no way out).
+#   v4  10.164.4.0/24   relay .10 (IPv4 only), nat64 .2
+#   v6  fd64:64::/64    nat64 ::2, client ::10 (its IPv4 address and routes
+#                       removed at start: client.sh)
+# relay.nat64.test has an A record only (nat64.sh); the client resolves it
+# through DNS64 to 2001:db8:64::a a4:40a and reaches it through TAYGA.
+networks:
+  v4:
+    internal: true
+    ipam: {config: [{subnet: "10.164.4.0/24"}]}
+  v6:
+    internal: true
+    enable_ipv6: true
+    ipam: {config: [{subnet: "10.164.6.0/24"}, {subnet: "fd64:64::/64"}]}
+
+volumes:
+  shared: {}
+
+x-box: &box
+  image: ${NAT64_IMAGE:?}
+  init: true
+  environment:
+    PATH: /opt/nat64:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+  volumes:
+    - ${NAT64_BIN:?}:/opt/nat64:ro
+    - ${NAT64_DIR:?}:/lab:ro
+    - shared:/shared
+
+services:
+  relay:
+    <<: *box
+    command: ["/opt/nat64/lab", "-test.run=^TestNAT64Lab$$", "-test.v", "-test.timeout=20m"]
+    environment: # replaces x-box's: the command's path is absolute
+      NFLTR_NAT64_ROLE: relay
+    networks:
+      v4: {ipv4_address: 10.164.4.10}
+  nat64:
+    <<: *box
+    command: ["/lab/nat64.sh"]
+    cap_add: [NET_ADMIN]
+    devices: ["/dev/net/tun:/dev/net/tun"]
+    sysctls: # Docker 26 turns IPv6 off in a container whose first network has none
+      net.ipv4.ip_forward: "1"
+      net.ipv6.conf.all.forwarding: "1"
+      net.ipv6.conf.all.disable_ipv6: "0"
+      net.ipv6.conf.default.disable_ipv6: "0"
+    networks:
+      v4: {ipv4_address: 10.164.4.2}
+      v6: {ipv4_address: 10.164.6.2, ipv6_address: "fd64:64::2"}
+  client:
+    <<: *box
+    command: ["sleep", "infinity"]
+    cap_add: [NET_ADMIN]
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: "0"
+    networks:
+      v6: {ipv4_address: 10.164.6.10, ipv6_address: "fd64:64::10"}

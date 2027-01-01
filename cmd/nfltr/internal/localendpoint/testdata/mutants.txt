@@ -1,0 +1,3 @@
+# Planted bugs of the local listeners (scripts/orgpki-mutants.sh, make test-orgpki-mutants): a socket another user of the machine can open.
+socket-open-to-others | unix_unix.go | 	if err := os.Chmod(filepath.Join(tmp, "s"), 0o600); err != nil { | 	if err := os.Chmod(filepath.Join(tmp, "s"), 0o666); err != nil { | TestUnixSocket
+directory-open-to-others | unix_unix.go | 	if err := checkPrivateDir(dir); err != nil { | 	if err := error(nil); err != nil { | TestUnixSocket

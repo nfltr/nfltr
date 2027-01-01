@@ -1,0 +1,4 @@
+# Planted bugs of a peer session (MUTANTS_PKG=send/peer
+# scripts/orgpki-mutants.sh, make test-orgpki-mutants).
+# The offering side goes on with a joiner that did not prove the code.
+joiner-unproven | ../../relaycore/core/anonshare/session.go | 	if err != nil || !hmac.Equal(macR, confirmTag(mk, ya, adA)) { | 	if false && (err != nil || !hmac.Equal(macR, confirmTag(mk, ya, adA))) { | TestWrongCode

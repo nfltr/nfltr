@@ -1,0 +1,33 @@
+# Planted bugs of a share with no relay (MUTANTS_PKG=send/share/lan
+# scripts/orgpki-mutants.sh, make test-orgpki-mutants). The names are those
+# of relaycore/spec/LocalClaim.tla's where it has them.
+# OneClaim: one PAKE is answered for a code.
+two-claims | listen.go | 	if !waits || err != nil || f.Kind != anonshare.FramePAKE { | 	if err != nil || f.Kind != anonshare.FramePAKE { | TestOneClaim
+two-claims | listen.go | 	for o := range others { | 	for o := range map[peerlink.Session]string{} { _ = others | TestOneClaim
+claim-stays-free | listen.go | 	free := l.claimer == "" && !l.ended | 	free := !l.ended | TestOneClaim
+# JunkSpendsNothing.
+junk-claims | listen.go | 	if !waits || err != nil || f.Kind != anonshare.FramePAKE { | 	if !waits || err != nil { | TestSilenceSpendsNothing
+silence-stays | listen.go | 		late := l.claimer != name | 		late := l.claimer != name && l.ended | TestSilenceSpendsNothing
+no-waiting-bound | listen.go | 	if l.ended || waiting >= maxWaiting { | 	if l.ended { | TestSilenceSpendsNothing
+second-box | listen.go | 		second = second || p == peer | 		second = second || p == "" | TestOneBoxAConnection
+# OnlyClaimer.
+any-connection | listen.go | 	ok := l.claimer == peer && !l.ended | 	ok := !l.ended | TestOnlyTheClaimerIsServed
+# BurntAfter.
+unclaimed-stays | listen.go | 		if unclaimed { | 		if !unclaimed { | TestUnclaimedEnds
+socket-stays | listen.go | 		drain(l.node) | 		return | TestPairAndSession
+# StaysLocal.
+dials-public | lan.go | 	return a.Is4() && (a.IsPrivate() || a.IsLinkLocalUnicast()) && p.Bits() >= 8 && p.Bits() <= 30 | 	return a.Is4() && p.Bits() >= 8 && p.Bits() <= 30 | TestCandidatesStayLocal
+dials-itself | lan.go | 		if mine[a] || seen[a] { | 		if seen[a] { | TestCandidatesStayLocal
+dials-broadcast | lan.go | 		if host == 0 || host >= uint64(low) { | 		if host == 0 || host > uint64(low) { | TestCandidatesStayLocal
+# The end of a session and of a share.
+close-waits-for-a-write | session.go | 	if c.writing.Load() > 0 { | 	if c.writing.Load() < 0 { | TestCloseBesideAWrite
+gap-ends | session.go | 	liveTimeout  = 15 * time.Second | 	liveTimeout  = 4 * time.Second | TestDeadPeer
+# What the system refuses is said, at both sides, once the person has answered.
+refusal-unasked | listen.go | 	if err := n.allowed(ctx, addrs); err != nil { | 	if err := n.allowed(ctx, addrs); err != nil && ctx.Err() != nil { | TestAllowed
+refusal-believed-at-once | net.go | 		if !errors.Is(err, ErrRefused) || !time.Now().Before(end) { | 		if err != nil || !time.Now().Before(end) { | TestAllowed
+refusal-is-loss | dial.go | 	if err := n.sendAllowed(ctx, hosts); err != nil { | 	if err := n.sendAllowed(ctx, hosts); err != nil && ctx.Err() != nil { | TestSendRefused
+elsewhere-is-silence | dial.go | 		return nil, ErrElsewhere | 		return nil, ErrNotFound | TestDialElsewhere
+network-left-is-a-taken-port | listen.go | 			if left(e) { | 			if left(e) && ctx.Err() != nil { | TestNetworkLeft
+# The answer to the claim's first frame is sent, however soon it comes.
+answer-dropped | session.go | 	close(m.up) // before the first frame is read: its answer goes to s, or Send drops it | 	// planted | TestFirstAnswerIsSent
+answer-dropped | session.go | 		m.frames <- *first | 		m.frames <- *first; close(m.up) | TestFirstAnswerIsSent

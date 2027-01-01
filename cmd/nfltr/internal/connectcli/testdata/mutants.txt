@@ -1,0 +1,43 @@
+# Planted bugs of nfltr pipe's and cp's word on what they sent
+# (MUTANTS_PKG=cmd/nfltr/internal/connectcli scripts/orgpki-mutants.sh, make
+# test-orgpki-mutants), in the format of orgpki's testdata/mutants.txt. A
+# session's clean end is called delivered only where the far end confirmed
+# it inside the end-to-end encryption; any other upload is sent, not
+# confirmed, and a terminal is told so. cp's word is the service's answer.
+relayed-end-says-delivered | pipe.go | 	case e2ee && peerEnd: | 	case e2ee: | TestPipeNeverSaysDeliveredForAnUploadNothingConfirmed
+any-nil-close-is-the-peers | pipe.go | 		closeEv.Message = sentSays(sent, e2ee, dec.Exec(), dec.Exit(), inEnd.seen.Load(), cerr == nil && s.EndConfirmedByPeer()) | 		closeEv.Message = sentSays(sent, e2ee, dec.Exec(), dec.Exit(), inEnd.seen.Load(), cerr == nil) | TestPipeNeverSaysDeliveredForAnUploadNothingConfirmed
+unconfirmed-upload-says-nothing | pipe.go | 	return SentUnconfirmed | 	return "" | TestPipeNeverSaysDeliveredForAnUploadNothingConfirmed
+terminal-silent-on-unconfirmed | events.go | 			if ev.Message == SentUnconfirmed && e.Format != FormatSSH { // ssh ends the input as it exits, before its SIGHUP: no upload | 			if false { | TestPipeNeverSaysDeliveredForAnUploadNothingConfirmed
+ssh-says-unconfirmed | events.go | 			if ev.Message == SentUnconfirmed && e.Format != FormatSSH { // ssh ends the input as it exits, before its SIGHUP: no upload | 			if ev.Message == SentUnconfirmed { | TestFormatSSHLeavesTheUploadToSSH
+plain-exec-status-says-delivered | pipe.go | 	case exec && e2ee: | 	case exec: | TestSentSays
+plain-session-says-delivered | pipe.go | 	case e2ee && peerEnd: | 	case peerEnd: | TestSentSays
+failed-exec-says-delivered | pipe.go | 	case exec && !execOK(exit): | 	case false: | TestSentSays
+exec-status-unconfirmed | pipe.go | 	case exec && e2ee: | 	case false: | TestPipeSaysDeliveredForAnExecStatusInsideTheSessionsTLS
+refused-cp-says-delivered | cp.go | 		landed: err == nil && a.OK} | 		landed: err == nil} | TestCpSaysDeliveredOnlyOnTheServicesOK
+changed-cp-says-delivered | cp.go | 		landed: err == nil && a.OK} | 		landed: a.OK} | TestCpSaysDeliveredOnlyOnTheServicesOK
+# an organisation session's Close that failed after both directions ended: the far end's acknowledgement did not come, and the writer is told so
+unconfirmed-reads-as-a-reset | pipe.go | 			err = unconfirmed(cerr, s.EndConfirmedByPeer()) | 			err = resetError(cerr) | TestRelayCannotMakeAPipeExitZeroOnBytesItDropped
+unconfirmed-exits-zero | pipe.go | 	if cerr != nil && err == nil && outEnd.Load() && ctx.Err() == nil { | 	if false { | TestRelayCannotMakeAPipeExitZeroOnBytesItDropped
+revoked-after-the-services-end-exits-zero | pipe.go | 		case accessOver(cerr): // the service had ended its side, this one was still open | 		case false: | TestOrgPipeCutAfterTheServicesEndSaysWhy
+# a machine behind its organisation's rotated root: the refusal names the renewal (relay spec/partnerroot/README.md, What the user sees)
+behind-root-asks-for-access | pipe.go | 		if rootBehind(o.org()) { // whatever its grants: no machine admits the old root | 		if false { | TestRefusalOnAMachineBehindItsRootNamesTheRenewal
+# cp --link and nfltr receive with a link
+old-inbox-unsaid | cp.go | 		return old | 		return errNotRecv | TestLinkHello
+link-cut-is-an-old-inbox | cp.go | 	case errors.Is(err, io.EOF) && !again: | 	case errors.Is(err, io.EOF): | TestLinkHello
+no-link-exits-zero | cp.go | 		return fail("the other machine sent none") | 		return 0 | TestSayLink
+link-unchecked | cp.go | 	a, err := capaddr.Parse(l.Address) | 	a, _ := capaddr.Parse(l.Address); var err error | TestSayLink
+link-for-more-than-asked | cp.go | 	if l.Once != o.once { // a link for more than was asked | 	if false { | TestSayLink
+link-browser-cannot | cp.go | 		if PageReaches(a.Relay) { | 		if true { | TestPrintLinkSays
+link-in-an-event | cp.go | 	if l.Once != o.once { // a link for more than was asked | 	if o.Events.Emit(Event{Message: l.Address}); l.Once != o.once { | TestSayLink
+# cp --code (cp_code.go): the same for a code; its text is checked before a
+# terminal shows it, and what no code can give is refused before cp connects.
+old-inbox-has-codes | cp_code.go | 	return wordOn(r, push.CodeHello, errNoCodes, again) | 	return wordOn(r, push.CodeHello, errNotRecv, again) | TestCodeHello
+no-code-exits-zero | cp_code.go | 		return fail("the other machine sent none") | 		return 0 | TestSayCode
+code-unchecked | cp_code.go | 		return errors.New("the other machine sent something else") | 		number = l.Code + errors.New("").Error() | TestSayCode
+code-too-big-connects | cp_code.go | 	if _, n := src.Files(); n > anoncli.MaxShare { | 	if _, n := src.Files(); n < 0 { | TestCpCodeRefusedHere
+cp-link-and-code | cp.go | 	if *link && *code { | 	if false { | TestCpCodeRefusedHere
+# a link straight from an inbox's bucket
+signed-end-as-told | cp.go | 	return u.Host, from.Add(time.Duration(life) * time.Second), nil | 	return u.Host, from.Add(time.Duration(life) * time.Second * 2), nil | TestSayLinkStraightFromTheBucket
+signed-longer-than-it-can | cp.go | 	if err != nil || lerr != nil || life < 1 || life > 7*24*3600 || q.Get("X-Amz-Signature") == "" { | 	if err != nil || lerr != nil || life < 1 || q.Get("X-Amz-Signature") == "" { | TestSayLinkStraightFromTheBucket
+signed-to-the-terminal | cp.go | 	if strings.ContainsFunc(s, func(r rune) bool { return r <= ' ' || r > '~' }) { // it goes to a terminal | 	if false { // it goes to a terminal | TestSayLinkStraightFromTheBucket
+signed-for-a-script | cp.go | 	if _, _, err := signedURL(l.Address); err == nil && o.plainLink { | 	if false { | TestSayLinkStraightFromTheBucket

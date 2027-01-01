@@ -1,0 +1,11 @@
+# relaycoretest: a session finds the process that holds it, relay, agent and client together (scripts/go-mutants.sh, make test-go-mutants; spec/Takeover.tla).
+route-to-newest | ../core/session/instances.go | 	for _, as := range slices.Backward(d.instances[ep.Instance]) { | 	for _, as := range slices.Backward(d.All[ep.AgentID]) { | TestReattachReachesItsProcess
+instance-not-shared | ../core/session/instances.go | 	if err := idx.PutInstance(context.Background(), as.instance, as.agent, instanceTTL); err != nil { | 	if err := error(nil); err != nil { | TestReattachReachesItsProcess
+redial-takes-name | ../../relay/client/agent/hold.go | 	streamCtx, cancel := context.WithCancel(metadata.AppendToOutgoingContext(streamCtx, dataplane.DrainHeader, "1")) | 	streamCtx, cancel := context.WithCancel(metadata.AppendToOutgoingContext(streamCtx, dataplane.DrainHeader+"-not", "1")) | TestReattachReachesItsProcess
+redial-unnamed | ../../relay/client/agent/hold.go | 	for n := 1; h.ds.holds() && ctx.Err() == nil; n++ { | 	for n := 1; false && h.ds.holds() && ctx.Err() == nil; n++ { | TestReattachReachesItsProcess
+gone-stalls | ../../relay/client/agent/direct_client.go | 		} else if time.Since(gone) >= holderGrace { | 		} else if false { | TestReattachReachesItsProcess
+punch-with-the-newest | ../../relay/client/agent/direct_client.go | 		return s.d.control(relaydial.WithInstance(ctx, s.first.told.instance()), p) | 		return s.d.control(ctx, p) | TestReattachReachesItsProcess
+moves-to-anothers-connection | ../../relay/client/agent/direct_client.go | 	s.take(s.d.holderPair(p, i)) | 	s.take(p) | TestReattachReachesItsProcessNF1
+newest-dial-wins | ../core/session/dispatcher_session_takeover.go | 	if replaced { | 	if false && replaced { | TestReattachReachesItsProcess
+replaced-late-no-drain | ../../relay/client/agent/connect.go | 					a.drainReplaced(ctx, lastCtx, targets, e2ee, reconnErr) | 					_ = lastCtx | TestReattachReachesItsProcess
+replaced-at-move-no-drain | ../../relay/client/agent/connect.go | 					a.drainReplaced(ctx, streamCtx, targets, e2ee, err) | 					_ = streamCtx | TestReattachReachesItsProcess
