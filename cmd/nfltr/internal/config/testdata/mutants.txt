@@ -1,0 +1,6 @@
+# Planted bugs of the sign-out that keeps an organisation (spec/identity/SignOut.tla;
+# scripts/orgpki-mutants.sh, make test-orgpki-mutants): "<mutant> | <file> |
+# <exact line> | <replacement> | <test>".
+anybody-goes-on | resume.go | 	case !mine: | 	case !mine && account == "": | TestLoginOfSomebodyElseTakesNothing
+somebody-stays-in | resume.go | 		if err := loginUndo(); err != nil { | 		if err := error(nil); err != nil { | TestLoginOfSomebodyElseTakesNothing
+no-service-after | resume.go | 	if k.Service { | 	if k.Service && k.UpFile == "" { | TestLoginGoesOnWithTheOrganisation

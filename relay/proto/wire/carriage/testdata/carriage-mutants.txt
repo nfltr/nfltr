@@ -1,0 +1,5 @@
+# carriage: the token set's refusals (scripts/go-mutants.sh)
+unknown-critical-accepted | carriage.go | 		case t.IsCritical(): | 		case false: | TestUnknownCriticalRefused
+oversize-accepted | carriage.go | 	if len(b) > MaxSet { // before reading any entry | 	if false { | TestOversizeRefused
+type-twice-accepted | carriage.go | 		case int(t) <= last: | 		case int(t) < last: | TestVectors
+cut-token-read | carriage.go | 		case n == 0 || len(b)-header < n: | 		case n == 0: | TestVectors

@@ -1,0 +1,43 @@
+# relaychain: the code side of spec/AnonChain's mutants (scripts/go-mutants.sh)
+no-hop-limit | relaychain.go | 	if cs.Chain().Hops >= MaxHops { // the last leg of a longer path (Forward counts the ones before) | 	if false { | TestChainHopLimit
+loop | relaychain.go | 		peerlink.Forward(c.route, link.ForwardConfig{MaxHops: MaxHops, AnswerTimeout: openTimeout})(peer, raw, s) | 		peerlink.Forward(c.route, link.ForwardConfig{MaxHops: 255, AnswerTimeout: openTimeout})(peer, raw, s) | TestChainHopLimit
+pool-unlisted | tls.go | 		if rk := pinKey(r); r.ID != c.cfg.Self && rk != nil && rk.Equal(k) { | 		if r.ID != c.cfg.Self { | TestChainUnlistedPeerRefused
+dial-unpinned | tls.go | 			if err != nil || !k.Equal(want) { | 			if err != nil || k == nil { | TestChainImpostorHome
+claim-at-entry | relaychain.go | 	if in, err := anonshare.ReadClaim(r, anonshare.KindShare); err == nil && in.Relay == c.cfg.Self { | 	if in, err := anonshare.ReadClaim(r, anonshare.KindShare); err == nil && in.Relay > 0 { | TestChainPairsOnce
+no-edge-limit | relaychain.go | 	done, err := c.cfg.RV.AllowClaim(ip) | 	done, err := func(bool) {}, error(nil) | TestChainEntryChargesSource
+no-holder-limit | relaychain.go | 	if c.holder(peer).Allow() { | 	if true { | TestChainHolderLimit
+keep-stripe | relaychain.go | 	_ = peerlink.Join(conn, budgeted{s, c.cfg.RV.ChainCount}) | 	go func() { _, _ = io.Copy(s, conn) }(); _, _ = io.Copy(conn, s) | TestChainLegEndsBoth
+pool-one | relaychain.go | 		Conns: cfg.Conns, Window: 1 << 20, MaxWindow: 16 << 20, | 		Conns: 1, Window: 1 << 20, MaxWindow: 16 << 20, | TestChainPoolSpread
+home-uncounted | relaychain.go | 				c.cfg.Claimed() | 				_ = 0 | TestChainHomeCounts
+home-bytes-uncounted | relaychain.go | 			conn = carried{cs, c.cfg.Carried} | 			_ = carried{cs, c.cfg.Carried} | TestChainHomeCounts
+# A chained carrier that breaks goes to home itself, at home's offer
+switch-never | ../anonshare/client.go | 	if h == nil || m.quicPort != 0 { | 	if true { | TestChainSwitchToHome
+home-offers-nothing | relaychain.go | 			out = map[string]any{"sid": sid[:], "token": strconv.Itoa(c.cfg.Self) + "." + end.Token(), "w": end.OpenerWire(), "alt": c.homeAlt(), "park": end.Parks()} | 			out = map[string]any{"sid": sid[:], "token": strconv.Itoa(c.cfg.Self) + "." + end.Token(), "w": end.OpenerWire()} | TestChainSwitchToHome
+# The entry counts what it carries, and refuses a chained claim at its budget
+entry-uncounted | relaychain.go | 	_ = peerlink.Join(conn, budgeted{s, c.cfg.RV.ChainCount}) | 	_ = peerlink.Join(conn, s) | TestChainBudgetPerHop
+entry-unadmitted | relaychain.go | 	if err := c.cfg.RV.ChainAdmit(); err != nil { // this hop's month budget: the code's relay may still have room | 	if err := c.cfg.RV.ChainAdmit(); false && err != nil { | TestChainBudgetPerHop
+# A chained answer offers no carrier the entry cannot forward
+chained-offers-drain | relaychain.go | 			out = map[string]any{"sid": sid[:], "token": strconv.Itoa(c.cfg.Self) + "." + end.Token(), "w": end.OpenerWire(), "alt": c.homeAlt(), "park": end.Parks()} | 			out = map[string]any{"sid": sid[:], "token": strconv.Itoa(c.cfg.Self) + "." + end.Token(), "w": end.OpenerWire(), "alt": c.homeAlt(), "drain": true} | TestChainAnswerLeavesOutPoolQUICDrain
+# A claim through another relay is charged by its outcome there, and no drain waits for it
+chained-pair-charged | relaychain.go | 		done(dec.Decode(&o) != nil || !o.Paired) | 		done(dec.Decode(&o) != nil || true) | TestChainPairedClaimIsFree
+chained-burn-free | relaychain.go | 		done(dec.Decode(&o) != nil || !o.Paired) | 		done(dec.Decode(&o) != nil && !o.Paired) | TestChainBurnedClaimIsFailed
+unread-charged | relaychain.go | 		done(!rep.Unread) | 		done(true) | TestChainUnreadClaimIsFree
+hang-up-free | relaychain.go | 		done(r.Context().Err() != nil) // a party that hung up may have burned the code: home claims once the leg is up | 		done(false) | TestChainUnreadClaimIsFree
+drain-waits | relaychain.go | 	ctx, cancel := context.WithCancel(c.draining) // the share's own bounds end the wait: a paused sender's claim waits for it | 	ctx, cancel := context.WithTimeout(context.Background(), anonshare.Handshake) | TestChainDrainLeavesOutcomes
+# A chained claim whose answer was lost goes to the code's relay with its id (spec/ClaimCarrier.tla)
+# Two versions on a chain: a leg without a claim's id is a claim; home's switch is not passed on to a party the entry answered
+leg-needs-id | relaychain.go | 	if c := (&anonshare.Claim{V: anonshare.RecordVersion, W: &h.W, ID: h.ID, Channel: h.Channel, At: h.At}); c.Whole() { | 	if c := (&anonshare.Claim{V: anonshare.RecordVersion, W: &h.W, ID: h.ID, Channel: h.Channel, At: h.At}); c.Whole() && len(h.ID) == 16 { | TestChainLegOfAnOlderRelay
+switch-passed-on | relaychain.go | 	if err := anonshare.TakeSwitch(leg); err != nil { // the party gets this relay's own, the answer behind it | 	if err := error(nil); err != nil { | TestChainedShare
+old-chain-claim-free | relaychain.go | 	if rep := c.claimHome(ctx, w, r, in, ip); rep != nil { | 	if rep := c.claimHome(ctx, w, r, in, ip.Next()); rep != nil { | TestChainOldClaimSharesTheBudget
+chain-sticks | ../anonshare/claim.go | 		if op == opChain && sent.Load() { // as a chained carrier that breaks: the code's relay itself is next (spec/AnonChain Switch) | 		if false { | TestChainAnswerLost
+chained-hides-pause | relaychain.go | 			out = map[string]any{"sid": sid[:], "token": strconv.Itoa(c.cfg.Self) + "." + end.Token(), "w": end.OpenerWire(), "alt": c.homeAlt(), "park": end.Parks()} | 			out = map[string]any{"sid": sid[:], "token": strconv.Itoa(c.cfg.Self) + "." + end.Token(), "w": end.OpenerWire(), "alt": c.homeAlt()} | TestChainedShareIsPaused
+# a code entered while its sender is paused pairs minutes after the claim (spec/SharePark.tla Open)
+home-tells-too-early | relaychain.go | 	ctx, cancel := context.WithCancel(c.draining) // the share's own bounds end the wait: a paused sender's claim waits for it | 	ctx, cancel := context.WithTimeout(c.draining, anonshare.Handshake) | TestChainPausedCodeIsCountedOnce
+entry-waits-no-pause | relaychain.go | 		_ = s.SetReadDeadline(time.Now().Add(outcomeWait)) | 		_ = s.SetReadDeadline(time.Now().Add(anonshare.Handshake + openTimeout)) | TestChainPausedCodeIsCountedOnce
+# A chained carrier resumes the hop when the claim asks and home says so (spec/AnonChain/ChainClaim.tla mutants)
+chain-unresumed | ../anonshare/claim.go | 	in.V, in.W, in.ID, in.Resume = RecordVersion, &w, c.claimID(), op == opChain | 	in.V, in.W, in.ID = RecordVersion, &w, c.claimID() | TestChainStartSurvivesACut
+entry-drops-ask | relaychain.go | 	leg, err := c.open(ctx, header{Op: "carrier", Home: in.Relay, Token: tok, Resume: end.Resume}) | 	leg, err := c.open(ctx, header{Op: "carrier", Home: in.Relay, Token: tok}) | TestChainStartSurvivesACut
+entry-drops-claims-ask | relaychain.go | 	s, err := c.open(ctx, header{Op: "claim", Home: in.Relay, Channel: in.Channel, At: in.At, W: *in.W, ID: in.ID, Resume: in.Resume}) | 	s, err := c.open(ctx, header{Op: "claim", Home: in.Relay, Channel: in.Channel, At: in.At, W: *in.W, ID: in.ID}) | TestChainResumesOnlyWhatBothKnow
+home-silent | relaychain.go | 				out.(map[string]any)["resume"] = true | 				_ = out | TestChainStartSurvivesACut
+home-resumes-unasked | relaychain.go | 			if in.Resume && c.cfg.RV.Drain { // and so does the carrier's leg (ServeStream) | 			if c.cfg.RV.Drain { | TestChainResumesOnlyWhatBothKnow
+home-says-undrained | relaychain.go | 			if in.Resume && c.cfg.RV.Drain { // and so does the carrier's leg (ServeStream) | 			if in.Resume { | TestChainResumesOnlyWhatBothKnow

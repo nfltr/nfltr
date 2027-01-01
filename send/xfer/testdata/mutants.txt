@@ -1,0 +1,159 @@
+# Planted bugs of send's engine (MUTANTS_PKG=send/xfer
+# scripts/orgpki-mutants.sh, make test-orgpki-mutants).
+# A chunk written since the last failure does not start the receive's
+# budget again: sessions cut after they moved the transfer on, or opens
+# that broke while another session wrote, still add up and end it.
+cut-spends-budget | stripe.go | 			p.failures, mark = 0, w | 			p.failures, mark = p.failures, w | TestStripedReceiveGoesOnAfterCutsThatMoved
+# The budget counted in the sessions at once, not the caller's K: a
+# receive of one piece ends at its first failed session.
+budget-per-piece | stripe.go | 	r.trPool(pool, k) | 	p.sessions(k); r.trPool(pool, k) | TestStripedReceiveOfOnePieceReopensACutSession
+# Reopen.tla's: the relay away is waited for, paced and not for ever.
+reopen-no-backoff | stripe.go | 	return d - rand.N(d/2+1) // #nosec G404 -- a retry's jitter, not a secret | 	return (d - rand.N(d/2+1)) / 1000 | TestOutageOfTheRelayIsOutlasted
+outage-counts-opens | reopen.go | 	if p.outage > 0 { // no failure of the budget | 	if p.outage > time.Hour { | TestOutageOfTheRelayIsOutlasted
+outage-no-end | reopen.go | 	left := p.outage - (time.Since(p.since) - (all - p.before)) | 	left := 100*p.outage - (time.Since(p.since) - (all - p.before)) | TestOutageWithoutEndEndsTheReceive
+cut-counts-each | reopen.go | 	if now, _ := p.paused(); born == p.counted && !now { | 	if now, _ := p.paused(); born <= p.counted && !now { | TestOutageThatCutsEverySessionIsOneFailure
+open-hides-cut | reopen.go | 		p.down, p.openErr = true, err | 		p.down, p.openErr, p.counted = true, err, p.counted+1 | TestOutageThatFlapsEndsTheReceive
+# One try at the first session: a relay away for a moment, or a session cut
+# before its offer, ends the transfer before its first byte.
+first-once | reopen.go | 			p.missed(err) | 			return fail(err) | TestFirstSessionIsOpenedAgain
+first-cut-once | reopen.go | 		p.cut(p.counted) | 		return fail(err) | TestFirstSessionIsOpenedAgain
+# The first session's failures forgotten: a peer that cuts each is asked for ever.
+first-cuts-uncounted | reopen.go | 		p.cut(p.counted) | 		p.cut(p.counted + 1) | TestFirstSessionIsNotTriedForEver
+# A refusal at the start is asked again.
+first-refusal-retried | reopen.go | 		case err != nil && answers(err): | 		case err != nil && answers(err) && p.tries > 2: | TestFirstSessionIsNotTriedForEver
+# The first session's cuts let a cut of the transfer's go uncounted.
+first-born-old | stripe.go | 	return r.stripe(ctx, &sess{s: first, c: c, born: p.counted}, pool, p, o) | 	return r.stripe(ctx, &sess{s: first, c: c, born: p.counted - 1}, pool, p, o) | TestFirstSessionIsNotTriedForEver
+# A pause while the first session opens is taken for an outage, or the cut it
+# made for a failure.
+first-pause-is-outage | reopen.go | 	left := p.outage - (time.Since(p.since) - (all - p.before)) | 	left := p.outage - (time.Since(p.since) - 0*(all - p.before)) | TestFirstSessionWaitsOutAPause
+first-pause-cut-counts | reopen.go | 	if now, _ := p.paused(); born == p.counted && !now { | 	if born == p.counted { | TestFirstSessionWaitsOutAPause
+# An open that never returns holds the start past Outage.
+first-open-unbounded | reopen.go | 		stopped := p.expire(giveUp) | 		stopped := p.expire(func() {}) | TestFirstSessionIsNotTriedForEver
+# An offer's entries counted only once all are held, a want's parts and
+# runs taken without a count: a peer fills this end's memory.
+offer-held-past-the-limit | manifest.go | 		if len(l.es) == l.max { | 		if len(l.es) == l.max<<20 { | TestOfferOverTheEntryLimitIsNotHeld
+want-file-again | send.go | 		if p.Index < 0 || p.Index >= len(l.es) || l.named[p.Index] || !validRuns(p.Have.rs, chunks(l.es[p.Index].Size)) { | 		if p.Index < 0 || p.Index >= len(l.es) || !validRuns(p.Have.rs, chunks(l.es[p.Index].Size)) { | TestSenderBoundsTheWant
+want-runs-uncounted | send.go | 		if int64(len(l.rs)) == l.max { | 		if l.max < 0 { | TestWantOverTheOfferIsNotHeld
+# Runs that are not of the file's chunks, in order: before, the whole file went out again.
+want-runs-invalid | send.go | 		if p.Index < 0 || p.Index >= len(l.es) || l.named[p.Index] || !validRuns(p.Have.rs, chunks(l.es[p.Index].Size)) { | 		if p.Index < 0 || p.Index >= len(l.es) || l.named[p.Index] { | TestWantOfWrongPiecesIsRefused
+# An offer that never ends is read for ever, or held as frames that name nothing.
+offer-without-end | manifest.go | 			if frames = nil; n > dropMost*limit { | 			if frames = nil; n < 0 { | TestOfferWithoutEndIsRefused
+offer-of-nothing-held | manifest.go | 		if n += int64(len(p)) + frameCost; n > limit { | 		if n += int64(len(p)) + 0*frameCost; n > limit { | TestOfferWithoutEndIsRefused
+# Receiving.Spread: a small transfer has one session, whatever K is.
+spread-long-pieces | stripe.go | 		r.run = spreadRun(n) | 		r.run = max(spreadRun(n), stripeRun) | TestSpreadReceiveMovesAtTheSumOfItsSessions
+# A session that crawls holds the end up.
+spread-no-overdue | stripe.go | 		if ends > 2*again && ends > last { | 		if ends > 2000*again && ends > last { | TestSpreadReceiveClosesAnOverdueSession
+# A connection's start read as its pace: starting sessions are cut.
+spread-ramp-is-pace | stripe.go | 		ends := max(time.Since(s.began)-took, 0) * time.Duration(left) / time.Duration(max(done, 1)) | 		ends := max(time.Since(s.began)-0*took, 0) * time.Duration(left) / time.Duration(max(done, 1)) | TestSpreadReceiveKeepsAStartingSession
+# A session the receiver reset whose bytes were all in by then taken for
+# the last: the commit's answer goes nowhere, and the sender waits until
+# the relay calls the receiver gone.
+commit-on-a-closed-session | stripe.go | 			case e.err == nil && !s.closing && len(pool) == 0 && len(active) == 0: | 			case e.err == nil && len(pool) == 0 && len(active) == 0: | TestStripedReceiveNeverCommitsOnASessionItClosed
+# A receive takes over the stage of another offer of the same files whose
+# commit stopped part way: names of it are in place already.
+adopt-takes-a-stopped-commit | receive.go | 		if _, err := r.root.Lstat(path.Join(old, intentName)); !errors.Is(err, fs.ErrNotExist) { | 		if _, err := r.root.Lstat(path.Join(old, intentName)); err != nil && !errors.Is(err, fs.ErrNotExist) { | TestTheSameFilesWithAnotherTimeResume
+# A receive takes over a stage that another receive holds.
+adopt-ignores-the-lock | receive.go | 		lk, err := lockStage(r.root, old) | 		lk, err := lockStage(r.root, old); err = nil | TestTheSameFilesWithAnotherTimeResume
+# A stopped commit is not found by the same files with another time: they
+# are refused for the names it put in place.
+stopped-other-time-refused | receive.go | 		if content(m) == key { | 		if content(m) == key && len(in.Manifest) == 0 { | TestStoppedCommitIsFinishedByTheSameFilesWithAnotherTime
+# Any stopped commit is taken for this offer's, whatever its files.
+stopped-any-files | receive.go | 		if content(m) == key { | 		if key != "" { | TestStoppedCommitIsFinishedByTheSameFilesWithAnotherTime
+# Commit.tla's refuse-gone and say-moved.
+gone-holds-the-others | receive.go | 			if err = r.placed(top); errors.Is(err, errGone) { | 			if err = r.placed(top); false && errors.Is(err, errGone) { | TestSavedFileMovedAwayDoesNotHoldTheOthers
+moved-said-saved | receive.go | 		} else if r.placed(top) == nil { | 		} else if r.placed(top) == nil || true { | TestSavedFileMovedAwayDoesNotHoldTheOthers
+# A commit that settled without a file says that the offer is saved.
+settled-said-done | receive.go | 	return settled | 	return error(nil) | TestSavedFileMovedAwayDoesNotHoldTheOthers
+# Receiving.Verified: a range told past the chunk that is written: an app
+# copies bytes that are not there yet.
+told-before-written | receive.go | 	r.tellRange(i, c, c+1) | 	r.tellRange(i, c, c+2) | TestVerifiedTellsEachRangeOnceItIsWritten
+# A disk that fills up during the receive: a write that found it full taken
+# for a cut (opened again, each session failing the same way, the sender told
+# nothing); the save's record with no room, said as a bare error; the sender
+# that sends on past the refusal; the receiver's directory named to the sender.
+full-disk-is-a-cut | stripe.go | 			case errors.As(r.full(e.err), &full): // another session's writes would find it as full: the sender is told on this one | 			case false && errors.As(r.full(e.err), &full): | TestFullDiskIsNamedToBoth
+full-save-unnamed | stripe.go | 		err = r.full(err) | 		err = error(err) | TestFullDiskIsNamedToBoth
+refusal-midway-unread | send.go | 		if r := over.Load(); r != nil && (r.err == nil || errors.Is(err, errOver)) { | 		if r := over.Load(); r != nil && r.err != nil { | TestFullDiskIsNamedToBoth
+# A sender that writes on for a receiver that ended the session: a relay takes
+# it, the rest of the file goes to nobody, and its end reads as one after the
+# last byte.
+receiver-gone-unread | send.go | 				over.Store(&r) | 				_ = &r | TestReceiverGoneEndsTheSend
+refusal-names-the-directory | xfer.go | 		a.Message = full.of("the receiving directory") | 		a.Message = full.Error() | TestFullDiskIsNamedToBoth
+# A session the caller asked to move (Receiving.Moves): closed, no failure,
+# never committed on, its rest a new session's.
+move-counts-as-failure | stripe.go | 			s.closing, s.moved = true, true | 			s.moved = true | TestStripedReceiveMovesASessionWhenAsked
+move-not-reset | stripe.go | 				bg.Go(func() { _ = s.s.Reset() }) // it may wait for a slow line; the new session does not | 				_ = s | TestStripedReceiveMovesASessionWhenAsked
+pause-is-outage | reopen.go | 	left := p.outage - (time.Since(p.since) - (all - p.before)) | 	left := p.outage - (time.Since(p.since) - 0*(all - p.before)) | TestPauseIsNoOutage
+# The end of a transfer (CopyEnd.tla): what the caller keeps comes before the
+# answer, a stop with a word tells every session, a session that waits takes
+# a silent one's place and no other's, and Asked is before the last word.
+committed-after-the-answer | stripe.go | 		o.Committed(&a, r.tops) | 		defer o.Committed(&a, r.tops) | TestCommittedRunsBeforeTheAnswer
+refusal-cuts | stripe.go | 			if why, ok := errors.AsType[*Refusal](context.Cause(ctx)); ok { | 			if why, ok := errors.AsType[*Refusal](context.Cause(ctx)); ok && false { | TestRefusalIsToldOnEverySession
+waiting-unheard | stripe.go | 			late = append(late, waits) | 			_ = waits | TestWaitingSessionReplacesASilentOne
+waiting-cuts-live | stripe.go | 				if left := lostAfter - quiet; left > 0 { | 				if left := lostAfter - quiet - 2*time.Second; left > 0 { | TestWaitingSessionLeavesALiveOneAlone
+waiting-gone-counts | stripe.go | 		if late = slices.DeleteFunc(late, func(waits func() bool) bool { return !waits() }); len(late) > 0 && opening == 0 { | 		if late = slices.DeleteFunc(late, func(waits func() bool) bool { return false }); len(late) > 0 && opening == 0 { | TestWaitingSessionLeavesALiveOneAlone
+asked-unsaid | send.go | 		o.Asked() | 		_ = o.Asked | TestAskedRunsOnceEverythingHasGone
+# A grant's word right before the files are put in place (spec
+# InboxGrant.tla Land), its lock held until the caller noted them.
+landing-unasked-at-the-end | receive.go | 	} else if err := r.mayLand(); err != nil { | 	} else if err := error(nil); err != nil { | TestLandingIsAskedWhenAStoppedCommitGoesOn
+landing-held-after-a-failure | stripe.go | 		r.letGo() // before the answer, which waits for the sender | 		_ = r.hold | TestLandingIsAskedWhenAStoppedCommitGoesOn
+refusal-word-dropped | xfer.go | 		a.Refused = r.Word | 		_ = r.Word | TestCheckRefusesInAWord
+private-mode-dropped | receive.go | 		return 0o600 | 		return 0o755 | TestPrivateReceive
+# The last try ends at bytes that are not the offered ones: the sender
+# is told which file, not left with an end it cannot explain.
+unverified-unsaid | stripe.go | 					r.refuse(ctx, s, a) | 					_ = s.s.Reset() | TestUnverifiedChunkIsRefused
+# A refusal written while the echo of the count is under way: two writers.
+refusal-out-of-turn | stripe.go | 	if s.c.refuse(a) == nil { // in its turn: the echo's writer may still write | 	if _, err := answer(s.c, a); err == nil { | TestRefusalWaitsForTheFrameUnderWay
+# A link for one device (spec/InboxLink.tla), and what a look may cost.
+claim-not-sent | stripe.go | 	r.claim = claim | 	_ = claim | TestEachSessionBringsTheClaim
+claim-to-all | stripe.go | 	if err == nil && m.Once && o.Claim != nil { | 	if err == nil && o.Claim != nil { | TestEachSessionBringsTheClaim
+asking-refusal-ignored | send.go | 		if why := o.Asking(w.Claim); why != nil { | 		if why := o.Asking(w.Claim); why != nil && why.Word == "" { | TestRefusalHasItsWord
+from-as-sent | manifest.go | 		if !unicode.IsPrint(r) { | 		if false && !unicode.IsPrint(r) { | TestFromIsReadable
+# A receive into object storage (spec InboxStore.tla).
+store-commit-unconfirmed | objects.go | 	for s.err == nil && s.waiting > 0 { | 	for false { | TestObjectsLandWhole
+store-part-unverified | objects.go | 		if !check(p, off+at) { | 		if false && !check(p, off+at) { | TestObjectsPartChangedHereIsNotSent
+store-size-unseen | objects.go | 	if errors.Is(err, fs.ErrNotExist) || err == nil && size != e.Size { | 	if false && size != e.Size { | TestObjectsDroppedUploadIsSentAgain
+store-part-unnoted | objects.go | 	if err := s.note(note{I: i, N: n, Tag: tag}); err != nil { | 	if err := error(nil); err != nil { | TestObjectsResume
+store-begin-unnoted | objects.go | 	if err := s.note(note{I: i, Begin: f.name}); err != nil { | 	if err := error(nil); err != nil { | TestObjectsStoreFailsAtEachRequest
+store-place-unnoted | objects.go | 		if err := s.note(note{Place: true, From: s.set.Note}); err != nil { | 		if err := error(nil); err != nil { | TestTendObjectsFinishes
+store-orphan-stays | objects.go | 		if f.upload == "" { | 		if false && f.upload == "" { | TestObjectsStoreFailsAtEachRequest
+store-listed-twice | objects.go | 		s.listed = s.note(note{Listed: true}) == nil | 		s.listed = true | TestTendObjectsFinishes
+store-said-to-the-sender | objects.go | 	return "the receiving machine cannot save files at the moment, and its owner has to look at it. What arrived is kept: run the same command again later, it sends only what is missing" | 	return "the receiving machine cannot save files at the moment: " + e.Err.Error() | TestObjectsStoreFailsAtEachRequest
+store-lost-upload-is-final | objects.go | 	case errors.Is(err, ErrNoUpload): // spec Lost | 	case false: // spec Lost | TestObjectsDroppedUploadIsSentAgain
+store-lost-while-sending | objects.go | 		s.lost[i] = true | 		s.mu.Unlock(); _ = s.void(i); s.mu.Lock() | TestObjectsDroppedWithPartsOnTheirWay
+store-lost-not-forgotten | objects.go | 	for i := range s.lost { // a note that fails, or a process that ends here: the next receive finds it lost again | 	for i := range map[int]bool{} { | TestObjectsDroppedUploadIsSentAgain
+store-holds-nobody-up | objects.go | 	for s.err == nil && s.waiting >= storeWaiting { | 	for false { | TestObjectsSlowStoreHoldsTheSenderUp
+store-stage-made-young | objects.go | 	if err == nil && end != good { // not else: it would make the stage young again (TendObjects) | 	if err == nil { _ = end | TestTendObjectsGivesUpOldOnes
+store-sweep-forgets | objects.go | 			if err := s.abort(ctx, f); err != nil { | 			if err := s.abort(ctx, f); err != nil && false { | TestTendObjectsKeepsWhatItCouldNotAbort
+store-lands-before-asked | objects.go | 	if err := s.mayLand(); err != nil { | 	if err := s.mayLand(); err != nil && false { | TestObjectsLandingRefuses
+store-taken-out-is-there | objects.go | 		if !there { // the owner took them out: a transfer like any | 		if !there && false { | TestObjectsSameTransferTwice
+store-control-name | objects.go | 		if e.Path == "." || strings.ContainsFunc(e.Path, unicode.IsControl) { // a store lists names in XML, which has none of them | 		if false && strings.ContainsFunc(e.Path, unicode.IsControl) { | TestObjectsRefuseUnsafeOffers
+# A file whose place does not give it now is not one that changed.
+unread-is-changed | send.go | 	if errors.Is(err, ErrUnread) { | 	if false { | TestUnreadFileIsSentLater
+unread-is-a-cut | send.go | 		} else if errors.Is(err, ErrUnread) { | 		} else if false { | TestUnreadFileIsSentLater
+# A sender leaves its session between two chunks (Serving.Leave), told what is
+# left of the set, and is let go when the receiver ended it.
+leave-counts-the-offer | send.go | 		leave = func(chunk int64) bool { left -= chunk; return o.Leave(left+chunk, ended) } | 		leave = func(chunk int64) bool { return o.Leave(left+0*chunk, ended) } | TestLeaveEndsBetweenChunks
+leave-counts-what-is-held | send.go | 	return need(p.Have, chunks(e.Size)) | 	return need(p.Have[:0], chunks(e.Size)) | TestLeaveEndsBetweenChunks
+# A session that ends waits for the checks it began: the receive's end closes
+# the files they read.
+cut-leaves-its-checks | receive.go | 		for _, pd := range q { // a check may still open the entry's tree, which the receive's end closes | 		for _, pd := range q[:0] { | TestCutWaitsForItsChecks
+# Two names of an offer that the receiver's disk takes for one (apart.go).
+names-not-apart | apart.go | 	if len(folders) == 0 { | 	if len(folders) >= 0 { | TestNamesADiskWouldTakeForOne
+names-fold-unasked | apart.go | 	if !folds(root, at) { | 	if folds(root, at) { | TestNamesADiskWouldTakeForOne
+number-of-another | apart.go | 				err := root.Mkdir(path.Join(in, probed(free)), 0o700) | 				err := root.Mkdir(path.Join(in, strconv.Itoa(len(named))), 0o700) | TestNamesADiskWouldTakeForOne
+folder-keeps-name | apart.go | 		for _, n := range second { | 		for _, n := range slices.DeleteFunc(second, func(n string) bool { return dirs[path.Join(f.path, n)] }) { | TestNamesADiskWouldTakeForOne
+number-in-extension | apart.go | 	if dir || ext == name || len(ext) > maxName/2 { // no extension anyone reads | 	if ext == name || len(ext) > maxName/2 { // no extension anyone reads | TestNamesADiskWouldTakeForOne
+number-is-taken | receive.go | 		r.tops, err = checkManifest(r.m) | 		r.tops, err = checkManifest(m) | TestNamesADiskWouldTakeForOne
+intent-without-names | receive.go | 	in := intent{Manifest: r.sum, Offer: r.frames[0], As: r.as} | 	in := intent{Manifest: r.sum, Offer: r.frames[0]} | TestNamesADiskWouldTakeForOne
+recovery-forgets-names | receive.go | 		r.finishing, r.as = true, in.As | 		r.finishing = true | TestNamesADiskWouldTakeForOne
+sweep-forgets-names | receive.go | 	s.m = landed(s.m, in.As) | 	s.m = landed(s.m, nil) | TestNamesADiskWouldTakeForOne
+stopped-by-landed-names | receive.go | 	key, stage, sum := content(r.sent), "", "" | 	key, stage, sum := content(landed(r.sent, map[int]string{0: "x"})), "", "" | TestNamesADiskWouldTakeForOne
+adopt-another-place | receive.go | 	key := content(r.sent) | 	key := content(r.sent) + r.sum | TestNamesADiskWouldTakeForOne
+stopped-names-as-landed | space.go | 			tops = append(tops, offered...) | 			_ = offered | TestNamesADiskWouldTakeForOne
+renamed-untold | stripe.go | 	a.OK, a.Renamed = true, renamed(r.sent, r.m) | 	a.OK = true | TestNamesADiskWouldTakeForOne
+shown-as-offered | stripe.go | 		o.Manifest(r.m) | 		o.Manifest(r.sent) | TestNamesADiskWouldTakeForOne
+stage-name-by-case | receive.go | 	return strings.HasPrefix(name, ".") && strings.HasPrefix(strings.ToLower(strings.ToUpper(name)), StagePrefix) | 	return strings.HasPrefix(name, StagePrefix) | TestStageNamesAreRefusedInAnyCase
+# A sent name the disk takes for one of the stage's own files, or cannot hold.
+ours-unasked | receive.go | 	} else if err = askDisk(root, r.stage, m.Entries); err == nil && created { | 	} else if created { | TestNamesADiskWouldTakeForOurs
+unholdable-unasked | receive.go | 	} else if err = askDisk(root, r.stage, m.Entries); err == nil && created { | 	} else if created { | TestNamesTheDiskCannotHoldAreRefused

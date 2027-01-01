@@ -1,0 +1,8 @@
+# Planted bugs of relaytrust (scripts/go-mutants.sh client/relaytrust/testdata/mutants.txt,
+# make test-go-mutants, in make ci): each line "<mutant> | <file> | <exact
+# line text> | <replacement> | <test>".
+# A relay's redirect to any host is followed once; one to its dashboard host
+# is followed at any path.
+one-hop-anywhere | client.go | 	if len(via) == 1 && req.Method == via[0].Method && dashboardHop(from, req.URL) { | 	if len(via) == 1 { | TestClientFollowsOnlyTheRelaysDashboard
+dashboard-any-path | client.go | 	return to.Scheme == "https" && strings.HasPrefix(to.Hostname(), "dashboard.") && to.Port() == from.Port() && to.String() == same.String() | 	return to.Scheme == "https" && strings.HasPrefix(to.Hostname(), "dashboard.") && to.Port() == from.Port() && same.Host != "" | TestClientFollowsOnlyTheRelaysDashboard
+dashboard-plain-http | client.go | 	return to.Scheme == "https" && strings.HasPrefix(to.Hostname(), "dashboard.") && to.Port() == from.Port() && to.String() == same.String() | 	same.Scheme = to.Scheme; return strings.HasPrefix(to.Hostname(), "dashboard.") && to.Port() == from.Port() && to.String() == same.String() | TestClientFollowsOnlyTheRelaysDashboard

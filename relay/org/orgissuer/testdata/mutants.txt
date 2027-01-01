@@ -1,0 +1,40 @@
+# Planted bugs of orgissuer's move (scripts/go-mutants.sh org/orgissuer/testdata/mutants.txt,
+# make test-go-mutants), in the format of
+# orgpki's testdata/mutants.txt. Models: spec/orgmove/OrgMove.tla (the
+# mutants of its mutants.txt by name), spec/proverif/orgmove.pv (no-root-check, root-moves).
+no-spool-in-bundle | bundle.go | 	return dir == "org/answers/" && base != "" && !strings.HasPrefix(base, ".") | 	return dir == "" && base == "" | TestMoveRoundTrip
+reusable-receive-key | bundle.go | 	if err := os.Remove(keyPath); err != nil { | 	if err := error(nil); err != nil { | TestReceiveKeyIsSingleUse
+ephemeral-receive-key | bundle.go | 		if err := orgfiles.WriteNew(path, pem.EncodeToMemory(&pem.Block{Type: pemReceive, Bytes: k.Bytes()}), 0o600); err != nil { | 		if err := error(nil); err != nil { | TestReceiveKeySurvivesARestart
+no-resend | bundle.go | 		if sealed, err := os.ReadFile(s.Path(SealedFile)); err == nil { // #nosec G304 -- the issuer's own file | 		if sealed := []byte(nil); true { | TestMoveResendsUntilImported
+fence-names-no-recipient | bundle.go | 	case moved != fp: | 	case false: | TestMoveResendsUntilImported
+no-root-check | bundle.go | 	if got := orgid.Fingerprint(iss.Root()); got != rootPin { | 	if got := orgid.Fingerprint(iss.Root()); false { | TestOrgMoveModelBindings
+import-unfenced | bundle.go | 	if err := iss.Arrive(fp, now); err != nil { // the log ends in the fence naming this key | 	if false { | TestOrgMoveModelBindings
+no-fence | bundle.go | 			err = iss.Fence(fp, now) | 			_ = fp | TestMoveRoundTrip
+root-moves | bundle.go | 	return dir == "org/answers/" && base != "" && !strings.HasPrefix(base, ".") | 	return (dir == "org/answers/" && base != "" && !strings.HasPrefix(base, ".")) || (dir == "org/" && strings.HasPrefix(base, "root-") && strings.HasSuffix(base, ".key")) | TestRootStaysWithItsOwner
+finish-deletes-root | bundle.go | 	for _, p := range []string{s.Path(IssuerKeyFile), s.Path(IssuerKeyFile + ".new"), s.Path(SealedFile)} { | 	for _, p := range []string{s.Path(IssuerKeyFile), s.Path(IssuerKeyFile + ".new"), s.Path(SealedFile), s.Path("root-org.key")} { | TestRootStaysWithItsOwner
+root-left-behind-on-return | bundle.go | var tombstoneFiles = append(append([]string{"answers", CRLFile, KRLFile, SealedFile, "publish-failing.json", MemberLogFile}, auditFiles...), LogFile) | var tombstoneFiles = append(append([]string{"answers", CRLFile, KRLFile, SealedFile, "publish-failing.json", MemberLogFile, "root-org.key"}, auditFiles...), LogFile) | TestRootStaysWithItsOwner
+refuse-own-tombstone | bundle.go | 			if !extendsLog(splitLines(members["org/"+LogFile]), lines) { | 			if true { | TestMoveBackReplacesTheTombstone
+receive-drops-membership | bundle.go | 			if err := os.Rename(s.Path(f), filepath.Join(aside, f)); err != nil && !errors.Is(err, os.ErrNotExist) { | 			if err := os.Rename(dir, aside+f[:0]); err != nil && !errors.Is(err, os.ErrNotExist) { | TestReceiveKeepsTheMachinesMembership
+# The root's record of the issuer certificates it signs elsewhere and the
+# CRL of issuers a renewal's answer carries (spec/orgmove/OrgHosted.tla
+# Renew: sign-forgets, RootCRLCurrent).
+signed-forgets | store.go | 	return orgfiles.Write(s.Path(SignedFile), append(old, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})...), 0o600) | 	return orgfiles.Write(s.Path(SignedFile), append(old[:0], pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})...), 0o600) | TestStoreKeepsSignedIssuersAndNewerIssuerCRLs
+take-older-issuers | store.go | 		if err == nil && h.Number != nil && h.Number.Cmp(crl.Number) >= 0 { | 		if err == nil && h == nil { | TestStoreKeepsSignedIssuersAndNewerIssuerCRLs
+take-foreign-issuers | store.go | 	if err := crl.CheckSignatureFrom(root); err != nil { | 	if err := error(nil); err != nil { | TestStoreKeepsSignedIssuersAndNewerIssuerCRLs
+restore-skipped | bundle.go | 	revoked, err := iss.Restore(relay, now, fleet...) | 	var revoked []string; _ = relay | TestRestoreThenMoveResumesAboveThePublishedCRL
+# OrgMove.tla OfferAny: this machine's member CRL counts in a restore.
+restore-skips-member | bundle.go | 			fleet = append(fleet, own) | 			_ = own | TestRestoreTakesThisMachinesNewerMemberCRL
+# The line that creates the member log fsyncs its directory.
+membersink-no-dir-fsync | store.go | 		err = syncDir(filepath.Dir(path)) | 		err = nil | TestMemberSinkSyncsTheDirectoryOnCreate
+# The tombstone set aside is durable before the import writes over it.
+tombstone-aside-not-synced | bundle.go | 			if err := syncDir(d); err != nil { | 			if err := func(string) error { return nil }(d); err != nil { | TestMoveBackSetsTheTombstoneAsideDurably
+restore-takes-peers-entries | bundle.go | 	sequenced, _ := orglog.SplitFile(log) // the issuer's; a session peer's entries were never published | 	sequenced, _ := [][]byte{log}, orglog.SplitFile | TestMemberPublishedLeavesOutThePeersEntries
+# What a remote renewal is compared with (spec/orgmove/OrgRenew.tla: no-root-check, any-key, damage-skipped, log-ignored, former-is-damage).
+signed-any-root | store.go | 		case err == nil && c.CheckSignatureFrom(p.Root) == nil: | 		case err == nil: | TestLastSignedCountsOnlyWhatThisRootSigned
+signed-any-key | store.go | 			if orgid.KeyFingerprint(c.PublicKey) != key { | 			if key == "" { | TestLastSignedCountsOnlyWhatThisRootSigned
+signed-damage-skipped | store.go | 			damaged = true | 			damaged = damaged && true | TestLastSignedCountsOnlyWhatThisRootSigned
+signed-cut-skipped | store.go | 	for _, der := range ders { // each entry, whole or not | 	for _, der := range slices.DeleteFunc(ders, func(d []byte) bool { return d == nil }) { | TestLastSignedCountsOnlyWhatThisRootSigned
+signed-damage-stays | store.go | 			damaged = false // older than this one | 			damaged = damaged || false | TestLastSignedCountsOnlyWhatThisRootSigned
+signed-log-ignored | store.go | 			if !c.NotAfter.Before(last.NotAfter) { | 			if last != nil { | TestLastSignedCountsOnlyWhatThisRootSigned
+signed-former-is-damage | store.go | 	roots, err := orgpki.RootCerts(lines) | 	roots, err := orgpki.RootCerts(lines); roots = nil | TestLastSignedAfterARotation
+signed-cut-takes-the-next | store.go | 	for i, part := range strings.Split(string(data), signedBegin) { | 	for i, part := range strings.SplitN(string(data), signedBegin, 2) { | TestSignedReadsPastACutEntry

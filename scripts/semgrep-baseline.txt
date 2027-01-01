@@ -1,0 +1,53 @@
+# The findings of semgrep that we accept: rule, file, hash of the line, the line.
+# Each group says why. A finding that is not here fails `make check-semgrep`.
+
+## a fixed program, or nfltr's own file or its plugin; the arguments go as a list, with no shell
+dangerous-exec-command cmd/nfltr/internal/cliapp/docs_gen.go 02123ecbabce616b  # cmd := exec.CommandContext(ctx, exe, args...)
+dangerous-exec-command cmd/nfltr/internal/plugin/exec_other.go d882579ee48a7465  # cmd := exec.Command(path, argv[1:]...)
+dangerous-exec-command cmd/nfltr/internal/updatecli/update.go 4f1238fbb35e35fb  # out, err := exec.CommandContext(ctx, path, "version").Output()
+dangerous-syscall-exec cmd/nfltr/internal/plugin/exec_unix.go 8ef489800e56be05  # err := syscall.Exec(path, argv, os.Environ())
+
+## a pointer to a local value handed to one system call, which has no safe form in the standard library
+use-of-unsafe-block internal/adapters/inbound/sshd/pty_darwin.go 983dadb538823304  # uintptr(unsafe.Pointer(&ws)))
+use-of-unsafe-block internal/adapters/inbound/sshd/pty_linux.go 983dadb538823304  # uintptr(unsafe.Pointer(&ws)))
+use-of-unsafe-block internal/platform/ptypair/pty_darwin.go ea846649817cbfee  # uintptr(unsafe.Pointer(&buf[0])))
+use-of-unsafe-block internal/platform/ptypair/pty_linux.go 40736f31e11865cd  # _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, master.Fd(), syscall.TIOCGPTN,
+use-of-unsafe-block internal/platform/ptypair/pty_linux.go a4f8a21d5fd66610  # _, _, errno = syscall.Syscall(syscall.SYS_IOCTL, master.Fd(), syscall.TIOCSPTLCK
+
+## a test server or test helper: what it runs, writes and serves is the test's own
+dangerous-exec-command cmd/nfltr/internal/cliapp/cliapptest/tree.go c95577b2e227fcd3  # out, err := exec.Command(bin, "docs", "generate", "--json", "--all").Output()
+dangerous-exec-command cmd/nfltr/internal/orchlocal/orchlocaltest/orchlocaltest.go b075829c0e742822  # cmd := exec.Command(nfltrtestbin.Relay(t), orchlocal.RelayServeArgs...)
+dangerous-exec-command internal/platform/execstub/execstub.go 8817d358b06b831e  # cmd := exec.Command(path)
+incorrect-default-permission internal/platform/nfltrtestbin/relayfiles.go 428c720c43f6902c  # if err := os.MkdirAll(tlsDir, 0o700); err != nil {
+no-direct-write-to-responsewriter cmd/nfltr/testapps/main.go 62ccb29dcaacf9ec  # written, err := w.Write(buf[:n])
+no-direct-write-to-responsewriter cmd/nfltr/testapps/main.go fe41c9090c2c2c05  # _, _ = w.Write([]byte{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+no-fprintf-to-responsewriter cmd/nfltr/testapps/main.go 06716801a6adc2fe  # _, _ = fmt.Fprintf(w, `<!DOCTYPE html><html><head><title>Redirect Done</title></
+no-fprintf-to-responsewriter cmd/nfltr/testapps/main.go 29f7d37c1b3490e2  # _, _ = fmt.Fprintf(w, `<!DOCTYPE html><html><head><title>JSON API Test</title></
+no-fprintf-to-responsewriter cmd/nfltr/testapps/main.go 2a5f5ac0db1cba6e  # _, _ = fmt.Fprintf(w, `<!DOCTYPE html><html><head><title>CSP Header Test</title>
+no-fprintf-to-responsewriter cmd/nfltr/testapps/main.go 394669f009023293  # _, _ = fmt.Fprintf(w, "body { font-family: Arial, sans-serif; margin: 2em; backg
+no-fprintf-to-responsewriter cmd/nfltr/testapps/main.go 55318050d293d0c7  # _, _ = fmt.Fprintf(w, `<!DOCTYPE html><html><head><base href="%s/timeline"><titl
+no-fprintf-to-responsewriter cmd/nfltr/testapps/main.go 8e6da3b25f655b86  # _, _ = fmt.Fprintf(w, `<!DOCTYPE html><html><head>
+no-fprintf-to-responsewriter cmd/nfltr/testapps/main.go 9f23955c5ea285b3  # _, _ = fmt.Fprintf(w, `const API_BASE = "%s/api";
+no-fprintf-to-responsewriter cmd/nfltr/testapps/main.go 9f796de65e0f1b91  # _, _ = fmt.Fprintf(w, "data: Event %d from %s\n\n", i, origin)
+no-fprintf-to-responsewriter cmd/nfltr/testapps/main.go bc87107129664f91  # _, _ = fmt.Fprintf(w, "body { font-family: sans-serif; margin: 2em; }\n/* bg: ur
+no-fprintf-to-responsewriter cmd/nfltr/testapps/main.go c232268685be24a6  # _, _ = fmt.Fprintf(w, `<!DOCTYPE html><html><head><base href="%s/about"><title>A
+no-fprintf-to-responsewriter cmd/nfltr/testapps/main.go c3069452cc80fb12  # _, _ = fmt.Fprintf(w, `<!DOCTYPE html><html><head><title>SSE Test</title></head>
+no-fprintf-to-responsewriter cmd/nfltr/testapps/main.go e188122f016d58cc  # _, _ = fmt.Fprintf(w, `<!DOCTYPE html>
+use-tls cmd/nfltr/testapps/main.go e2a15db5558a9b43  # if err := http.ListenAndServe(addr, handler); err != nil {
+
+## an SSH server runs what the signed-in user asks for, or the command their key is held to
+dangerous-exec-command internal/adapters/inbound/sshd/sshd.go 71ac59f37a5de103  # cmd = exec.Command(shell, "-c", command) //nolint:gosec // user-requested comman
+dangerous-exec-command internal/adapters/inbound/sshd/sshd.go 939dead335c50f5e  # cmd = exec.Command(shell, "-c", opts.command) //nolint:gosec // the key's forced
+dangerous-exec-command internal/adapters/inbound/sshd/sshd.go f470a0d86c049c14  # cmd = exec.Command(shell) //nolint:gosec // user-requested shell
+dangerous-exec-command internal/adapters/inbound/sshd/sshd.go fb08dc61948fd78d  # cmd := exec.Command(shell) //nolint:gosec // user-requested shell
+
+## passes on a page, a body or JSON as it is, with its own content type; it makes no HTML of it
+no-direct-write-to-responsewriter cmd/nfltr/internal/tunnelcli/static_dir.go 70d7dc86ae521f5d  # _, _ = w.Write(page)
+
+## says in its comment that it starts one, which ends with the context
+hidden-goroutine cmd/nfltr/internal/proxyauth/proxyauth.go 3ef2e554b9077d86  # func (s *SessionStore) StartEviction(ctx context.Context, interval time.Duration
+
+## the directory is for its owner only (0700); the rule asks for 0600, with which nobody can enter a directory
+incorrect-default-permission cmd/nfltr/internal/anoncli/link.go d1806cc011ac5d7b  # if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+incorrect-default-permission cmd/nfltr/internal/cliapp/docs_gen.go 5e9e92357e7d4200  # if err := os.MkdirAll(d, 0o700); err != nil {
+incorrect-default-permission cmd/nfltr/internal/cliconfig/config.go 0ec76b8e0817b24a  # if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {

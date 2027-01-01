@@ -1,0 +1,31 @@
+# relaylist: a list with fields this version does not know still verifies (forward compatibility; scripts/go-mutants.sh)
+relaylist-disallow-unknown | relaylist.go | 	d := json.NewDecoder(bytes.NewReader(b)) | 	d := json.NewDecoder(bytes.NewReader(b)); d.DisallowUnknownFields() | TestUnknownFieldsIgnored
+# relaylist: a relay id that does not fit code_relay_digits is refused at Sign/Parse
+relaylist-id-fits | relaylist.go | 		if len(strconv.Itoa(r.ID)) > l.CodeRelayDigits { | 		if false && len(strconv.Itoa(r.ID)) > l.CodeRelayDigits { | TestParseRefuses
+# relaylist: during a change of code_relay_digits a receiver also tries the previous length
+relaylist-no-prev | relaylist.go | 	for _, d := range []int{l.CodeRelayDigits, l.PrevCodeRelayDigits} { | 	for _, d := range []int{l.CodeRelayDigits} { | TestCodeDigitsChange
+# relaylist: the all-nines id names the configured relay; no list gives it to a relay, Resolve never returns it
+relaylist-nines-listed | relaylist.go | 		if r.ID == Nines(l.CodeRelayDigits) { | 		if false && r.ID == Nines(l.CodeRelayDigits) { | TestNinesReserved
+relaylist-nines-resolved | relaylist.go | 		if !ok || id == Nines(d) { | 		if !ok { | TestNinesReserved
+# relaylist: a lower or replayed seq never replaces the held list (spec/RelayList.tla mutant lower-seq)
+relaylist-lower-seq | relaylist.go | 	return l.Epoch > held.Epoch || (l.Epoch == held.Epoch && l.Seq > held.Seq) | 	return l.Epoch >= held.Epoch | TestAccept
+# relaylist: a fetched expired list never replaces the held one (mutant expired-replaces)
+relaylist-expired-replaces | relaylist.go | 	if !now.Before(d.Expires) || l.Expired(now) { | 	if false && (!now.Before(d.Expires) || l.Expired(now)) { | TestAccept
+# relaylist: only a pinned root's delegation names the fleet key (mutant wrong-root)
+relaylist-wrong-root | relaylist.go | 		if len(k) != ed25519.PublicKeySize || !ed25519.Verify(k, signed(DelegationDomain, p.Body), p.Sig) { | 		if len(k) != ed25519.PublicKeySize { | TestWrongRoot
+# relaylist: a list carries its delegation's epoch (mutant epoch-unbound)
+relaylist-epoch-unbound | relaylist.go | 	if d.Epoch != l.Epoch { | 	if false { | TestEpochBound
+# relaylist: a relay that does not prove its pinned identity key on the connection is refused (mutant unpinned)
+relaylist-unpinned | relaylist.go | 	if err != nil || !ed25519.Verify(k, ekm, sig) { | 	if err != nil || ekm == nil || sig == nil { | TestProof
+# relaylist: every relay of a list carries a pin
+relaylist-pin-required | relaylist.go | 		if p, err := base64.StdEncoding.DecodeString(r.Pin); err != nil || len(p) != ed25519.PublicKeySize { | 		if p, err := base64.StdEncoding.DecodeString(r.Pin); false && (err != nil || len(p) != ed25519.PublicKeySize) { | TestParseRefuses
+# relaylist: the proof is bound to its role (a relay's proof is not a chain peer's)
+relaylist-role-unbound | relaylist.go | 	return cs.ExportKeyingMaterial(proofLabel, []byte(role), 32) | 	return cs.ExportKeyingMaterial(proofLabel, nil, 32) | TestProof
+# plans: a plans file past a hard bound is refused (spec/RelayPlans.tla mutant out-of-bounds)
+plans-unbounded | plans.go | 		case t.Cap <= 0 || t.Cap > b.Cap, t.Allowance <= 0 || t.Allowance > b.Allowance, t.Days < 0 || t.Days > b.Days, (b.Days > 0) != (t.Days > 0): | 		case false: | TestPlansWithin
+# plans: an expired plans file is not taken
+plans-expired-taken | plans.go | 	if !now.Before(d.Expires) || p.Expired(now) { | 	if false && (!now.Before(d.Expires) || p.Expired(now)) { | TestPlansAccept
+# plans: a lower or the same version never replaces the held file (mutant rollback)
+plans-rollback | plans.go | 	if held != nil && !(p.Epoch > held.Epoch || (p.Epoch == held.Epoch && p.Version > held.Version)) { | 	if false { | TestPlansAccept
+# relaylist: "stun" is the url's port, where the relay answers STUN beside its QUIC (one address, no drift)
+relaylist-stun-url-port | relaylist.go | 		if r.STUN != 0 && strconv.Itoa(r.STUN) != cmp.Or(u.Port(), "443") { | 		if r.STUN != 0 && strconv.Itoa(r.STUN) != cmp.Or(u.Port(), "443") && false { | TestSTUNAddr

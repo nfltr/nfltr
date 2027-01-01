@@ -1,0 +1,2 @@
+# a held stream's handler in a goroutine of its own, outside the recovery (scripts/go-mutants.sh)
+held-handler-beside | ../grpcauth/credential_interceptor.go | 	err := handler(srv, &wrappedStream{ServerStream: ss, ctx: held}) | 	ran := make(chan error, 1); go func() { ran <- handler(srv, &wrappedStream{ServerStream: ss, ctx: held}) }(); err := <-ran | TestPanicEndsOneCall

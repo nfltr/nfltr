@@ -1,0 +1,26 @@
+kind: nfltr-organisation-v1
+organisation: o-3f9c2a71d5e80b46
+machines_per_member: 3
+people:
+  - email: ana@example.com
+    role: admin
+    groups:
+      - ops
+  - email: ben@example.com
+    role: member
+    groups:
+      - staff
+machines:
+  - name: db-1
+    groups:
+      - db
+rules:
+  - who: group:ops
+    use: group:db/pg
+    pass_on: 1
+  - who: person:ben@example.com
+    use: machine:db-1/reports
+approvers:
+  - use: machine:db-1/pg
+    people:
+      - ana@example.com

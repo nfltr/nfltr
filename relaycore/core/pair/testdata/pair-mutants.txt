@@ -1,0 +1,4 @@
+# core/pair: each bug the pairing QR parser must not have, put back
+# (scripts/go-mutants.sh, make test-go-mutants).
+secret-echoed | pair.go | 	bad := errNotQR | 	bad := fmt.Errorf("pair: %q is not a pairing QR: scan the QR nfltr up shows", s) | TestQRVersionAndNoEcho
+newer-letter-unchecked | pair.go | 	if len(path) >= 2 && path[1] == '#' && path[0] >= 'a' && path[0] <= 'z' && !strings.ContainsRune("psl", rune(path[0])) { | 	if false && len(path) >= 2 && path[1] == '#' && path[0] >= 'a' && path[0] <= 'z' && !strings.ContainsRune("psl", rune(path[0])) { | TestQRVersionAndNoEcho

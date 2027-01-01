@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<title>Fleet Management — Machine Enrolment, Labels &amp; Groups | NFLTR</title>
+<meta name="description" content="Enrol machines into groups, select connected agents by exact key=value labels, and send a command to each, one session per agent.">
+<meta name="keywords" content="fleet management, machine enrolment, device management, label selectors, agent management, IoT fleet, device groups, remote management">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://nfltr.xyz/docs/features/fleet-management">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Fleet Management — Machine Enrolment, Labels & Groups | NFLTR">
+<meta property="og:description" content="Enrol machines into groups, select connected agents by label, and send a command to each.">
+<meta property="og:url" content="https://nfltr.xyz/docs/features/fleet-management">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0d1117">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","headline":"Fleet Management — Machine Enrolment, Labels & Groups","description":"Enrol machines into groups and select connected agents by exact key=value labels.","url":"https://nfltr.xyz/docs/features/fleet-management","publisher":{"@type":"Organization","name":"NFLTR","url":"https://nfltr.xyz"}}
+</script>
+    <link rel="stylesheet" href="/docs/doc.css">
+<script src="/docs/components.js"></script>
+</head>
+<body>
+
+<nfltr-header></nfltr-header>
+
+<div class="page-layout">
+  <nfltr-sidebar></nfltr-sidebar>
+
+  <main id="main" class="content">
+    <div class="breadcrumb"><a href="/">NFLTR</a><span>›</span><a href="/docs/">Docs</a><span>›</span>Fleet Management</div>
+
+    <h1>Fleet Management</h1>
+    <p>Machines join your account by enrolment, each in one group. Agents carry <code>key=value</code> labels, such as a client, a region or a role, that select them in listings. To command several agents, open one session to each.</p>
+    <p>For a whole setup, agents at many sites sending data to your cloud and the cloud reaching them, follow <a href="/docs/guides/agents-in-many-networks">Agents in many networks, data to your cloud</a>; it also says <a href="/docs/guides/agents-in-many-networks#kubernetes">what works on Kubernetes today</a> and <a href="/docs/guides/agents-in-many-networks#limits">the limits as measured</a>.</p>
+    <hr>
+
+    <h2>Architecture Overview</h2>
+    <p><strong>Enrolment</strong> gives a machine its certificate and its group, which sets what it reaches. <strong>Labels</strong> only group and filter: the relay decides nothing by them.</p>
+
+    <div class="diagram-box">
+      <svg viewBox="0 0 820 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fleet management architecture">
+        <rect x="10" y="10" width="200" height="260" rx="12" fill="#161b22" stroke="#30363d"/>
+        <text x="110" y="38" text-anchor="middle" fill="#8b949e" font-size="11" font-weight="600">GROUPS</text>
+        <rect x="25" y="55" width="170" height="40" rx="6" fill="#0d419d" stroke="#388bfd"/>
+        <text x="110" y="72" text-anchor="middle" fill="#fff" font-size="10" font-weight="600">Group: example-prod</text>
+        <text x="110" y="87" text-anchor="middle" fill="#c8d8ff" font-size="9">its machines reach each other</text>
+        <rect x="25" y="105" width="170" height="40" rx="6" fill="#0d419d" stroke="#388bfd"/>
+        <text x="110" y="122" text-anchor="middle" fill="#fff" font-size="10" font-weight="600">Group: us-east</text>
+        <text x="110" y="137" text-anchor="middle" fill="#c8d8ff" font-size="9">its machines reach each other</text>
+        <rect x="25" y="155" width="170" height="40" rx="6" fill="#0d419d" stroke="#388bfd"/>
+        <text x="110" y="172" text-anchor="middle" fill="#fff" font-size="10" font-weight="600">Group: iot-sensors</text>
+        <text x="110" y="187" text-anchor="middle" fill="#c8d8ff" font-size="9">its machines reach each other</text>
+        <rect x="25" y="210" width="170" height="40" rx="6" fill="#21262d" stroke="#30363d"/>
+        <text x="110" y="227" text-anchor="middle" fill="#c9d1d9" font-size="10">Dashboard</text>
+        <text x="110" y="242" text-anchor="middle" fill="#8b949e" font-size="9">Add machines / Access rules</text>
+
+        <rect x="260" y="10" width="180" height="260" rx="12" fill="#1a2233" stroke="#388bfd44"/>
+        <text x="350" y="38" text-anchor="middle" fill="#58a6ff" font-size="11" font-weight="600">NFLTR RELAY</text>
+        <rect x="275" y="60" width="150" height="36" rx="6" fill="#21262d" stroke="#30363d"/>
+        <text x="350" y="83" text-anchor="middle" fill="#c9d1d9" font-size="10">Certificate Check</text>
+        <rect x="275" y="108" width="150" height="36" rx="6" fill="#21262d" stroke="#30363d"/>
+        <text x="350" y="131" text-anchor="middle" fill="#c9d1d9" font-size="10">Group Reach</text>
+        <rect x="275" y="156" width="150" height="36" rx="6" fill="#21262d" stroke="#30363d"/>
+        <text x="350" y="179" text-anchor="middle" fill="#c9d1d9" font-size="10">Per-Agent Sessions</text>
+        <rect x="275" y="204" width="150" height="36" rx="6" fill="#21262d" stroke="#30363d"/>
+        <text x="350" y="227" text-anchor="middle" fill="#c9d1d9" font-size="10">Presence + Labels</text>
+
+        <rect x="495" y="10" width="315" height="260" rx="12" fill="#161b22" stroke="#238636"/>
+        <text x="652" y="38" text-anchor="middle" fill="#3fb950" font-size="11" font-weight="600">AGENT FLEET</text>
+
+        <rect x="510" y="55" width="135" height="36" rx="6" fill="#1c2d1c" stroke="#238636"/>
+        <text x="577" y="72" text-anchor="middle" fill="#3fb950" font-size="9" font-weight="600">example-web-1</text>
+        <text x="577" y="85" text-anchor="middle" fill="#8b949e" font-size="8">client=example env=prod</text>
+        <rect x="660" y="55" width="135" height="36" rx="6" fill="#1c2d1c" stroke="#238636"/>
+        <text x="727" y="72" text-anchor="middle" fill="#3fb950" font-size="9" font-weight="600">example-web-2</text>
+        <text x="727" y="85" text-anchor="middle" fill="#8b949e" font-size="8">client=example env=prod</text>
+        <rect x="510" y="105" width="135" height="36" rx="6" fill="#1c2d1c" stroke="#238636"/>
+        <text x="577" y="122" text-anchor="middle" fill="#3fb950" font-size="9" font-weight="600">sensor-001</text>
+        <text x="577" y="135" text-anchor="middle" fill="#8b949e" font-size="8">type=sensor region=us</text>
+        <rect x="660" y="105" width="135" height="36" rx="6" fill="#1c2d1c" stroke="#238636"/>
+        <text x="727" y="122" text-anchor="middle" fill="#3fb950" font-size="9" font-weight="600">sensor-002</text>
+        <text x="727" y="135" text-anchor="middle" fill="#8b949e" font-size="8">type=sensor region=eu</text>
+        <rect x="510" y="155" width="135" height="36" rx="6" fill="#1c2d1c" stroke="#238636"/>
+        <text x="577" y="172" text-anchor="middle" fill="#3fb950" font-size="9" font-weight="600">edge-node-us</text>
+        <text x="577" y="185" text-anchor="middle" fill="#8b949e" font-size="8">region=us-east</text>
+        <rect x="660" y="155" width="135" height="36" rx="6" fill="#1c2d1c" stroke="#238636"/>
+        <text x="727" y="172" text-anchor="middle" fill="#3fb950" font-size="9" font-weight="600">edge-node-eu</text>
+        <text x="727" y="185" text-anchor="middle" fill="#8b949e" font-size="8">region=eu-west</text>
+        <rect x="580" y="210" width="140" height="40" rx="6" fill="#21262d" stroke="#30363d"/>
+        <text x="650" y="227" text-anchor="middle" fill="#c9d1d9" font-size="10">+ more</text>
+        <text x="650" y="242" text-anchor="middle" fill="#8b949e" font-size="9">agents connected</text>
+
+        <line x1="212" y1="75" x2="258" y2="75" stroke="#58a6ff" stroke-width="1.5" marker-end="url(#fm1)"/>
+        <line x1="442" y1="75" x2="493" y2="75" stroke="#3fb950" stroke-width="1.5" marker-end="url(#fm2)"/>
+        <defs>
+          <marker id="fm1" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#58a6ff"/></marker>
+          <marker id="fm2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#3fb950"/></marker>
+        </defs>
+      </svg>
+    </div>
+
+    <h2>Machine Enrolment</h2>
+    <p>The dashboard's <strong>Machines</strong> view has an <strong>Add machines</strong> button. It shows an enrol code once: for one machine name and group, single use, valid 15 minutes.</p>
+    <pre><code># One machine, with an enrol code
+nfltr login --code-file -
+
+# A workload (a CI job, a cloud VM), with its OIDC token
+nfltr login --oidc-token &lt;file&gt;
+
+# Id, name, group, certificate expiry
+nfltr status --json</code></pre>
+
+    <p>Enrolment makes the machine's key on the machine; the key never leaves it and is never printed. The certificate names the machine by its id and lasts 24 hours. <code>nfltr http</code>, <code>nfltr up</code> and <code>nfltr serve</code> present and renew it by themselves; a machine that was off renews it when it connects again, up to 90 days later. There are no API keys.</p>
+    <p>Both commands sign a machine in to your relay account. <strong>Neither joins it to your <a href="/docs/guides/organisations">organisation</a></strong>, which end-to-end encrypted services need: that takes a code from <code>nfltr machines add</code>, a token from <code>nfltr org token</code> or a person's invite. An OIDC token, a cloud instance identity or a Kubernetes service-account token cannot join one.</p>
+
+    <h2>Groups</h2>
+    <p>There are two kinds, and a session to an organisation's service passes both checks:</p>
+    <ul>
+      <li><strong>The account's groups</strong>, checked by the relay. Machines of one group reach each other's agents and no agent outside it, until you open reach between groups in the dashboard's Access view.</li>
+      <li><strong>The organisation's groups</strong>, in a machine's organisation certificate, checked by the serving machine. It admits a client only by an access rule the organisation's root signed (<code>nfltr access allow</code>).</li>
+    </ul>
+    <p>Another account's machine reaches nothing of yours, except the one service a <a href="/docs/guides/your-software-in-customer-networks#visit">time-limited grant</a> names.</p>
+
+    <h2>Labels &amp; Selectors</h2>
+    <p>An agent sets its labels when it connects, with <code>--labels</code> on <code>nfltr http</code>, or with <code>NFLTR_LABELS</code> for the agent of an <code>nfltr up</code> file:</p>
+    <pre><code>nfltr http 8080 --agent web-server \
+  --labels client=example,env=prod,region=us-east
+
+NFLTR_LABELS=type=sensor,region=us-east nfltr up -c sensor.yaml</code></pre>
+
+    <p>The <a href="/docs/guides/api-examples">presence API</a> lists the connected agents the caller may reach whose labels match every pair of the selector exactly. There are no ranges, sets or negations, and at most 32 pairs:</p>
+    <table>
+      <thead><tr><th>Selector</th><th>Matches</th></tr></thead>
+      <tbody>
+        <tr><td><code>client=example</code></td><td>Agents whose <code>client</code> label is <code>example</code></td></tr>
+        <tr><td><code>env=prod,region=us-east</code></td><td>Production agents in US East (both must match)</td></tr>
+        <tr><td><code>type=sensor</code></td><td>Sensors in every region</td></tr>
+      </tbody>
+    </table>
+    <p>In the API each pair is its own parameter: <code>?selector[env]=prod&amp;selector[region]=us-east</code>, the brackets URL-encoded. An agent chooses its own labels, so never use one to decide what a machine may do.</p>
+
+    <h2>Commands to Many Agents</h2>
+    <p>The relay carries each session to one agent; it does not copy one stream to several. To reach several, open one session to each. Here each machine serves <code>control</code>:</p>
+    <pre><code># Send a reload command to the service "control" of one machine
+echo '{"action":"reload-config"}' | nfltr pipe web-1/control
+
+# Reach several machines: one session per machine
+for m in sensor-001 sensor-002; do
+  echo '{"action":"update","version":"2.1.0"}' | nfltr pipe "$m/control"
+done</code></pre>
+    <p>An agent that is offline is not sent the command later: nfltr queues nothing, and <code>nfltr pipe</code> exits 3 after <code>--open-timeout</code> (10 s). The guide has <a href="/docs/guides/agents-in-many-networks#reach">a loop over a labelled set</a> and <a href="/docs/guides/agents-in-many-networks#offline">what to do about offline agents</a>.</p>
+
+    <h2>Dashboard</h2>
+    <p>The <a href="/docs/features/dashboard">dashboard</a> adds and lists machines in its Machines view, and holds groups and access rules in its Access view.</p>
+
+    <div class="cta-box">
+      <h3>Manage your fleet</h3>
+      <p>Agents at many sites, your data in your cloud: every command, and the limits.</p>
+      <a href="/docs/cli#installation" class="btn btn-primary">Install the CLI</a>
+      <a href="/docs/guides/agents-in-many-networks" class="btn btn-secondary" style="margin-left:.5rem">Agents in many networks →</a>
+    </div>
+  </main>
+</div>
+
+<nfltr-footer></nfltr-footer>
+</body>
+</html>

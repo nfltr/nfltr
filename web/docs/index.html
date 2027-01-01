@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<title>Documentation — Tunnels and the Relay | NFLTR</title>
+<meta name="description" content="Documentation for NFLTR: tunnels and sharing with the nfltr client, and the relay that carries them, hosted at nfltr.xyz or on your own network.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://nfltr.xyz/docs/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Documentation — Tunnels and the Relay | NFLTR">
+<meta property="og:description" content="Tunnels and sharing, and the relay: guides, tutorials and references.">
+<meta property="og:url" content="https://nfltr.xyz/docs/">
+<meta name="theme-color" content="#0d1117">
+    <link rel="stylesheet" href="/docs/doc.css">
+</head>
+<body>
+<nfltr-header></nfltr-header>
+<main id="main" class="wrapper">
+  <nav class="breadcrumb"><a href="/">Home</a> / Docs</nav>
+
+  <section class="docs-hero" aria-labelledby="docs-hero-heading">
+    <h1 id="docs-hero-heading">Documentation</h1>
+    <p class="subtitle">NFLTR is built on one relay. Each product's documentation lives on its own site; this page lists all of it.</p>
+    <ul class="docs-products">
+      <li>Send and pipe: <a href="/docs/send">nfltr-send</a> sends files and directories between two machines, verified and resumable; <a href="/docs/pipe">nfltr-pipe</a> joins two machines' standard input and output. Both end to end encrypted, direct when the networks allow it.</li>
+      <li><a href="#guides">Tunnels and sharing</a>: the <code>nfltr</code> client exposes local services, shells and files through the relay. On this site; it starts with <a href="/docs/guides/00-getting-started">Getting started</a>.</li>
+      <li><a href="/docs/guides/own-relay">Relay</a>: the transport under all of them, hosted at nfltr.xyz or run on your own network, on relay.nfltr.xyz.</li>
+    </ul>
+  </section>
+
+  <h2 id="guides">Guides</h2>
+  <p>In reading order: start at the top. Tutorials give the commands to type and the output to expect.</p>
+  <div class="grid">
+    <div class="card">
+      <div class="card-icon">&#128640;</div>
+      <h3><a href="/docs/guides/00-getting-started">Getting Started</a></h3>
+      <p>The whole path in one page: install, enrol this machine, share an app, open a pipe, send a file.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128241;</div>
+      <h3><a href="/docs/guides/android-app">nfltr on Android</a></h3>
+      <p>The phone joins an organisation as a machine: install, join, local ports to the organisation's services, files, limits.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128242;</div>
+      <h3><a href="/docs/guides/phone-to-phone-files">Send Files from Phone to Phone</a></h3>
+      <p>Two Android phones of one organisation send photos and files to each other's inbox: codes, a group, two rules, Inbox on, Share.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#9878;</div>
+      <h3><a href="/docs/guides/when-to-use-nfltr">When to Use NFLTR</a></h3>
+      <p>When nfltr fits your work, and when it does not.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#127760;</div>
+      <h3><a href="/docs/guides/share-local-app">Share a Local Web App</a></h3>
+      <p>Give a reviewer a link to your localhost app, protect it with a generated password, revoke it.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#127968;</div>
+      <h3><a href="/docs/guides/home-service">Reach a Home Service from Your Laptop</a></h3>
+      <p><code>nfltr serve</code> at home, <code>nfltr forward</code> on the laptop: a home service as a local port, with no open port.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#127968;</div>
+      <h3><a href="/docs/guides/private-lan">Reach a Private LAN</a></h3>
+      <p><code>nfltr up</code> forwarding to a LAN host, <code>nfltr forward</code> from anywhere.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#127760;</div>
+      <h3><a href="/docs/guides/browse-through-your-machine">Browse the Web Through One of Your Machines</a></h3>
+      <p>tinyproxy on a machine you own, published with <code>nfltr up</code>; a phone or laptop allowed with <code>nfltr access allow</code> browses through it.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128225;</div>
+      <h3><a href="/docs/guides/device-gateway">Reach a Small Device Through a Gateway</a></h3>
+      <p>An ESP32, a sensor or a PLC on a LAN, through <code>nfltr up</code> on a gateway next to it; no code on the device.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128230;</div>
+      <h3><a href="/docs/guides/kubernetes">Reach a Service in a Kubernetes Cluster</a></h3>
+      <p>One pod shares one service of the cluster; <code>nfltr forward</code> reaches it from outside, with no ingress.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128273;</div>
+      <h3><a href="/docs/guides/address-for-a-friend">Give a Friend an Address</a></h3>
+      <p>An <code>nf1</code> address opens one service to someone with no account, end to end encrypted; a new address revokes the old.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128232;</div>
+      <h3><a href="/docs/guides/send-without-an-account">Send a File Without an Account</a></h3>
+      <p><code>nfltr send</code> prints a code, <code>nfltr receive</code> takes the file with it: no sign-in on either machine.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128100;</div>
+      <h3><a href="/docs/guides/join-an-organisation">Add a Person to Your Organisation</a></h3>
+      <p>Invite one person to one service, let them join on a new machine, and end their access: <code>nfltr people invite</code>, <code>nfltr login --join -</code>, <code>nfltr people remove</code>.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128101;</div>
+      <h3><a href="/docs/guides/organisation-two-machines">An Organisation with Two Machines</a></h3>
+      <p><code>nfltr org init</code>, <code>nfltr machines add</code> and <code>nfltr join</code> for the second machine, and a session between them by name, admitted by an access rule.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128273;</div>
+      <h3><a href="/docs/guides/ssh-behind-nat">SSH to a Machine Behind NAT</a></h3>
+      <p><code>nfltr serve ssh --ssh</code> or <code>--forward localhost:22</code>, then <code>nfltr ssh</code>.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128232;</div>
+      <h3><a href="/docs/guides/send-files-and-messages">Send Files and Messages</a></h3>
+      <p><code>cp</code> and <code>pipe</code> between your machines.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#127970;</div>
+      <h3><a href="/docs/guides/organisations">Organisations</a></h3>
+      <p>Machines trust each other by name through an organisation root: <code>nfltr org</code>, access rules, groups, revocation and rotation.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128230;</div>
+      <h3><a href="/docs/send">nfltr-send</a></h3>
+      <p>Send files and directories between two machines over an address: every chunk verified, a cut transfer resumed.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128279;</div>
+      <h3><a href="/docs/pipe">nfltr-pipe</a></h3>
+      <p>Join two machines' standard input and output over one session, with an exit code that says whether every byte arrived.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#127760;</div>
+      <h3><a href="/docs/guides/custom-domains">Serve Your Site on Your Own Domain</a></h3>
+      <p>An <code>nfltr up</code> site on a domain you own, its certificate got and renewed for you; DNS at Cloudflare or elsewhere.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128268;</div>
+      <h3><a href="/docs/guides/api-examples">HTTP API Examples</a></h3>
+      <p>Integrate from CI or portals with curl over the hosted REST API.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#127981;</div>
+      <h3><a href="/docs/guides/agents-in-many-networks">Agents in Many Networks, Data to Your Cloud</a></h3>
+      <p>Agents in factories, shops and customer sites send data to your cloud, and your cloud reaches one of them or a labelled set.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#127970;</div>
+      <h3><a href="/docs/guides/your-software-in-customer-networks">Your Software in Your Customers' Networks</a></h3>
+      <p>A sensor, collector or gateway at a customer's site reaching your cloud, and your engineers reaching it.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128421;</div>
+      <h3><a href="/docs/guides/herdr">herdr with nfltr</a></h3>
+      <p>Long-lived agents in herdr, reached from a laptop or phone: one signed rule per machine or pane, revocable while a session is open.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#127968;</div>
+      <h3><a href="/docs/guides/own-relay">Run Your Own Relay (Beta)</a></h3>
+      <p><code>nfltr relay serve</code> on your Linux VM, one enrolment per machine, then tunnels, pipes and share links through it; what works in the beta and what does not.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#129658;</div>
+      <h3><a href="/docs/guides/diagnostics">Diagnose Connection Problems</a></h3>
+      <p>Which check first: <code>status</code>, then <code>services</code>.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128208;</div>
+      <h3><a href="/docs/guides/architecture-and-guarantees">Architecture and Guarantees</a></h3>
+      <p>What nfltr guarantees, which part guarantees it, and what it does not.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128737;</div>
+      <h3><a href="/docs/guides/threat-model">Threat Model</a></h3>
+      <p>The relay treated as an attacker: what it cannot do, what is not protected, what it still sees.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128679;</div>
+      <h3><a href="/docs/guides/beta">nfltr.xyz Is in Beta</a></h3>
+      <p>What the beta means and what the service does not do yet.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#10067;</div>
+      <h3><a href="/docs/guides/faq">FAQ</a></h3>
+      <p>Short answers: what nfltr is, what the relay sees, and where to start.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128221;</div>
+      <h3><a href="/docs/guides/release-notes">Release Notes</a></h3>
+      <p>What changed in each release, behaviour changes first.</p>
+      <span class="tag tag-guide">Guide</span>
+    </div>
+  </div>
+
+  <h2 id="reference">Features and reference</h2>
+  <div class="grid">
+    <div class="card">
+      <div class="card-icon">&#128187;</div>
+      <h3><a href="/docs/cli">CLI Reference</a></h3>
+      <p>Every <code>nfltr</code> command: tunnels, shares, <code>nfltr up</code>, <code>nfltr login</code> and the rest.</p>
+      <span class="tag tag-ref">Reference</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#127760;</div>
+      <h3><a href="/docs/features/http-tunnels">HTTP Tunnels</a></h3>
+      <p>Expose a local HTTP service at a public URL.</p>
+      <span class="tag tag-ref">Reference</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128268;</div>
+      <h3><a href="/docs/features/tcp-ssh-tunneling">TCP and SSH Tunneling</a></h3>
+      <p>Reach SSH, databases, and private ports behind NAT or firewalls.</p>
+      <span class="tag tag-ref">Reference</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128272;</div>
+      <h3><a href="/docs/features/end-to-end-encryption">End-to-End Encryption</a></h3>
+      <p>Which sessions are end to end encrypted, and which the relay can read.</p>
+      <span class="tag tag-ref">Reference</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#127760;</div>
+      <h3><a href="/docs/features/fleet-management">Fleet Management</a></h3>
+      <p>Labels and selectors for larger groups of connected agents.</p>
+      <span class="tag tag-ref">Reference</span>
+    </div>
+    <div class="card">
+      <div class="card-icon">&#128202;</div>
+      <h3><a href="/docs/features/dashboard">Dashboard</a></h3>
+      <p>The hosted dashboard for your machines.</p>
+      <span class="tag tag-ref">Reference</span>
+    </div>
+  </div>
+
+  <a href="/" class="back-home">&larr; Back to Home</a>
+</main>
+<nfltr-footer></nfltr-footer>
+</body>
+</html>

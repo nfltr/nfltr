@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<title>HTTP Tunnels — Expose Localhost to the Internet | NFLTR</title>
+<meta name="description" content="Expose your local HTTP server to the internet with one command. NFLTR creates a secure HTTPS tunnel from your localhost to a public URL — no port forwarding, no firewall changes.">
+<meta name="keywords" content="HTTP tunnel, localhost tunnel, reverse proxy, expose localhost, HTTPS tunnel, local development, webhook testing, verified tunnel">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://nfltr.xyz/docs/features/http-tunnels">
+<meta property="og:type" content="article">
+<meta property="og:title" content="HTTP Tunnels — Expose Localhost to the Internet | NFLTR">
+<meta property="og:description" content="Expose your local HTTP server to the internet with one command. Secure HTTPS tunnel, multi-route support, auto-generated share URLs.">
+<meta property="og:url" content="https://nfltr.xyz/docs/features/http-tunnels">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="HTTP Tunnels — NFLTR">
+<meta name="twitter:description" content="Expose localhost HTTP servers to the internet with secure HTTPS tunnels. One command, zero config.">
+<meta name="theme-color" content="#0d1117">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "HTTP Tunnels — Expose Localhost to the Internet",
+  "description": "Expose your local HTTP server to the internet with one command. NFLTR creates a secure HTTPS tunnel from your localhost to a public URL.",
+  "url": "https://nfltr.xyz/docs/features/http-tunnels",
+  "publisher": {"@type": "Organization", "name": "NFLTR", "url": "https://nfltr.xyz"},
+  "mainEntityOfPage": "https://nfltr.xyz/docs/features/http-tunnels"
+}
+</script>
+    <link rel="stylesheet" href="/docs/doc.css">
+<script src="/docs/components.js"></script>
+</head>
+<body>
+
+<nfltr-header></nfltr-header>
+
+<div class="page-layout">
+  <nfltr-sidebar></nfltr-sidebar>
+
+  <main id="main" class="content">
+    <div class="breadcrumb"><a href="/">NFLTR</a><span>›</span><a href="/docs/">Docs</a><span>›</span>HTTP Tunnels</div>
+
+    <h1>HTTP Tunnels <span class="tag">Core</span></h1>
+    <p>Expose your local HTTP server to the internet with a single command. NFLTR creates a secure, encrypted tunnel from your localhost to a public HTTPS URL — no port forwarding, no DNS configuration, no firewall changes required.</p>
+    <p>Tutorials: <a href="/docs/guides/share-local-app">Share a local web app</a></p>
+    <hr>
+
+    <h2>How It Works</h2>
+    <p>When you run <code>nfltr http 3000</code>, your machine makes one outgoing TLS connection to the nfltr relay (TCP by default, gRPC as a fallback). Incoming HTTPS requests to your public URL are carried over that connection to your local service. The connection is always initiated from your machine — no inbound ports needed.</p>
+
+    <div class="diagram-box">
+      <svg viewBox="0 0 800 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="HTTP tunnel architecture diagram">
+        <rect x="10" y="30" width="180" height="140" rx="12" fill="#161b22" stroke="#30363d"/>
+        <text x="100" y="58" text-anchor="middle" fill="#8b949e" font-size="11" font-weight="600">INTERNET</text>
+        <rect x="30" y="72" width="140" height="32" rx="6" fill="#21262d" stroke="#30363d"/>
+        <text x="100" y="93" text-anchor="middle" fill="#c9d1d9" font-size="11">Browser / API Client</text>
+        <rect x="30" y="116" width="140" height="32" rx="6" fill="#21262d" stroke="#30363d"/>
+        <text x="100" y="137" text-anchor="middle" fill="#c9d1d9" font-size="11">HTTPS Request</text>
+
+        <rect x="250" y="30" width="300" height="140" rx="12" fill="#1a2233" stroke="#388bfd44"/>
+        <text x="400" y="58" text-anchor="middle" fill="#58a6ff" font-size="11" font-weight="600">NFLTR SERVER</text>
+        <rect x="270" y="72" width="120" height="32" rx="6" fill="#0d419d" stroke="#388bfd"/>
+        <text x="330" y="93" text-anchor="middle" fill="#fff" font-size="11">TLS Termination</text>
+        <rect x="410" y="72" width="120" height="32" rx="6" fill="#0d419d" stroke="#388bfd"/>
+        <text x="470" y="93" text-anchor="middle" fill="#fff" font-size="11">Route Matching</text>
+        <rect x="310" y="120" width="180" height="32" rx="6" fill="#21262d" stroke="#30363d"/>
+        <text x="400" y="141" text-anchor="middle" fill="#c9d1d9" font-size="11">Tunnel Relay</text>
+
+        <rect x="610" y="30" width="180" height="140" rx="12" fill="#161b22" stroke="#238636"/>
+        <text x="700" y="58" text-anchor="middle" fill="#3fb950" font-size="11" font-weight="600">YOUR MACHINE</text>
+        <rect x="630" y="72" width="140" height="32" rx="6" fill="#1c2d1c" stroke="#238636"/>
+        <text x="700" y="93" text-anchor="middle" fill="#3fb950" font-size="11">nfltr agent</text>
+        <rect x="630" y="120" width="140" height="32" rx="6" fill="#1c2d1c" stroke="#238636"/>
+        <text x="700" y="141" text-anchor="middle" fill="#3fb950" font-size="11">localhost:3000</text>
+
+        <line x1="190" y1="88" x2="248" y2="88" stroke="#58a6ff" stroke-width="2" marker-end="url(#arr-blue)"/>
+        <line x1="552" y1="136" x2="628" y2="136" stroke="#3fb950" stroke-width="2" marker-end="url(#arr-green)"/>
+        <line x1="628" y1="88" x2="552" y2="88" stroke="#3fb950" stroke-width="2" stroke-dasharray="6,3" marker-end="url(#arr-green-r)"/>
+
+        <defs>
+          <marker id="arr-blue" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#58a6ff"/></marker>
+          <marker id="arr-green" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#3fb950"/></marker>
+          <marker id="arr-green-r" markerWidth="8" markerHeight="6" refX="0" refY="3" orient="auto"><path d="M8,0 L0,3 L8,6" fill="#3fb950"/></marker>
+        </defs>
+      </svg>
+    </div>
+
+    <h2>Quick Start</h2>
+    <h3>1. Start your local server</h3>
+    <pre><code># Any HTTP server on any port
+node server.js          # Express on :3000
+python -m http.server   # Python on :8000
+go run main.go          # Go on :8080</code></pre>
+
+    <h3>2. Sign in once</h3>
+    <pre><code>nfltr login</code></pre>
+    <p>This opens your browser and gives this machine its certificate. On a machine without a browser, run <code>nfltr login --code-file -</code> with a code on stdin.</p>
+
+    <h3>3. Create the tunnel</h3>
+    <pre><code>nfltr http 3000</code></pre>
+    <p>That's it. You'll see output like:</p>
+    <pre><code>Agent ID:    alice.cranky-fox
+Forwarding:  https://nfltr.xyz/browse/alice.cranky-fox/ → http://localhost:3000
+Share URL:   https://k3vq7mzt2xw4hn5rbsd6jyfa2e.nfltr.page/</code></pre>
+
+    <h3>4. Access your service</h3>
+    <p>Anyone on the internet can now reach your local server via the share URL or the stable browse URL. Traffic is encrypted with TLS to the relay, which ends that TLS, and on the tunnel from the relay to your machine.</p>
+
+    <h2>Multi-Route Support</h2>
+    <p>Route different URL paths to different local ports. Perfect for microservice architectures where your frontend and API run on separate ports. Routing reads each request, so it needs <code>--mode inspectable</code>:</p>
+    <pre><code># Frontend on :5173, API on :8080, WebSocket on :4000
+nfltr http 5173 --mode inspectable \
+  --route /api=8080 \
+  --route /ws=4000</code></pre>
+
+    <div class="diagram-box">
+      <svg viewBox="0 0 700 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Multi-route diagram">
+        <rect x="10" y="10" width="200" height="160" rx="12" fill="#1a2233" stroke="#388bfd44"/>
+        <text x="110" y="38" text-anchor="middle" fill="#58a6ff" font-size="11" font-weight="600">INCOMING REQUESTS</text>
+        <rect x="30" y="52" width="160" height="26" rx="5" fill="#0d419d" stroke="#388bfd"/>
+        <text x="110" y="70" text-anchor="middle" fill="#fff" font-size="10">GET /</text>
+        <rect x="30" y="86" width="160" height="26" rx="5" fill="#0d419d" stroke="#388bfd"/>
+        <text x="110" y="104" text-anchor="middle" fill="#fff" font-size="10">POST /api/users</text>
+        <rect x="30" y="120" width="160" height="26" rx="5" fill="#0d419d" stroke="#388bfd"/>
+        <text x="110" y="138" text-anchor="middle" fill="#fff" font-size="10">WS /ws/feed</text>
+
+        <rect x="280" y="10" width="140" height="160" rx="12" fill="#161b22" stroke="#30363d"/>
+        <text x="350" y="38" text-anchor="middle" fill="#8b949e" font-size="11" font-weight="600">NFLTR ROUTER</text>
+        <text x="350" y="95" text-anchor="middle" fill="#c9d1d9" font-size="10">Path-based</text>
+        <text x="350" y="110" text-anchor="middle" fill="#c9d1d9" font-size="10">routing</text>
+
+        <rect x="490" y="15" width="190" height="150" rx="12" fill="#161b22" stroke="#238636"/>
+        <text x="585" y="38" text-anchor="middle" fill="#3fb950" font-size="11" font-weight="600">LOCAL SERVICES</text>
+        <rect x="510" y="52" width="150" height="26" rx="5" fill="#1c2d1c" stroke="#238636"/>
+        <text x="585" y="70" text-anchor="middle" fill="#3fb950" font-size="10">:5173 — Frontend</text>
+        <rect x="510" y="86" width="150" height="26" rx="5" fill="#1c2d1c" stroke="#238636"/>
+        <text x="585" y="104" text-anchor="middle" fill="#3fb950" font-size="10">:8080 — API</text>
+        <rect x="510" y="120" width="150" height="26" rx="5" fill="#1c2d1c" stroke="#238636"/>
+        <text x="585" y="138" text-anchor="middle" fill="#3fb950" font-size="10">:4000 — WebSocket</text>
+
+        <line x1="212" y1="65" x2="278" y2="65" stroke="#58a6ff" stroke-width="1.5"/>
+        <line x1="212" y1="99" x2="278" y2="99" stroke="#58a6ff" stroke-width="1.5"/>
+        <line x1="212" y1="133" x2="278" y2="133" stroke="#58a6ff" stroke-width="1.5"/>
+        <line x1="422" y1="65" x2="508" y2="65" stroke="#3fb950" stroke-width="1.5"/>
+        <line x1="422" y1="99" x2="508" y2="99" stroke="#3fb950" stroke-width="1.5"/>
+        <line x1="422" y1="133" x2="508" y2="133" stroke="#3fb950" stroke-width="1.5"/>
+      </svg>
+    </div>
+
+    <h2>Named Endpoints</h2>
+    <p>Give your tunnel a stable, human-readable name that persists across restarts:</p>
+    <pre><code>nfltr http 3000 --agent my-api</code></pre>
+    <p>Your service is always available at <code>https://nfltr.xyz/browse/alice.my-api/</code> — the URL never changes, even if you restart the agent. It is your own entry point: after dashboard sign-in it redirects to the agent's own origin, <code>https://b-&lt;hash&gt;.nfltr.page/</code>, so the agent's pages never run on the dashboard origin (scripts present their machine certificate and follow the redirect, <code>curl -L</code>). If the agent is temporarily offline, the server returns <strong>503 Service Unavailable</strong> with a <code>Retry-After</code> header instead of 404, so clients know the endpoint exists and will come back.</p>
+
+    <h2>Streaming &amp; SSE Support</h2>
+    <p>NFLTR transparently proxies all HTTP response types:</p>
+    <ul>
+      <li><strong>Server-Sent Events (SSE)</strong> — <code>text/event-stream</code> responses stream continuously</li>
+      <li><strong>Chunked Transfer</strong> — Large file downloads, streaming APIs</li>
+      <li><strong>WebSocket Upgrade</strong> — Via <code>--route /ws=4000</code></li>
+      <li><strong>Long-Polling</strong> — Up to the local request timeout before the response starts (<code>--timeout</code>, 60 seconds by default)</li>
+    </ul>
+    <p>AI chat interfaces, live log tails, real-time dashboards — they all work transparently through the tunnel.</p>
+
+    <h2>Uploads and downloads</h2>
+    <p>Request bodies stream to your local server as they arrive: your app gets the first bytes of an upload while the client is still sending the rest, and neither the relay nor <code>nfltr</code> holds the whole body in memory. A request body can be up to <strong>1 GiB</strong>; a larger one is refused with <code>413</code> and the message <code>request body too large: the relay accepts at most 1 GiB (http.server.max_request_body_size)</code>. Responses (downloads) have no size limit and support <code>Range</code> requests, so an interrupted download can resume.</p>
+    <p>Agents built before streaming uploads (and the sample agents) read each body whole; for them the limit stays at 10 MiB, and a larger body gets a <code>413</code> that says so. Update <code>nfltr</code> to lift it.</p>
+
+    <h2>Security</h2>
+    <div class="feature-grid">
+      <div class="feature-card">
+        <h3>🔒 TLS Everywhere</h3>
+        <p>All public URLs use HTTPS. For share links and browse URLs the relay ends the visitor's TLS and can read that traffic — your local service can run plain HTTP. Organisation services served with <code>--e2ee</code> are different: they are encrypted end to end and the relay carries only ciphertext (see <a href="/docs/features/end-to-end-encryption">End-to-end encryption</a>). Share and agent subdomains (<code>https://&lt;code&gt;.nfltr.page/</code>) are served by the nfltr server itself with a Let's Encrypt wildcard certificate; no CDN sits in between, so long requests and large uploads are not cut by an edge proxy.</p>
+      </div>
+      <div class="feature-card">
+        <h3>🔑 Authentication</h3>
+        <p>Tunnels require an enrolled machine (its certificate). Incoming requests can be further protected with share URL auth, IP allowlists, or bearer tokens.</p>
+      </div>
+      <div class="feature-card">
+        <h3>📋 Request Inspection</h3>
+        <p>With <code>--mode inspectable</code>, <code>--intercept</code> prints a summary of each request and response, and <code>--record</code> captures the traffic to a file.</p>
+      </div>
+    </div>
+
+    <h2>CLI Options</h2>
+    <table>
+      <thead><tr><th>Flag</th><th>Description</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td><code>--agent</code></td><td>Stable name for the agent (persistent URL)</td><td><code>--agent my-api</code></td></tr>
+        <tr><td><code>--route</code></td><td>Map a URL path to a different local port (needs <code>--mode inspectable</code>)</td><td><code>--route /api=8080</code></td></tr>
+        <tr><td><code>--no-share</code></td><td>Disable automatic share URL generation</td><td><code>--no-share</code></td></tr>
+        <tr><td><code>--share-auth</code></td><td>Password-protect the share URL</td><td><code>--share-auth user:secret123</code></td></tr>
+        <tr><td><code>--share-ip-allowlist</code></td><td>Restrict share URL by IP</td><td><code>--share-ip-allowlist 203.0.113.4</code></td></tr>
+        <tr><td><code>--share-bearer</code></td><td>Require bearer token for share URL</td><td><code>--share-bearer mytoken</code></td></tr>
+        <tr><td><code>--labels</code></td><td>Metadata labels for fleet management</td><td><code>--labels env=prod,region=us</code></td></tr>
+      </tbody>
+    </table>
+
+    <h2>Use Cases</h2>
+    <ul>
+      <li><strong>Local development</strong> — Share your dev server with teammates for review</li>
+      <li><strong>Webhook testing</strong> — Receive webhook callbacks locally</li>
+      <li><strong>OAuth flows</strong> — Get a public HTTPS callback URL for OAuth testing</li>
+      <li><strong>Demo &amp; presentations</strong> — Show a client your work without deploying</li>
+      <li><strong>CI/CD integration</strong> — Run integration tests against live local code</li>
+      <li><strong>NAT/CGNAT traversal</strong> — Expose services behind NAT or CGNAT with a stable encrypted URL</li>
+    </ul>
+
+    <div class="callout">
+      <div class="callout-title">💡 Works behind CGNAT</div>
+      <p>The agent connects <em>outbound</em> over TLS (port 443). No inbound ports, no static IP, no router configuration needed. Works behind CGNAT, hotel Wi-Fi, and corporate firewalls.</p>
+    </div>
+
+    <div class="cta-box">
+      <h3>Ready to try HTTP tunnels?</h3>
+      <p>Download the agent and expose your first service.</p>
+      <a href="/docs/cli#installation" class="btn btn-primary">Install the CLI</a>
+      <a href="/docs/cli" class="btn btn-secondary" style="margin-left:.5rem">CLI Reference</a>
+    </div>
+  </main>
+</div>
+
+<nfltr-footer></nfltr-footer>
+</body>
+</html>

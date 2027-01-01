@@ -1,0 +1,36 @@
+# Planted bugs of how direct paths take a network that fails them (make
+# test-go-mutants): each brings a fault back that a session once met.
+# The addresses a peer names (direct_targets.go): one in a network this
+# machine is not in, a network's broadcast address, and any number of them.
+target-any-private | direct_targets.go | 	return inside || isPublic(a) || a.IsLoopback() // loopback: candidate's to refuse | 	return inside || true | TestDirectPrivateTargetsAreOnOurNetworks
+target-broadcast | direct_targets.go | 		if a.Is4() && n.Bits() < 31 && (a == n.Masked().Addr() || !n.Contains(a.Next())) { | 		if false { | TestDirectPrivateTargetsAreOnOurNetworks
+target-unbounded | direct_targets.go | 	if _, ok := as[a]; !ok && len(as) >= most { | 	if _, ok := as[a]; !ok && len(as) >= 1000*most { | TestDirectTargetsAMinuteAreBounded
+# A UDP socket that died (direct_socket.go): dead for good, or made again
+# without a pause.
+socket-stays-dead | direct_socket.go | 	if s.ended || s.open == nil { | 	if true { | TestDirectSocketThatDiedIsMadeAgain
+socket-no-wait | direct_socket.go | 		s.wait = min(max(2*s.wait, socketWait), socketWaitMax) | 		s.wait = 100 * time.Millisecond | TestDirectSocketThatKeepsDyingBacksOff
+# A path that dies each minute (spec/PunchAgain.tla minute-forgiven, keep-young).
+again-minute-forgiven | direct_client.go | 		if time.Since(p.punched) >= pathLasts || p.changes.Load() != p.seen { | 		if time.Since(p.punched) >= 30*time.Second || p.changes.Load() != p.seen { | TestDirectLostPathIsPunchedForAtOnce
+again-keep-young | direct_client.go | 				p.seen, p.fails, p.young = n, 0, 0 // the network's first round: its failure waits the first backoff | 				p.seen, p.fails = n, 0 | TestDirectNetChangeForgetsPathsThatDied
+again-keep-young | direct_client.go | 		if time.Since(p.punched) >= pathLasts || p.changes.Load() != p.seen { | 		if time.Since(p.punched) >= pathLasts { | TestDirectNetChangeForgetsPathsThatDied
+# A connection that looks alive and is not: moved onto unasked, moved onto
+# again each second, and the losses of all those moves counted as one.
+move-unasked | direct_client.go | 			ok := answers(q) | 			ok := true | TestDirectMoveNeedsAnAnswer
+move-on-an-old-answer | direct_word.go | 	from := time.Now().Add(q.ConnectionStats().MinRTT) | 	from := time.Now() | TestDirectMoveNeedsAnAnswer
+move-unproved-again | direct_client.go | 			pair.unproved() | 			_ = pair | TestDirectUnprovedMovesBackOff
+move-loss-stays | direct_client.go | 			s.lostAt = time.Time{} // the stream before was answered: the loss before it is over | 			_ = s | TestDirectUnprovedMovesBackOff
+# A path with a round trip over the test's bound: given up while it carries.
+move-far-unasked | direct_word.go | 	return min(max(4*rtt, carriesMin), max(carriesMax, 2*rtt)) | 	return min(max(4*rtt, carriesMin), carriesMax) | TestDirectFarPathLosesNothing
+# A path of a pair with no session: pinged for ever, or closed between two
+# transfers in a row.
+idle-stays | direct_word.go | 			_ = p.q.CloseWithError(quiclink.CodeDone, "no session") | 			_ = p.q | TestDirectIdleConnectionCloses
+idle-early | direct_word.go | 		last.Stop() // the bound is from the last session's end | 		_ = last | TestDirectIdleConnectionCloses
+# A path slower than the relay: every private address a LAN's, a sender's
+# bytes not measured.
+pick-private-lan | direct_prflx.go | 		return ip.IsLinkLocalUnicast() || !ip.IsLoopback() && slices.ContainsFunc(on, func(n netip.Prefix) bool { return n.Contains(ip) }) | 		return ip.IsLinkLocalUnicast() || ip.IsPrivate() || len(on) < 0 | TestDirectLANIsOurSubnet
+pick-tunnel-lan | direct_targets.go | 		if e.tunnel == nil || !e.tunnel(p) { | 		if true { | TestDirectLANIsOurSubnet
+pick-listed-lan | direct_targets.go | 				if isPublic(a) { | 				if false { | TestDirectListedAddressesAreNoWideLAN
+pick-reads-only | pathpick_run.go | 		c.meter.out.add(n, t) | 		_ = t | TestDirectSlowPathGoesBackToTheRelay
+# A pair kept for every peer ever dialled; the agent link past a proxy.
+pairs-kept | direct_word.go | 			delete(d.pairs, p.key) | 			_ = p | TestDirectPairsAreForgotten
+quic-past-the-proxy | connect.go | 	if err != nil || a.cfg.dialTCP != nil || grpcclient.Proxied(host, port) { | 	if _ = port; err != nil || a.cfg.dialTCP != nil { | TestAgentLinkOverAProxyIsNoQUIC

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<title>Dashboard — Operator Console For Hosted NFLTR | NFLTR</title>
+<meta name="description" content="Use the NFLTR dashboard as the operator console on nfltr.xyz: your agents, shares, usage and machines.">
+<meta name="keywords" content="operator console, fleet dashboard, web UI">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://nfltr.xyz/docs/features/dashboard">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Dashboard — Operator Console For Hosted NFLTR | NFLTR">
+<meta property="og:description" content="See which agents are up, inspect shares and usage, and manage your machines on nfltr.xyz.">
+<meta property="og:url" content="https://nfltr.xyz/docs/features/dashboard">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0d1117">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","headline":"Dashboard — Operator Console For Hosted NFLTR","description":"Use the NFLTR dashboard as the operator console on nfltr.xyz: your agents, shares, usage and machines.","url":"https://nfltr.xyz/docs/features/dashboard","publisher":{"@type":"Organization","name":"NFLTR","url":"https://nfltr.xyz"}}
+</script>
+    <link rel="stylesheet" href="/docs/doc.css">
+<script src="/docs/components.js"></script>
+</head>
+<body>
+
+<nfltr-header></nfltr-header>
+
+<div class="page-layout">
+  <nfltr-sidebar></nfltr-sidebar>
+
+  <main id="main" class="content">
+    <div class="breadcrumb"><a href="/">NFLTR</a><span>›</span><a href="/docs/">Docs</a><span>›</span>Dashboard</div>
+
+    <h1>Dashboard <span class="tag">Admin</span></h1>
+    <p>Use this page when you already know your path. On <code>nfltr.xyz</code>, the dashboard is the hosted console for your agents and machines. It opens on <strong>Home</strong>: your machines and the services they run. <strong>Machines</strong> lists every computer you added, what it serves and whether it is online; <strong>Services</strong> what your machines serve and who may use it; <strong>People</strong> who is in your organisation; <strong>Access</strong> the rules, time-limited grants, requests and groups that say who may use which service; <strong>Links</strong> the links you shared; <strong>Organisation</strong> who vouches for your machines; <strong>Usage and billing</strong> what your machines and links used this month; <strong>Problems</strong> the connections the relay refused or cut. <strong>Your account</strong> holds your settings.</p>
+    <p>Sign in with Google, then open the hosted operator console at <a href="https://nfltr.xyz/dashboard">nfltr.xyz/dashboard</a>.</p>
+    <hr>
+
+    <h2>Access</h2>
+    <p>The hosted dashboard is available at <code>/dashboard</code> after you sign in:</p>
+    <table>
+      <thead><tr><th>Surface</th><th>URL</th></tr></thead>
+      <tbody>
+        <tr><td>Hosted operator console</td><td><a href="https://nfltr.xyz/dashboard">nfltr.xyz/dashboard</a></td></tr>
+      </tbody>
+    </table>
+
+    <h2>Features</h2>
+    <div class="feature-grid">
+      <div class="feature-card">
+        <h3>📡 Services</h3>
+        <p><strong>Services</strong> lists what your machines serve, how to use each service and who may use it.</p>
+      </div>
+      <div class="feature-card">
+        <h3>🔑 Machines</h3>
+        <p>Add, list and revoke machines under <strong>Machines</strong>: each machine enrols with its own certificate. No key is copied between machines.</p>
+      </div>
+      <div class="feature-card">
+        <h3>🏷️ Machine Enrolment</h3>
+        <p>Add machines from the <strong>Machines</strong> view with a single-use enrol code. Access rules and groups live under <strong>Access</strong>.</p>
+      </div>
+    </div>
+
+    <h2>Machine Enrolment</h2>
+    <p>The <strong>Machines</strong> view's <strong>Add machines</strong> button shows a code once. An <strong>enrol code</strong> (machine name, group) is single use and valid 15 minutes; on the machine run <code>nfltr login --code-file -</code>. The API behind it (<code>POST /api/v1/dashboard/machines/codes</code>) takes a signed-in dashboard session.</p>
+    <p>Enrolment makes the machine's key on the machine (it never leaves it and is never printed) and gets a certificate naming the machine by its id; <code>nfltr http</code> and <code>nfltr up</code> present it and renew it by themselves (24 h; a machine that was off renews it when it connects again, up to 90 days later). There are no API keys: a machine presents its certificate, and a workload can instead present an OIDC token from an identity provider the relay trusts (<code>nfltr login --oidc-token &lt;file&gt;</code> enrols one). <code>nfltr status --json</code> shows the machine's id, name, group and certificate expiry.</p>
+
+    <div class="cta-box">
+      <h3>Your fleet in the browser</h3>
+      <p>Agents, machines, shares and usage live in one hosted console on nfltr.xyz.</p>
+      <a href="/dashboard" class="btn btn-primary">Open Dashboard</a>
+      <a href="/login" class="btn btn-secondary" style="margin-left:.5rem">Sign up</a>
+      <a href="/docs/guides/00-getting-started" class="btn btn-secondary" style="margin-left:.5rem">Getting Started</a>
+      <a href="/docs/cli" class="btn btn-secondary" style="margin-left:.5rem">CLI Reference →</a>
+    </div>
+  </main>
+</div>
+
+<nfltr-footer></nfltr-footer>
+</body>
+</html>

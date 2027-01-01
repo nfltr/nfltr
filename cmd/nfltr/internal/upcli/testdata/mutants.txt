@@ -1,0 +1,16 @@
+# Planted bugs of nfltr up's service keys (scripts/orgpki-mutants.sh,
+# make test-orgpki-mutants): each line "<mutant> | <file> | <exact line
+# text> | <replacement> | <test>". fresh: (relay
+# spec/enrol/CrlCarriers.tla FreshBound): the key read and the service
+# left unbounded; the key taken on a service outside organisation mode
+# (where nothing bounds it).
+fresh-key-ignored | agent.go | 					spec.Org = clockedFresh(f) | 					_ = f | TestLoadFresh
+fresh-without-org | agent.go | 			case s.Fresh != 0 && spec.Org == nil: | 			case false: | TestLoadFresh
+# identity_jwks beyond loopback over HTTPS only.
+jwks-plain-beyond-loopback | jwks.go | 	if !loopbackHost(addr) { | 	if false { | TestLoadIdentityServesJWKS
+# A new directory ends the inbox's transfers as off does: their senders hear
+# "switched off" of an inbox that is on.
+inbox-moved-says-off | inbox.go | 		in.stop(nil) | 		in.stop(ErrInboxOff) | TestInboxEntry
+inbox-off-unsaid | inbox.go | 		in.stop(ErrInboxOff) | 		in.stop(nil) | TestInboxEntry
+inbox-stop-no-drain | up.go | 			in.Identity.Drain = opts.Drain // its transfers get their last word at its stop | 			_ = opts.Drain | TestInboxEntry
+inbox-change-at-the-start-unseen | inbox.go | func watchInbox(ctx context.Context, last string, hup chan<- os.Signal) { | func watchInbox(ctx context.Context, last string, hup chan<- os.Signal) { last = cliconfig.InboxDir() | TestWatchInboxSeesAChangeWhileItStarts

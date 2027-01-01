@@ -1,0 +1,25 @@
+# Planted bugs of the nf1 transport (scripts/go-mutants.sh
+# client/nf1/testdata/mutants.txt, make test-go-mutants, in make ci): each
+# line "<mutant> | <file> | <exact line text> | <replacement> | <test>".
+# Model: spec/proverif/cap_address.pv (BIND:cap.kind, hint-unbound's u1
+# variant): a client acts on u1 only for a datagram dial, so a relay cannot
+# make a stream client speak to a datagram service or the reverse.
+kind-unchecked | nf1.go | 	if hasHint(hints, HintDatagram) != datagram { | 	if false { | TestNF1ModelBindings
+# Model: a client
+# that cannot frame its session for direct paths refuses an a1 answer.
+anon-unframed | nf1.go | 	if Anonymous(hints) { // no framing here: the session could never leave the relay | 	if false { | TestAnonymousHint
+anon-early | early.go | 		if Anonymous(hints) { | 		if false { | TestAnonymousEarly
+# nfltr-pipe defect 3 (pipe docs/reliability.md): a session reset before
+# the verdict read as the secret refused (exit 10, not the reset's 6).
+reset-is-refusal | nf1.go | 	if _, err := io.ReadFull(tc, v[:]); err != nil && err != io.EOF { | 	if _, err := io.ReadFull(tc, v[:]); false { | TestResetBeforeVerdictIsNotARefusal
+# An early session's end hidden behind the embedded net.Conn: Close sent no
+# FIN (a relayed listener's CloseWriteSync read the whole close as a reset,
+# link's truthful end acknowledgement), Reset was a clean close.
+early-no-fin | early.go | 	if s, ok := a.Conn.(sessionEnd); ok { // a link session: its FIN, then the far end's ENDACK | 	if s, ok := a.Conn.(sessionEnd); false && ok { | TestAnswerConnPassesTheSessionsEnd
+early-reset-closes | early.go | 	if s, ok := a.Conn.(sessionEnd); ok { // a link session: the peer reads a reset | 	if s, ok := a.Conn.(sessionEnd); false && ok { | TestAnswerConnPassesTheSessionsEnd
+early-closewrite-hidden | early.go | 	if s, ok := a.Conn.(sessionEnd); ok { // a link session: its FIN | 	if s, ok := a.Conn.(sessionEnd); false && ok { | TestAnswerConnPassesTheSessionsEnd
+# A session's first bytes behind its proof (spec/FirstWords.tla): a listener that admits any proof hands the service a refused session's.
+first-unchecked | nf1.go | 	if err := capaddr.Admit(l.addr.Secret, exp, proof[:]); err != nil { | 	if err := capaddr.Admit(l.addr.Secret, exp, proof[:]); false { | TestAdmitDropsWhatIsBehindARefusedProof
+# Model: spec/FirstWords.tla (answer-unchecked, frames-offered): the proof goes behind an answer that failed its check, or the session is framed though the signed answer and the TLS disagree.
+answer-unchecked | early.go | 				a.err = a.check(a.hints) | 				_ = a.check(a.hints) | TestOfferedFramingAndTheProof
+frames-offered | nf1.go | 	if framed != (tc.ConnectionState().NegotiatedProtocol == ALPNFramed) { | 	if framed = tc.ConnectionState().NegotiatedProtocol == ALPNFramed; false { | TestOfferedFramingAndTheProof

@@ -1,0 +1,56 @@
+[
+  {
+    "name": "db/pg",
+    "local": "pg.db.acme.nfltr.internal",
+    "service": "pg",
+    "group": "db",
+    "kind": "tcp",
+    "e2ee": "e2ee",
+    "direct": "on",
+    "instances": [
+      {
+        "machine": "web-1",
+        "agent_id": "m1-db",
+        "down": false
+      },
+      {
+        "machine": "web-2",
+        "agent_id": "m2-db",
+        "down": true
+      }
+    ]
+  },
+  {
+    "name": "m3-worker",
+    "service": "",
+    "instances": [
+      {
+        "agent_id": "m3-worker",
+        "down": false
+      }
+    ]
+  },
+  {
+    "name": "m4-old",
+    "service": "",
+    "instances": [
+      {
+        "agent_id": "m4-old",
+        "down": false
+      }
+    ]
+  },
+  {
+    "name": "web-1/admin",
+    "local": "admin.web-1.acme.nfltr.internal",
+    "service": "admin",
+    "kind": "http",
+    "instances": [
+      {
+        "machine": "web-1",
+        "agent_id": "m1-db",
+        "down": false
+      }
+    ]
+  }
+]

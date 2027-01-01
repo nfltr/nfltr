@@ -1,0 +1,15 @@
+# frontend/http: what an agent's response frames may make the proxy do (scripts/go-mutants.sh, make test-go-mutants).
+bad-status-written | proxy.go | func validStatus(code int32) bool { return code >= minStatus && code <= maxStatus } | func validStatus(code int32) bool { return code != 0 } | TestHostileProxyAgentStatusCode
+late-cancels-unbounded | late_cancel.go | 		if len(owed) < lateCancelsPerAgent { | 		if len(owed) < 1<<20 { | TestLateCancelsBounded
+late-cancel-any-id | late_cancel.go | 	if len(transactionID) > maxTransactionID { | 	if len(transactionID) > maxTransactionID+1 { | TestLateCancelsBounded
+# hop_headers.go: the visitor's headers at the relay's edge, and a service's on the way back.
+hop-headers-kept | hop_headers.go | 		stripHopByHopHeaders(r.Header) | 		_ = r.Header | TestAShareOfOneServiceReachesNoOther
+visitors-service-kept | hop_headers.go | 		r.Header.Del(agentservices.RequestHeader) | 		_ = agentservices.RequestHeader | TestTheEdgeDropsAVisitorsCopiesOfTheRelaysHeaders
+underscores-kept | hop_headers.go | 			if strings.Contains(k, "_") && relaySets(strings.ReplaceAll(k, "_", "-")) { | 			if false && relaySets(strings.ReplaceAll(k, "_", "-")) { | TestTheEdgeDropsAVisitorsCopiesOfTheRelaysHeaders
+own-underscores-dropped | hop_headers.go | 			if strings.Contains(k, "_") && relaySets(strings.ReplaceAll(k, "_", "-")) { | 			if strings.Contains(k, "_") { | TestTheEdgeDropsAVisitorsCopiesOfTheRelaysHeaders
+proxy-sign-named-away | hop_headers.go | 			if sf = textproto.CanonicalMIMEHeaderKey(textproto.TrimString(sf)); sf != "" && !slices.Contains(clientProxyHeaders, sf) { | 			if sf = textproto.CanonicalMIMEHeaderKey(textproto.TrimString(sf)); sf != "" && !slices.Contains(clientProxyHeaders, "") { | TestAForwardingHeaderNamedInConnectionStays
+service-connection-kept | hop_headers.go | 	stripHopByHopHeaders(h) | 	_ = h | TestAServicesConnectionNamesNoHeaderOfTheRelays
+upgrade-connection-kept | agent_http_link.go | 				stripHopByHopHeaders(resp.Header) // ReverseProxy passes a 101's Connection on as it came | 				_ = resp.Header | TestAServicesConnectionNamesNoHeaderOfTheRelays
+# proxy.go, proxy_upgrade.go: a response whose first chunk is its last ends.
+first-chunk-mark-lost | proxy.go | 			heads := chunking.CopyHeaders(data.Response.Headers) | 			heads := data.Response.Headers | TestProxyFirstChunkMarkedLastEndsTheResponse
+upgrade-first-chunk-goes-on | proxy_upgrade.go | 	if chunking.IsLastChunk(first.Response.Headers) { | 	if false && chunking.IsLastChunk(first.Response.Headers) { | TestProxyFirstChunkMarkedLastEndsTheResponse

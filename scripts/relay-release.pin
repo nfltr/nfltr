@@ -1,0 +1,9 @@
+# The released nfltr-relay that nfltr's tests and scripts run (nfltr does not
+# build it: the relay server is closed). One place: scripts/fetch-relay.sh reads
+# it, internal/platform/nfltrtestbin runs that script. A round bumps it with
+# scripts/fetch-relay.sh --bump <version> (writes this file from the
+# release's SHA256SUMS; the sums below are then the pin, not the bucket's).
+version v2.1.160
+21ac17d46f35760a6eb37f2132a2a4c495e0dca6590864779e43e02dfcbc39ff  nfltr-relay-linux-amd64
+d886dfbada223b35cd571a268a55bf63ce169064ec14bcb8bac1ae44134241fe  nfltr-relay-linux-arm64
+4c8ba03478ce3e0c6402fca7ac1dff87d2e40a1267160021f1e7ace1e9d7c8ba  nfltr-relay-darwin-arm64
