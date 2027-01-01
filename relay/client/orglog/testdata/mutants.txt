@@ -1,0 +1,238 @@
+# Planted bugs of orglog (scripts/go-mutants.sh client/orglog/testdata/mutants.txt, make test-go-mutants):
+# each line "<mutant> | <file> | <exact line text> | <replacement> | <test>". Lines of one
+# mutant are applied together; the test must then fail. Models: spec/rootheld/MemberLog.tla
+# (its mutants of the same names) and spec/proverif/rootheld.pv (issuer-member).
+issuer-member | state.go | 	if !ok || s.Removed[e.By] { | 	if s.Removed[e.By] { | TestUnboundSignerAdmitsNothing
+issuer-member | state.go | 	if !verified[e.id] { | 	if ok && !verified[e.id] { | TestUnboundSignerAdmitsNothing
+issuer-member | state.go | 	rootOrAdmin := root || admin | 	rootOrAdmin := root || admin || !ok | TestUnboundSignerAdmitsNothing
+join-twice | state.go | 		} else if o.used { | 		} else if false { | TestAuthority
+old-root-signs | keys.go | 	s.Root, s.keys[id], s.roots[id] = id, p, true | 	s.keys[id], s.roots[id] = p, true | TestRotate
+old-root-signs | keys.go | 	s.Removed[old] = true |  | TestRotate
+rotate-not-retroactive | keys.go | 	s.RootChange = KeyChange{N: e.N, At: e.At, Old: old, New: id, By: e.signers(), Cert: cert} | 	s.RootChange = KeyChange{N: e.N, At: e.At, Old: old, New: id, By: e.signers(), Cert: cert}; if true { return nil, nil } | TestOldRootForkRefused
+admin-delegates | state.go | 		if !root { // an admin never delegates | 		if !rootOrAdmin { | TestAuthority
+undelegate-ignored | state.go | 		delete(s.Admins, b.Key)                 // undelegated |  | TestRevokedForkRefused
+undelegate-ignored | state.go | 		s.Undelegated[b.Key] = true             // undelegated: never an admin again |  | TestRevokedForkRefused
+undelegate-ignored | state.go | 		return []revocation{{b.Key, e.id}}, nil // undelegated: on every branch | 		return nil, nil | TestRevokedForkRefused
+undelegate-ignored | state.go | 			s.Undelegated[b.Key] = true |  | TestRevokedForkRefused
+undelegate-ignored | state.go | 			delete(s.Admins, b.Key) // undelegated on any branch |  | TestRevokedForkRefused
+revoke-not-retroactive | log.go | 			refused := final && !res.kept[e.id] && !l.inForce(res, e) && !l.notRevoked(e, revoked) // AGAIN: a copy of what stands says nothing new | 			refused := false && final | TestRevokedForkRefused
+redeem-after-expiry | log.go | 		if o := l.result().state.oneShots[e.By]; o != nil && !now.Before(o.expires) { | 		if o := l.result().state.oneShots[e.By]; false && o != nil { | TestRedeemAfterExpiry
+copy-unchecked | log.go | 		if err := e.Verify(pub); err != nil { // BIND: a line is kept only when its signature verifies | 		if err := error(nil); err != nil && pub != nil { | TestBadSignatureCopyDoesNotBlockTheEntry
+unknown-signer-waits | log.go | 			case errors.Is(err, ErrSigner): | 			case false: | TestUnknownSignersLineIsNotKept
+lowest-id-choice | log.go | 		next[e.Prev] = append(next[e.Prev], e) | 		next[e.Prev] = append(next[e.Prev], e); slices.SortFunc(next[e.Prev], func(a, b *Entry) int { return compare(a.id, b.id) }) | TestSecondUseOfAnInviteDropsTheLogAfterIt
+later-sibling-chosen | log.go | 		next[e.Prev] = append(next[e.Prev], e) | 		next[e.Prev] = append([]*Entry{e}, next[e.Prev]...) | TestForkChoice
+peers-entry-chosen | log.go | 	if sequenced { | 	if true { | TestPeersEntryOnTheHeadIsHeldNotChosen
+fork-unreported | log.go | 		if on := res.chain[e.N-1]; on != e && res.chain[e.N-2].id == e.Prev { | 		if on := res.chain[e.N-1]; on == nil { | TestForkChoice
+file-forgets-peers | log.go | 	if p := l.Peers(); len(p) > 0 { | 	if p := l.Peers(); len(p) > 99 { | TestFileKeepsTheChainAndThePeersEntries
+file-adopts-peers | log.go | 		return lines[:i], lines[i+1:] | 		return append(lines[:i], lines[i+1:]...), nil | TestFileKeepsTheChainAndThePeersEntries
+rm-in-copy-only | log.go | 	l.removeEverywhere(st, res) |  | TestRemovalFromAnyBranch
+append-no-cas | log.go | 	if e.Prev != head || e.N != n+1 { | 	if e.N != n+1 { | TestChain
+no-n-check | state.go | 	} else if e.Op == OpGenesis || e.Prev != parent || e.N != n+1 || e.Org != s.Org { | 	} else if e.Op == OpGenesis || e.Prev != parent || e.Org != s.Org { | TestChain
+no-canonical | entry.go | 	if b, err := encode(&e); err != nil || !bytes.Equal(b, line) { | 	if false { | TestChain
+code-any-groups | codescope.go | 		if !a.anyGroup && !slices.Contains(a.groups, g) { | 		if !a.anyGroup && !slices.Contains(a.groups, g) && g == "" { | TestAuthority
+removed-person-returns | state.go | 	if s.RemovedPersons[email] { | 	if false { | TestPersonRemovalFromAnyBranch
+cp-any-signer | checkpoint.go | 	if _, admin := st.Admins[c.By]; c.By != st.Root && !admin { | 	if false { | TestCheckpointSigners
+cp-off-chain | log.go | 	l.order = chain |  | TestCheckpointHeadOnChain
+cp-head-invalid | checkpoint.go | 	if !res.valid[h.id] && !res.passed[h.id] { // PASTREFUSED: a refused entry on the way is passed over, by this holder alone | 	if false { | TestCheckpointNamesAHeldHead
+cp-revoked-signer | checkpoint.go | 		if res.valid[r] { | 		if false { | TestCheckpointSigners
+cp-life-uncapped | checkpoint.go | 	if c.Life <= 0 || c.Life > int64(MaxCheckpointLife/time.Second) { | 	if c.Life <= 0 { | TestCheckpointCanonical
+# Approver keys (nfltr spec/phoneapprove Enrol, Remove,
+# RemovedBound).
+approver-key-removal-ignored | state.go | 		delete(s.ApproverKeys, b.Key) | 		_ = b.Key | TestApproverKeyEnrolAndRemove
+approver-key-removal-ignored | state.go | 			delete(s.ApproverKeys, b.Key) | 			_ = b.Key | TestApproverKeyRemovedOnABranch
+approver-key-removal-one-branch | log.go | 		if !res.valid[e.id] && !l.contested(res, e) { | 		if !res.valid[e.id] || e.Op == OpApproverKeyRemove { | TestApproverKeyRemovedOnABranch
+approver-key-outlives-person | state.go | 	if !ok || s.RemovedPersons[k.Person] { // a removed key is deleted (apply, removeEverywhere) | 	if !ok { | TestApproverKeyEnrolAndRemove
+approver-key-any-signer | state.go | 		case !root: | 		case false: | TestApproverKeyEnrolAndRemove
+# Pairing (relay-core spec/PairQr.tla, its mutants of the same names; rejoin is
+# KeyOnce through addMachine's fresh, shared with every add: TestPairKeyOnce;
+# any-key has no Go form: the log verifies an act only under a key it binds).
+default-groups | pair.go | 	if err := s.addMachine(e, a.Key, b.Machine, a.Person, nil, nil, nil); err != nil { // KeyOnce; OwnGroupOnly: no group; no power: the act names none | 	if err := s.addMachine(e, a.Key, b.Machine, a.Person, s.Machines[e.By].Groups, nil, nil); err != nil { | TestPairAdmitsOwnGroupOnly
+passkey-pairs | pair.go | 	case !k.App(): | 	case false: | TestPairGrantBindsOwner
+person-from-act | pair.go | 	case k.Person != person: | 	case false: | TestPairGrantBindsOwner
+claim-admits | pair.go | 	if !verifyPairAct(pub, a, b.Sig) { // ApprovedOnly | 	if !verifyPairAct(pub, a, b.Sig) && pub == nil { | TestPairApprovedOnly
+replay | pair.go | 	if s.pairSids[a.Sid] { // SingleUse | 	if false { | TestPairSingleUse
+no-expiry | log.go | 	if e.Op == OpPair { | 	if false { | TestPairExpiredNeverEnrols
+removed-key | state.go | 		delete(s.ApproverKeys, b.Key) |  | TestPairRemovedNeverEnrols
+resign-removed | state.go | 		delete(s.ApproverKeys, b.Key) |  | TestPairResignLive
+sponsor-ignored | state.go | 	if !ok || s.Removed[key] || s.RemovedPersons[m.Person] || !s.sponsored(m) { | 	if !ok || s.Removed[key] || s.RemovedPersons[m.Person] { | TestPairRevokeEnds
+unsponsored-signs | state.go | 	if m, mine := s.Machines[e.By]; mine && !s.sponsored(m) { | 	if m, mine := s.Machines[e.By]; mine && m.Key == "" { | TestPairRevokeEnds
+replace-early | pair.go | 		if ms := s.OnlySponsor(key); len(ms) > 0 { | 		if ms := s.OnlySponsor(key); false { | TestPairReplaceNoOutage
+entry-any-size | entry.go | 	if len(line) > MaxEntrySize { // CAP: a line is bounded before it is decoded | 	if false { | TestEntryLongerThanTheCapIsRefused
+cp-never-ahead | checkpoint.go | 	return c.Time().After(now.Add(MaxCheckpointAhead)) // AHEAD: a checkpoint is dated no later than its holder's clock | 	return false | TestCheckpointAheadOfAClock
+trust-any-root | log.go | 	return l.trust == "" || st.roots[l.trust] // TIED: a chain is used only when the trusted root is a root of it | 	return true | TestTrustRootTiesTheChainToItsHoldersRoot
+append-unties | log.go | 	c.scratch, c.trust, c.named = true, l.trust, l.named | 	c.scratch, c.named = true, l.named | TestTrustRootTiesTheChainToItsHoldersRoot
+held-removed-admits | log.go | 			l.removeEverywhere(st, res) |  | TestHeldStatesAreEveryBranchsEnd
+# A rotation's record, checked alone (record.go; spec/proverif/partnerroot.pv
+# rotate-by-root, gid-unbound; spec/partnerroot/PartnerRoot.tla VouchedOnly,
+# mutant old-root-vouches; Converges, mutant chain-step-only).
+record-rotate-by-root | keys.go | 	if !slices.Contains(s.Recovery, e.By) { | 	if false { | TestRecordOnlyTheRecoveryKeyRotates
+record-gid-unbound | record.go | 	if e.Org != org { // BIND:pr.rotgid | 	if false { | TestRecordOnlyTheRecoveryKeyRotates
+record-rotate-unsigned | record.go | 	if err := e.Verify(s.keys[e.By]); err != nil { | 	if err := error(nil); err != nil { | TestRecordOnlyTheRecoveryKeyRotates
+record-root-is-genesis-key | keys.go | 	if s.fresh(id) != nil || slices.Contains(s.Recovery, id) { | 	if false { | TestRecordOnlyTheRecoveryKeyRotates
+record-oldest-rotation | record.go | 		if e.V != 1 || e.N <= root.N { | 		if e.V != 1 || root.N != 0 { | TestRecordNamesTheRootAndItsPosition
+# A join code's scope (spec/codescope/CodeScope.tla, its mutants of the same names less
+# the code- prefix; the issuer's are org/orgpki's list).
+code-name-from-request | codescope.go | 	if !MatchName(o.names, name) { | 	if false { | TestCodeScopeOnly
+code-may-follows-person | state.go | 		if err := s.addMachine(e, b.Key, b.Machine, o.person, o.groups, o.may, np); err != nil { | 		if err := s.addMachine(e, b.Key, b.Machine, o.person, o.groups, Powers(), np); err != nil { | TestCodeScopeOnly
+code-make-unchecked | codescope.go | 	return a.within(b.Person, b.Groups, b.May) // BIND:cs.within | 	return a.within(b.Person, nil, nil) | TestCodeNoWideCode
+code-other-person | codescope.go | 	if person != a.person { | 	if false { | TestCodeNoWideCode
+code-power-unchecked | codescope.go | 		if !slices.Contains(a.may, p) { | 		if false && p == "" { | TestCodeNoWideCode
+code-act-follows-person | codescope.go | 	if !slices.Contains(a.may, MayEnrol) { | 	if false { | TestCodeNoWideCode
+code-check-at-make-only | codescope.go | 	if err := s.covers(o); err != nil { | 	if err := s.covers(o); false && err != nil { | TestCodeNoEscalation
+code-count-ignored | codescope.go | 	if o.spent >= o.uses { | 	if false { | TestCodeUseBound
+code-life-uncapped | codescope.go | 	if t.Sub(now) > MaxCodeLife { // LIFE: a code lives at most MaxCodeLife | 	if false && t.Sub(now) > MaxCodeLife { | TestCodeNoLateUse
+code-cancel-ignored | codescope.go | 		o.cancelled = true | 		_ = o | TestCodeCancel
+code-cancel-any-signer | state.go | 		if !rootOrAdmin && e.By != o.by { | 		if false { | TestCodeCancel
+code-cancel-one-branch | state.go | 			s.cancelCode(b.Code) // cancelled on any branch | 			_ = b.Code | TestCodeCancelOnALosingBranch
+code-stop-on-chain-only | log.go | 			if err := st.stopped(o); err != nil { | 			if err := st.stopped(o); false && err != nil { | TestCodeMakerGone
+code-maker-gone-ignored | codescope.go | 	if s.Removed[o.by] || o.byAdmin && s.Undelegated[o.by] { // CodeScope.tla gone | 	if false { | TestCodeMakerGone
+code-unrecorded | state.go | 		m.Code = o.entry // listed under its code |  | TestCodeListed
+code-name-unsigned | codescope.go | 	if !MatchName(o.names, name) { | 	if false { | TestCodeScopeModelBindings
+# A machine-add and an invite name the powers; absent is none (AddMachine; TLA+ absent-is-all, add-unchecked).
+code-absent-is-all | state.go | 	s.Machines[id] = Machine{Key: id, Machine: name, Person: person, Groups: slices.Clone(groups), May: slices.Clone(may), Entry: e.id} // NAMED: absent is none, never a default | 	if len(may) == 0 { may = Powers() }; s.Machines[id] = Machine{Key: id, Machine: name, Person: person, Groups: slices.Clone(groups), May: slices.Clone(may), Entry: e.id} | TestAddedMachineHoldsWhatItsEntryNames
+code-absent-is-all-signs | state.go | 	s.Machines[id] = Machine{Key: id, Machine: name, Person: person, Groups: slices.Clone(groups), May: slices.Clone(may), Entry: e.id} // NAMED: absent is none, never a default | 	if len(may) == 0 { may = Powers() }; s.Machines[id] = Machine{Key: id, Machine: name, Person: person, Groups: slices.Clone(groups), May: slices.Clone(may), Entry: e.id} | TestAddedMachineOfNoPowerSignsNothing
+code-absent-is-all-writes | state.go | 	s.Machines[id] = Machine{Key: id, Machine: name, Person: person, Groups: slices.Clone(groups), May: slices.Clone(may), Entry: e.id} // NAMED: absent is none, never a default | 	if len(may) == 0 { may = Powers() }; s.Machines[id] = Machine{Key: id, Machine: name, Person: person, Groups: slices.Clone(groups), May: slices.Clone(may), Entry: e.id} | TestOldFormsGiveAnAddedMachineNothingToWrite
+code-add-unchecked | codescope.go | 	if len(may) == 0 || by == s.Root { | 	if true { | TestAddedPowersAreItsSigners
+code-add-any-word | codescope.go | 	if err := checkPowers(may); err != nil { | 	if err := checkPowers(may); false { | TestAddedPowersAreItsSigners
+code-remove-follows-person | codescope.go | 	if !own.Can(MayManageOwn) && !own.Can(MayAdmin) { // OWN: a power the signer's entry names | 	if false { | TestCodeRemovesWithinCode
+code-remove-any-person | codescope.go | 	if !mine || own.Person != m.Person { | 	if !mine { | TestCodeRemovesWithinCode
+code-remove-not-itself | codescope.go | 	if _, admin := s.Admins[by]; admin || by == s.Root || by == m.Key { | 	if _, admin := s.Admins[by]; admin || by == s.Root { | TestCodeRemovesWithinCode
+# The entries a log holds from before codes named names (codescope.go, OLD ENTRIES; TLA+ old-code-enrols, old-code-gives-powers).
+old-code-unread | entry.go | 		if e.old = e.V == 1 && e.Op == OpCode && isOldCode(e.Body); !e.old { | 		if e.old = e.V == 1 && e.Op == OpCode && len(e.Body) == 0; !e.old { | TestOldOrganisationReads
+old-code-any-form | entry.go | 		if e.old = e.V == 1 && e.Op == OpCode && isOldCode(e.Body); !e.old { | 		if e.old = e.V == 1 && e.Op == OpCode; !e.old { | TestOldCodeFormIsExact
+old-code-not-canonical | codescope.go | 	return err == nil && bytes.Equal(b, body) | 	return err == nil && len(b) > 0 | TestOldCodeFormIsExact
+old-code-written | log.go | 	if e.old { // READONLY: OLD ENTRIES are read, the sequencer appends no such code | 	if false { | TestOldCodeIsReadNotWritten
+old-code-any-maker | state.go | 		if why := check(e.By, &b); why != "" { | 		if why := check(e.By, &b); why != "" && !e.old { | TestOldCodeIsReadNotWritten
+old-code-needs-enrol | state.go | 			check, b.Names = s.checkOldCode, []string{"*"} // it named no name and no power | 			b.Names = []string{"*"} | TestOldOrganisationReads
+old-code-gives-powers | state.go | 			check, b.Names = s.checkOldCode, []string{"*"} // it named no name and no power | 			check, b.Names, b.May = s.checkOldCode, []string{"*"}, Powers() | TestOldOrganisationReads
+old-code-after-new | codescope.go | 		if o.op == OpCode && !o.old { | 		if false && o.old { | TestOldCodeIsReadNotWritten
+old-remove-after-new | codescope.go | 	return mine && own.Person == m.Person && !s.namesNames() && !s.strict() | 	return mine && own.Person == m.Person | TestOldRemovalEndsAtTheFirstNewCode
+old-remove-any-person | codescope.go | 	return mine && own.Person == m.Person && !s.namesNames() && !s.strict() | 	return mine && own.Key != "" && !s.namesNames() | TestOldRemovalReads
+old-remove-unread | state.go | 			if !s.oldRemove(e.By, m) { | 			if true { | TestOldRemovalReads
+old-remove-written | log.go | 			if why := st.checkRemove(e.By, m); why != "" { | 			if why := st.checkRemove(e.By, m); false { | TestOldRemovalIsNotSequenced
+old-remove-on-any-branch | log.go | 				res.oldRemoves[e.id] = true | 				_ = res | TestOldRemovalOnAnotherBranchDeniesNothing
+old-remove-peer-denies | log.go | 				res.oldRemoves[e.id] = true | 				_ = res | TestOldRemovalFromAPeerDeniesNothing
+old-remove-from-a-peer | log.go | 	if sequenced { | 	if true { | TestOldRemovalFromAPeerDeniesNothing
+old-code-redeem-unread | codescope.go | 	if err := s.stopped(o); err != nil && (err.Why != CodeOld || s.strict()) { // OLD ENTRIES: an old code's redeem in the chain is history, also after its maker went; none follows the strict rules (strict.go) | 	if err := s.stopped(o); err != nil { | TestOldCodeOutlivesItsMakerOnlyInTheChain
+old-code-enrols | codescope.go | 	if o.old { // CodeScope.tla NoOldUse | 	if false { | TestOldCodeEnrolsNoMachine
+old-code-joins-unwarned | codescope.go | 	if o := s.oneShots[key]; o.old { // read in the chain, taken no more | 	if false { o := s.oneShots[key] | TestOldCodeEnrolsNoMachine
+# When an invite or a code ends (spec/rootheld/OneShotUse.tla, its mutants of the same names
+# less the oneshot- prefix).
+oneshot-cancel-ignored | oneshot.go | 	if o.cancelled { | 	if false { | TestOneShotCancelled
+oneshot-maker-gone-ignored | oneshot.go | 	if !admin || s.Removed[o.by] || s.Undelegated[o.by] || s.RemovedPersons[a.Person] { // MAKER: an invite ends with its maker's authority | 	if _ = a; false && !admin { | TestOneShotMakerGone
+oneshot-stop-on-chain-only | log.go | 			if err := st.stoppedInvite(o); err != nil { | 			if err := st.stoppedInvite(o); false && err != nil { | TestOneShotCancelled
+oneshot-expiry-at-append-only | state.go | 		if err := s.checkDates(o, e.at); err != nil { | 		if err := s.checkDates(o, e.at); false && err != nil { | TestOneShotDated
+oneshot-own-date-only | oneshot.go | 	case lapsed(late, o.expires): // SINCE: a use dated back behind a later entry | 	case false: | TestOneShotDated
+oneshot-since-date-only | oneshot.go | 	case lapsed(at, o.expires): // OWN: the use's own date | 	case false: | TestOneShotDated
+oneshot-dates-before-the-key | oneshot.go | 	switch late := s.latestSince(o.n); { | 	switch late := s.latestSince(0); { | TestWrongDateStopsNoLaterKey
+oneshot-no-allowance | oneshot.go | func lapsed(date, expires time.Time) bool { return !date.Before(expires.Add(MaxEntryAhead)) } | func lapsed(date, expires time.Time) bool { return !date.Before(expires) } | TestOneShotDated
+oneshot-ahead-taken | oneshot.go | 	if e.at.After(now.Add(MaxEntryAhead)) { // AHEAD: the sequencer's half of the date rule | 	if false { | TestAppendRefusesADateAhead
+oneshot-invite-life-uncapped | log.go | 	if e.Op == OpCode || e.Op == OpInvite { | 	if e.Op == OpCode { | TestInviteLifeIsCapped
+pair-date-ignored | pair.go | 	} else if lapsed(e.at, end) { // the carrier's date; the sequencer's clock is checkPairExp's | 	} else if false && lapsed(e.at, end) { | TestPairDated
+cp-number-any | checkpoint.go | 	if c.Rules < 0 || c.Rules > MaxNumber || c.Version < 0 || c.Version > MaxNumber { | 	if false { | TestCheckpointNumbers
+cp-number-uncapped | checkpoint.go | 	newest = Numbers{Rules: min(newest.Rules, MaxNumber), Version: min(newest.Version, MaxNumber)} |  | TestCheckpointNumbers
+cp-old-form-unsaid | checkpoint.go | 		return nil, ErrOldCheckpoint | 		return nil, ErrCheckpoint | TestCheckpointNumbers
+# Two of the three keys change the third (spec/rootheld/RecoveryKeys.tla), and an entry of
+# a later kind (spec/rootheld/LaterKind.tla).
+one-key-rotates | keys.go | 	case co == "" && s.Joint: // TWO: one key replaces no root | 	case false: | TestOneRecoveryKey
+rule-not-kept | keys.go | 		s.Joint, s.rootBy = true, "" // SWITCH: from here on no one key replaces the root | 		s.rootBy = "" | TestOneRecoveryKey
+root-replaces-alone | keys.go | 	if e.co.Cosigner != stay { // STAYS: the root alone, or with the key that goes, replaces none | 	if false { | TestTwoKeysChangeTheThird
+own-hand-counts | keys.go | 	if stay == s.rootBy { // HAND: that key made this root alone, so the two are one hand | 	if false { | TestRootOneKeyMadeIsItsHand
+replaced-key-signs | keys.go | 	s.Removed[old] = true // REPLACED: it signs nothing after this, on no branch |  | TestReplacedKeySignsNothing
+replaced-key-signs | keys.go | 	s.RecoveryChange[at] = KeyChange{N: e.N, At: e.At, Old: old, New: id, By: e.signers(), Cert: cert} | 	s.RecoveryChange[at] = KeyChange{N: e.N, At: e.At, Old: old, New: id, By: e.signers(), Cert: cert}; if true { return nil, nil } | TestReplacedKeySignsNothing
+replaced-key-signs | keys.go | 	s.Recovery[at], s.keys[id] = id, pub | 	s.Recovery, s.keys[id] = append(s.Recovery, id), pub | TestReplacedKeySignsNothing
+last-change-stands | keys.go | 		if !e.changesKey() || own[id] == nil || l.inForce(res, e) || l.besideStanding(res, e) { // FIRST: the first a holder took stands | 		if !e.changesKey() || own[id] == nil { | TestCheckpointMovesNoKeyChange
+cosign-unchecked | log.go | 			if err := e.VerifyCosign(l.keys[co]); err != nil { // BOTH: and only when both do | 			if err := error(nil); err != nil { | TestBothSignaturesAreChecked
+replaced-root-revokes | log.go | 			if !final && l.notRevoked(e, stood) { // VOID: what a replaced key signs revokes nobody | 			if !final { | TestOldRootRevokesNobody
+checkpoint-beside-a-key-change | checkpoint.go | 	if l.besideStanding(res, h) { // STANDS: whoever signed it, its chain is not the one the holder's key changes are on | 	if false { | TestCheckpointMovesNoKeyChange
+mark-ignored | entry.go | 		if !crit { // MARK: the mark decides, never the kind | 		if !crit && e.N == 0 { | TestLaterKindIsPassedOver
+known-kind-passed | entry.go | 			if slices.Contains(alwaysCritical, e.Op) { | 			if slices.Contains(alwaysCritical, "") { | TestKnownKindIsAlwaysCritical
+newer-passed | log.go | 			if stops[c.id] { // UNKNOWN: nothing beside it is taken in its place | 			if false { | TestCriticalLaterKindStops
+anyone-stops | state.go | 		if !rootOrAdmin && !slices.Contains(s.Recovery, e.By) { // STOPS: nobody else stops a holder with a made-up kind | 		if false { | TestCriticalLaterKindStops
+anyone-is-passed | state.go | 		if !rootOrAdmin { // PASSED: whatever it says, its signer is one of these | 		if false { | TestLaterKindIsPassedOver
+# An entry handed without its prefix, and a standing change's way.
+place-on-arrival | log.go | 		if l.seq[e.Prev] || e.id == l.org { // PLACE: an entry without its prefix has no place yet | 		if true { | TestEntryWithoutItsPrefixTakesNoPlace
+early-forgotten | log.go | 		l.early[e.Prev] = append(l.early[e.Prev], e.id) |  | TestChainHandedBackwards
+early-not-kept | log.go | 	for _, p := range slices.Sorted(maps.Keys(l.early)) { | 	for _, p := range slices.Sorted(maps.Keys(map[string]bool{})) { | TestEntryWithoutItsPrefixTakesNoPlace
+early-lost-at-checkpoint | log.go | 		l.placeOn(id) | 		_ = id | TestCheckpointPlacesWhatWaited
+standing-off-chain | log.go | 		if i := slices.IndexFunc(next[e.id], func(c *Entry) bool { return way[c.id] }); i >= 0 { // ONCHAIN: a key change that stands is in force, whatever came before it | 		if i := slices.IndexFunc(next[e.id], func(c *Entry) bool { return way[c.id] }); false { | TestStandingChangeIsOnTheChain
+standing-way-revoked | log.go | 			refused := final && !res.kept[e.id] && !l.inForce(res, e) && !l.notRevoked(e, revoked) // AGAIN: a copy of what stands says nothing new | 			refused := final && !l.notRevoked(e, revoked) | TestStandingChangeIsOnTheChain
+later-field-refused | entry.go | 		if e.V == 2 { // LATER: critical, so whatever this release cannot read in it stops the log | 		if false { | TestLaterFieldOfAKeyChangeStops
+second-form-one-signer | keys.go | 	case co == "" && e.V == 2: | 	case false: | TestSecondFormNeedsTheSecondSigner
+root-cert-unsigned | keys.go | 	if !slices.ContainsFunc(e.signers(), func(id string) bool { | 	if len(der) == 0 || false && !slices.ContainsFunc(e.signers(), func(id string) bool { | TestRotateCarriesTheRootsCertificate
+root-cert-ended | keys.go | 	if !e.at.Before(c.NotAfter) { // ENDED: a machine would refuse it from the start | 	if false { | TestRotateCarriesTheRootsCertificate
+root-cert-no-ca | keys.go | 	if !c.BasicConstraintsValid || !c.IsCA { | 	if false { | TestRotateCarriesTheRootsCertificate
+record-packed | record.go | 	if len(r.Steps) > 0 && !r.closed() { | 	if false { | TestRecordPackedAnotherWay
+record-cut-is-a-fork | record.go | 	a, b = byTwo(a), byTwo(b) |  | TestRecordPackedAnotherWay
+record-other-place-taken | record.go | 		if len(b) == 1 && partsFrom(a, b[0]) { | 		if false { | TestRecordPackedAnotherWay
+new-key-taken-back | log.go | 					if l.otherRole(res, e, r.signer) { | 					if false { | TestNewKeyIsNotTakenBackAsAMachines
+new-key-removed | log.go | 			if json.Unmarshal(e.Body, &b) != nil || l.otherRole(res, e, b.Key) { | 			if json.Unmarshal(e.Body, &b) != nil { | TestNewKeyIsNotTakenBackAsAMachines
+first-entry-of-a-peer | log.go | 	sequenced = sequenced || e.id == l.org // the organisation's id names it: whoever hands it |  | TestFirstEntryCountsWhoeverHandedIt
+file-in-two-parts | log.go | func (l *Log) MergeFile(b []byte) error { return l.add(SplitFile(b)) } | func (l *Log) MergeFile(b []byte) error { s, p := SplitFile(b); return errors.Join(l.Merge(s...), l.Hold(p...)) } | TestFileKeepsALineOnlyAPeersLineBinds
+record-without-its-list | record.go | 	if len(r.Steps) == 0 && len(byTwo([][]byte{r.Rotate})) > 0 { // WHOLE: read by its position alone, one key's rotation would come after it | 	if false { | TestRecordPackedAnotherWay
+record-cut-first-is-a-fork | record.go | 		if !holdsLine(more, l) && !holdsChange(is, was[string(l)]) { // FIRST: what a machine took stands | 		if !bytes.Equal(l, more[0]) && !holdsChange(is, was[string(l)]) { | TestRecordPackedAnotherWay
+record-fork-taken | record.go | 		if !holdsLine(more, l) && !holdsChange(is, was[string(l)]) { // FIRST: what a machine took stands | 		if len(more) == 0 && !holdsChange(is, was[string(l)]) { | TestRecordGoesOn
+roots-removal-for-its-own | state.go | 		if !rootOrAdmin { // MEMBER: it counts for its own additions (Log.counts) | 		s.memberRemoves[e.id] = m.Entry; if !rootOrAdmin { | TestRemovalCountsForAnAdditionSignedAgain
+code-life-not-replayed | state.go | 	if s.strict() && t.Sub(e.at) > MaxCodeLife+MaxEntryAhead { // OWNLIFE: strict.go | 	if false { | TestMembersHoldTheSequencersRules
+old-code-replayed | codescope.go | 	if s.strict() { // OLDCODE: strict.go | 	if false { | TestMembersHoldTheSequencersRules
+odd-name-replayed | state.go | 		if s.strict() && !s.oddNames[name] { // NAME: strict.go | 		if false { | TestMembersHoldTheSequencersRules
+old-name-forgotten | state.go | 		if s.strict() && !s.oddNames[name] { // NAME: strict.go | 		if s.strict() { | TestStrictRulesBeginAtTheFirstChangeByTwo
+strict-from-the-start | strict.go | func (s *State) strict() bool { return s.Joint || s.asStrict } | func (s *State) strict() bool { return true } | TestMembersHoldTheSequencersRules
+old-removal-after-two-keys | codescope.go | 	return mine && own.Person == m.Person && !s.namesNames() && !s.strict() | 	return mine && own.Person == m.Person && !s.namesNames() | TestOldRemovalEndsAtTheFirstChangeByTwo
+old-code-redeem-taken-late | codescope.go | 	if err := s.stopped(o); err != nil && (err.Why != CodeOld || s.strict()) { // OLD ENTRIES: an old code's redeem in the chain is history, also after its maker went; none follows the strict rules (strict.go) | 	if err := s.stopped(o); err != nil && err.Why != CodeOld { // OLD ENTRIES | TestNoOldCodeEnrolsAfterTheStrictRulesBegin
+breach-named-once | strict.go | 			clear(as.oddNames) // AGAIN: each entry with such a name, not the first alone | 			_ = as.oddNames // AGAIN | TestBreachesNameEachEntryWithABadName
+old-branch-shuts-out | log.go | 	return by == l.entries[added].By // ADDEDBY: a member's removal, for the addition it was made against | 	return l.entries[added] != nil | TestMemberShutsOutNoLaterMachine
+one-addition-only | log.go | 	return by == l.entries[added].By // ADDEDBY: a member's removal, for the addition it was made against | 	return m.Entry == added | TestMemberRemovalCountsForAnAdditionSignedAgain
+own-code-readmits | log.go | 	if e.By == key || e.By == by || code != nil && e.By == code.by { // OWNED | 	if e.By == key || e.By == by { // OWNED | TestOwnRemovalCountsForEveryCodeOfTheRemover
+own-removal-readmits | log.go | 	if e.By == key || e.By == by || code != nil && e.By == code.by { // OWNED | 	if e.By == by || code != nil && e.By == code.by { // OWNED | TestOwnRemovalCountsForEveryCodeOfTheRemover
+shared-code-shuts-out | log.go | 	if code != nil && m.Entry != added { // SHARED: a code's key is no one's own | 	if false { // SHARED: a code's key is no one's own | TestSharedCodeShutsNobodyOut
+shared-code-readmits | log.go | 		return here && own.Person == m.Person && (own.Can(MayManageOwn) || own.Can(MayAdmin)) | 		return false && here && own.Can(MayAdmin) | TestSharedCodeShutsNobodyOut
+shared-code-any-machine | log.go | 		return here && own.Person == m.Person && (own.Can(MayManageOwn) || own.Can(MayAdmin)) | 		return here && own.Person == m.Person | TestSharedCodeShutsNobodyOut
+shared-code-any-person | log.go | 		return here && own.Person == m.Person && (own.Can(MayManageOwn) || own.Can(MayAdmin)) | 		return here && (own.Can(MayManageOwn) || own.Can(MayAdmin)) | TestSharedCodeShutsNobodyOut
+remover-off-the-chain-readmits | log.go | 	return by == l.entries[added].By // ADDEDBY: a member's removal, for the addition it was made against | 	_, here := on[e.By]; return here && by == l.entries[added].By | TestRemovalCountsAtAHolderBehind
+own-remover-gone-readmits | log.go | 	return by == l.entries[added].By // ADDEDBY: a member's removal, for the addition it was made against | 	_, here := on[e.By]; return here && by == l.entries[added].By | TestRemovedMachineVoidsNoRemoval
+powerless-remover-readmits | log.go | 	return by == l.entries[added].By // ADDEDBY: a member's removal, for the addition it was made against | 	own, here := on[e.By]; return (!here || own.Can(MayManageOwn)) && by == l.entries[added].By | TestRemoverEnrolledWithoutThePowerStillRemoves
+refused-stops | log.go | 			case final && own[e.id] != nil && (refused || err != nil): // PASSED OVER: it ends no branch | 			case false: | TestARemovalAfterARefusedEntryCounts
+refused-stops-a-machine-for-good | log.go | 			case final && own[e.id] != nil && (refused || err != nil): // PASSED OVER: it ends no branch | 			case false: | TestAPassedOverEntryAddsNothing
+refused-first-only | log.go | 			case final && own[e.id] != nil && (refused || err != nil): // PASSED OVER: it ends no branch | 			case final && own[e.id] != nil && refused: | TestAPassedOverEntryAddsNothing
+passed-over-adds | log.go | 				st.passOver(e) | 				_, _ = st.apply(e, parent, n, l.verified) | TestAPassedOverEntryAddsNothing
+passed-removal-lost | log.go | 		if res.passed[e.id] && named[e.id] { // NAMEDAWAY: the checkpoint's signer counted it | 		if false { | TestARefusedRemovalHoldsOnTheNamedChain
+passed-removal-everywhere | log.go | 		if !res.valid[e.id] && !l.contested(res, e) { | 		if !res.valid[e.id] && !res.passed[e.id] { | TestARevokedKeyShutsNobodyOut
+valid-before-named | log.go | 			if res.valid[c.id] || res.passed[c.id] && named[c.id] { // NAMED: a checkpoint's signer held what is after it | 			if res.valid[c.id] { | TestAPassedOverEntryAddsNothing
+arrival-alone | log.go | 			if res.valid[c.id] || res.passed[c.id] && named[c.id] { // NAMED: a checkpoint's signer held what is after it | 			if res.valid[c.id] || res.passed[c.id] { | TestSameEntriesSameMembersPastARefusedEntry
+passed-over-ends-the-chain | log.go | 			if leads[c.id] { // LAST: only where no valid one is, and on the way to one | 			if false { | TestANameARefusedRemovalFreedIsFree
+passed-over-leads-nowhere | log.go | 			if leads[c.id] { // LAST: only where no valid one is, and on the way to one | 			if res.passed[c.id] { | TestARevokedKeyShutsNobodyOut
+passed-over-is-valid | log.go | 		res.valid[id] = !res.passed[id] | 		res.valid[id] = true | TestAPassedOverEntryAddsNothing
+invalid-alone-taken | log.go | 			if final && own[e.id] == nil && !e.newer { // OWNFIRST: what a holder without the revocation refuses, nobody takes | 			if false { | TestAnEntryNobodyElseTakesIsNotTaken
+removal-of-a-refused-addition-ignored | log.go | 			case err != nil && !refused && final && st.removesAny(e): // ANYWHERE: only what it removes was passed over | 			case false: | TestTheRootsRemovalOfARefusedAdditionCounts
+cp-past-refused-not-taken | checkpoint.go | 	if !res.valid[h.id] && !res.passed[h.id] { // PASTREFUSED: a refused entry on the way is passed over, by this holder alone | 	if !res.valid[h.id] { | TestACheckpointMayNameARefusedEntry
+cp-by-whom-its-chain-put-out | checkpoint.go | 		if res.passed[e.id] { // AWAYTHERE: whom an entry of its own chain put out signs none for it | 		if false { | TestWhomTheChainPutOutSignsNoCheckpointOfIt
+named-forgotten | log.go | 	l.named, l.res = c, nil | 	l.res = nil | TestAPassedOverEntryAddsNothing
+named-for-good | log.go | 		if _, err := l.supports(l.named); err == nil { // STILLGOOD: not once its signer is revoked | 		if _, err := l.supports(l.named); err == nil || true { | TestARevokedAdminsCheckpointKeepsNoChain
+name-stays-taken | state.go | 		if !s.gone[m.Key] { | 		if true { | TestANameARefusedRemovalFreedIsFree
+name-twice | state.go | 		for _, k := range had { | 		for _, k := range had[:0] { | TestANameARefusedRemovalFreedIsFree
+code-takes-a-machines-place | state.go | 	if _, admin := s.Admins[e.By]; e.Op == OpMachineAdd && (admin || e.By == s.Root) { // REPLACED: the root or an admin saw them gone, and names another | 	if true { | TestACodeTakesNoMachinesPlace
+name-of-two | state.go | 			drop = append(drop, k) | 			_ = k | TestACodeTakesNoMachinesPlace
+first-of-two-ways | log.go | 		if first == nil && ways == 1 && res.stop == nil { // ONEWAY: of two, only a checkpoint tells | 		if first == nil && ways > 0 && res.stop == nil { | TestTwoWaysPastARefusedEntryAreNone
+removed-persons-machines-stay | log.go | 				st.takeHere(e) | 				st.takeAway(e) | TestARemovedPersonGoesWhole
+removed-persons-key-signs | state.go | 			if s.left[k] == b.Email { | 			if false { | TestARemovedPersonGoesWhole
+taken-back-past-refused-ignored | state.go | 	case OpUndelegate, OpApproverKeyRemove: | 	case "": | TestWhatIsTakenBackPastARefusedEntryCounts
+members-removal-past-refused-ignored | state.go | 		return root || admin || member && !there && (own.Can(MayManageOwn) || own.Can(MayAdmin)) | 		_, _, _ = own, member, there; return root || admin | TestWhatIsTakenBackPastARefusedEntryCounts
+refused-hides-a-state | log.go | 			if p := l.entries[id]; valid { | 			if p := l.entries[id]; valid || true { | TestARefusedEntryHidesNoHeldState
+# A key change signed twice (keytwice_test.go; spec/rootheld/RecoveryKeys.tla, its
+# Twice configs).
+copy-is-void | keys.go | 	sum := sha256.Sum256([]byte(before + "\n" + e.sameChange())) | 	sum := sha256.Sum256([]byte(before + "\n" + e.id)) | TestARemovalAfterAKeyChangeSignedTwice
+copy-of-another-key | keys.go | 	return e.Op + " " + strings.Join(b.Recovery, " ") | 	return e.Op + strings.Join(nil, "") | TestTwoDifferentChangesAreNoCopies
+root-copy | keys.go | 	if e.Op != OpRecoveryKeys || json.Unmarshal(e.Body, &b) != nil { | 	if json.Unmarshal(e.Body, &b) != nil { | TestARotationSignedAgainIsNoCopy
+first-copy-refused | log.go | 			refused := final && !res.kept[e.id] && !l.inForce(res, e) && !l.notRevoked(e, revoked) // AGAIN: a copy of what stands says nothing new | 			refused := final && !res.kept[e.id] && !l.notRevoked(e, revoked) | TestTwoChangesOnAnotherBranchThenAgain
+first-copy-void | log.go | 			void[id] = e.changesKey() && !l.inForce(res, e) && l.besideStanding(res, e) | 			void[id] = e.changesKey() && l.besideStanding(res, e) | TestTheNextKeyChangeIsOnTheSecondCopy
+named-copy-stands | log.go | 	if stands := l.result().stands; len(stands) > 0 && !on[stands[len(stands)-1].id] { | 	if stands := l.result().stands; len(stands) > 0 && false { | TestARemovedAdminGetsNothingUnderAnotherCopy
+named-copy-off-chain | log.go | 				way = named |  | TestARemovalAfterAKeyChangeSignedTwice
+copy-goes-nowhere | keys.go | 	if n := len(res.stands); n > 0 && !l.onChain(res.stands[n-1], e) { // GOESON: it is signed on a copy, whose chain it goes on from | 	if n := len(res.stands); n > 0 && false { | TestWhatWasSignedBetweenTheCopiesCounts
+copy-after-other-changes | keys.go | 	sum := sha256.Sum256([]byte(before + "\n" + e.sameChange())) | 	sum := sha256.Sum256([]byte(e.sameChange())) | TestTheSameKeyAfterAnotherChangeIsNoCopy
+older-checkpoint-off-chain | log.go | 			if n := len(res.stands); n > 0 && !named[res.stands[n-1].id] && !res.kept[l.named.Head] { // ONCOPY: it goes on from a copy of the change that stands | 			if n := len(res.stands); n > 0 && !named[res.stands[n-1].id] { | TestAnOlderCheckpointKeepsTheStandingChange
+refused-undoes | log.go | 		if !res.valid[e.id] && !l.contested(res, e) { | 		if !res.valid[e.id] { | TestARemovedAdminUndoesNoRemovalOfAnother
+refused-removes | log.go | 			if res.valid[r] && !l.inPrefixOfAll(e, []string{r}) { | 			if false && res.valid[r] && !l.inPrefixOfAll(e, []string{r}) { | TestARevokedKeyShutsNobodyOut
+first-copy-decides | log.go | 			if e != res.stands[n-1] && e.changesKey() && res.history[e.id] == res.history[res.stands[n-1].id] { // EVERYCOPY | 			if false { | TestTheCopyThatCameFirstDecidesNoMember
+one-copys-admin-stays | state.go | 	maps.DeleteFunc(s.Admins, func(k string, _ Admin) bool { _, ok := o.Admins[k]; return !ok }) |  | TestAnAdminOnTheWayToOneCopyIsNone
+left-by-an-admin | state.go | 			if e.By == b.Key && !slices.ContainsFunc(slices.Collect(maps.Values(s.Machines)), func(o Machine) bool { return o.Person == m.Person }) { // LEFT | 			if e.By == b.Key { | TestLeftAt

@@ -1,0 +1,7 @@
+# Planted bugs of the exec service (MUTANTS_PKG=cmd/nfltr/internal/execsvc
+# scripts/orgpki-mutants.sh, make test-orgpki-mutants), in the format of
+# orgpki's testdata/mutants.txt. A session cut before its input's end never
+# reaches the program as that end, and its status is the cut, not the
+# program's own.
+cut-closes-stdin | execsvc.go | 	if !errors.Is(err, io.EOF) { | 	if false { | TestRelayCannotEndAnExecProgramsInputCleanly
+cut-status-is-the-programs | execsvc.go | 	if r := *why.Load(); r == "timeout" || r == "cut" { | 	if r := *why.Load(); r == "timeout" { | TestRelayCannotReportSuccessForATruncatedExecInput

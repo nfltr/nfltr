@@ -1,0 +1,38 @@
+# <mutant> <property> [cfg]: TLC with that Mutant must report <property>
+# violated (scripts/spec-passon.sh mutants).
+# A step past its time.
+no-end-check EndHeld
+last-end-only EndHeld
+giver-end-ignored EndHeld
+end-refuses-only EndHeld
+# More than the step before gave.
+last-service-only ServiceHeld PassOnService.cfg
+steps-unchecked StepsHeld
+steps-of-parent StepsHeld PassOnThree.cfg
+rule-steps-ignored StepsHeld PassOnRule.cfg
+# A chain that is not one, or somebody else's.
+link-unchecked ChainHeld
+stranger-starts ChainHeld
+any-holder ChainHeld
+# A key made for one command.
+run-passes-on RunHeld PassOnRun.cfg
+run-unchecked LossEnds PassOnRun.cfg
+# A revoke that arrived.
+revoke-of-last-only RevokedEnds
+revoke-by-signer-only RevokedEnds
+admin-revoke-ignored RevokedEnds
+refuses-only RevokedEnds
+list-replaces RevokedEnds
+anyone-revokes OnlyWithSay
+# Somebody in the chain lost their place.
+giver-loss-ignored LossEnds
+middle-loss-ignored LossEnds
+holder-loss-ignored LossEnds
+refuses-only LossEnds
+# The rule lets nobody pass on any more.
+switch-ignored LossEnds
+# The giver's certificate ended, and nobody removed them.
+lapse-ignored LossEnds
+# Nothing heard for longer than Bound.
+no-lapse BlindEnds
+end-refuses-only BlindEnds

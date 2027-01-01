@@ -1,0 +1,13 @@
+# <mutant> <property>: TLC on SignOut.cfg (an invariant) or SignOutLive.cfg
+# (a property) with that Mutant must report <property> violated
+# (scripts/spec-identity.sh signout).
+# the directory moved while a process still has the organisation's keys open.
+aside-while-serving SignedOutIsSilent
+# the session ended before the move: a kill between leaves an organisation nobody can serve.
+end-first OneOfTwoStates
+# the next person to sign in gets the organisation.
+resume-anybody OnlyItsOwner
+# an organisation made or joined while one is signed out here, then put over.
+make-beside NothingLost
+# signed in again with no service: members ask and nobody answers.
+resume-without-service GetsInAgain

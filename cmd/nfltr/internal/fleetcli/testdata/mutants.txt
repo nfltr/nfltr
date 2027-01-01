@@ -1,0 +1,9 @@
+# Planted bugs of the sign-out that keeps an organisation (spec/identity/SignOut.tla;
+# scripts/orgpki-mutants.sh, make test-orgpki-mutants): "<mutant> | <file> |
+# <exact line> | <replacement> | <test>".
+session-first | logout.go | 		note.Machine = saved.Name | 		note.Machine = saved.Name; _ = c.Do(http.MethodDelete, machinesPath+"/"+url.PathEscape(saved.MachineID), nil, nil) | TestLogoutKeepsTheOrganisation
+unasked | logout.go | 		case !ok: | 		case !ok && err != nil: | TestLogoutOfTheIssuerRefusedChangesNothing
+service-left-down | logout.go | 	case errors.Is(err, signedout.ErrServing): | 	case errors.Is(err, signedout.ErrServing) && func() bool { start = func() {}; return true }(): | TestLogoutOfTheIssuerRefusedChangesNothing
+relays-id-revokes | fleet.go | 			if _, many := errors.AsType[orgcli.SeveralMachines](err); many { // the relay's word alone | 			if _, many := errors.AsType[orgcli.SeveralMachines](err); many && func() bool { err = nil; return false }() { // the relay's word alone | TestRevokeOnTheIssuerOfANameOfTwoMachines
+two-machines-one-revoked | machinerevoke.go | 	if _, many := errors.AsType[orgcli.SeveralMachines](err); many { | 	if _, many := errors.AsType[orgcli.SeveralMachines](err); many && false { | TestRevokeOfANameOfTwoMachinesRevokesNeither
+id-revokes-the-organisations-other | fleet.go | 			alone = apart(id, name) | 			alone = apart(id, name) && false | TestRevokeByIDLeavesTheOrganisationsOther

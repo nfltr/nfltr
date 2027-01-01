@@ -1,0 +1,65 @@
+(* plus_pass.pv: the Plus pass's unlinkability (core/pluspass,
+   spec/PlusPass.tla; README.md
+   "plus_pass.pv").
+
+   Privacy Pass's publicly verifiable token (RFC 9578 type 0x0002, blind
+   RSA RFC 9474). The issuer and every relay are the attacker: it holds the
+   signing key, sees each buyer's purchase and blinded request, answers as
+   it likes, and later sees every pass spent. Two buyers A and B each get a
+   pass in phase 0 and spend it in phase 1 (the app fetches passes ahead
+   and spends them later; timing correlation is out of the model). The
+   equivalence: the attacker cannot tell A's pass spent first from B's
+   spent first, so a spent pass does not link to the purchase it came from.
+   The pass carries the key it verifies under; a buyer takes only the
+   published key (the signed relay list), never one the issuer offers.
+
+   Flags (mutants): no-blind: the request is the message itself (no
+   blinding): F. any-key: the buyer takes the key the issuer offers (one
+   key a buyer, linkable by the key id): F. *)
+
+free c: channel.
+
+type skey.
+type pkey.
+type rand.
+
+fun pk(skey): pkey.
+fun blind(bitstring, rand, pkey): bitstring.
+fun bsign(bitstring, skey): bitstring.
+fun sign(bitstring, skey): bitstring.
+fun unblind(bitstring, rand): bitstring.
+equation forall m: bitstring, r: rand, k: skey;
+  unblind(bsign(blind(m, r, pk(k)), k), r) = sign(m, k).
+reduc forall m: bitstring, k: skey; verify(sign(m, k), m, pk(k)) = true.
+
+(* The pass's message: a fresh nonce, the challenge (origin_info empty since
+   a public constant, the same for every pass). *)
+fun msg(bitstring, bitstring): bitstring [data].
+
+free relay: bitstring.
+free purchaseA, purchaseB: bitstring.
+
+(* The issuer's published key: the attacker has its private half. *)
+free k: skey.
+
+let buyer(purchase: bitstring, pass: channel) =
+  new n: bitstring;
+  new r: rand;
+  in(c, offered: pkey);
+  let key = pk(k) in                                        (* NOT:any-key *)
+  let key = offered in                                      (* ONLY:any-key *)
+  let m = msg(n, relay) in
+  out(c, (purchase, blind(m, r, key)));                     (* NOT:no-blind *)
+  out(c, (purchase, m));                                    (* ONLY:no-blind *)
+  in(c, bs: bitstring);
+  let s = unblind(bs, r) in                                 (* NOT:no-blind *)
+  let s = bs in                                             (* ONLY:no-blind *)
+  if verify(s, m, key) = true then
+  out(pass, (n, s, key)).
+
+process
+  new pa: channel; new pb: channel;
+  ( buyer(purchaseA, pa) | buyer(purchaseB, pb)
+  | in(pa, ta: bitstring); in(pb, tb: bitstring);
+    phase 1;
+    out(c, choice[ta, tb]); out(c, choice[tb, ta]) )

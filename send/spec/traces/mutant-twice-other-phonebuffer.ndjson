@@ -1,0 +1,14 @@
+{"ev":"Init"}
+{"ev":"Put","at":1}
+{"ev":"Sync","at":1}
+{"ev":"Put","at":2}
+{"ev":"Sync","at":2}
+{"ev":"Say","at":2}
+{"ev":"Fetch"}
+{"ev":"Whole"}
+{"ev":"Land"}
+{"ev":"Sign"}
+{"ev":"Confirm","at":1}
+{"ev":"Fetch"}
+{"ev":"Whole"}
+{"ev":"Land"}

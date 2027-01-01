@@ -1,0 +1,193 @@
+# Planted bugs of the agent's organisation mode (scripts/go-mutants.sh
+# client/agent/testdata/org_mutants.txt, make test-go-mutants, in make ci):
+# each line "<mutant> | <file> | <exact line text> | <replacement> | <test>";
+# the lines of one mutant are applied together and its test must then fail.
+# Models: spec/proverif/e2ee_tcp.pv (downgrade-any-client, the checks'
+# use) and spec/enrol/Enrol.tla (no-expiry-timer: NoExpiredSession;
+# no-cut-on-update: RevocationBound). The checks themselves (chain, name,
+# groups, CRL, NotAfter) are client/orgid's, with its own mutants.
+ignore-check | org.go | 			until, err := o.CheckClient(cs.PeerCertificates, services, now) | 			until, err := now.Add(time.Hour), error(nil) | TestOrgServiceAdmitsGroup
+downgrade-any-client | org.go | 		ClientAuth:             tls.RequireAnyClientCert, | 		ClientAuth:             tls.RequestClientCert, | TestOrgServiceAdmitsGroup
+downgrade-any-client | org.go | 			until, err := o.CheckClient(cs.PeerCertificates, services, now) | 			if len(cs.PeerCertificates) == 0 { adm.until = time.Now().Add(time.Hour); return nil }; until, err := o.CheckClient(cs.PeerCertificates, services, now) | TestOrgServiceAdmitsGroup
+org-falls-through | session_plan.go | 		if svc.org != nil { | 		if false { | TestOrgServiceAdmitsGroup
+e2ee-without-org | org.go | 	case s.Org == nil && s.NF1 == nil && s.Kind.Sessions() && s.E2EE == agentservices.E2EEOn: | 	case false: | TestOrgServiceOneMode
+e2ee-to-plain-service | services.go | 	case e2ee && e.kind.Sessions() && e.org == nil && e.nf1 == nil: | 	case false: | TestOrgServiceOneMode
+no-expiry-timer | ../orggossip/hold.go | 			if n := now(); !n.Round(0).Before(until.Round(0)) { | 			if n := now(); n.IsZero() { | TestOrgSessionEndsAtUntil
+no-cut-on-update | ../orggossip/hold.go | 			u, err := check(now()) | 			u, err := until, error(nil) | TestOrgSessionCutOnUpdate
+tunnel-falls-through | session_plan.go | 		if targets.org != nil { | 		if false { | TestOrgServiceAdmitsGroup
+server-tickets-on | org.go | 		SessionTicketsDisabled: true, | 		SessionTicketsDisabled: false, | TestOrgServerConfigHasNoTickets
+# Direct paths (direct.go; e2ee_tcp.pv queries 21-29): the client's check
+# of the punch's answer, the agent's of the OPEN's token, the client's of
+# the agent's token.
+direct-no-name | direct_client.go | 			if _, err := d.cfg.Machine.CheckServer(cs.PeerCertificates, p.machine, time.Now()); err != nil { | 			if _, err := d.cfg.Machine.CheckServer(cs.PeerCertificates, cs.PeerCertificates[0].Subject.CommonName, time.Now()); err != nil { | TestDirectModelBindings
+direct-no-cert-check | direct_client.go | 			if _, err := d.cfg.Machine.CheckServer(cs.PeerCertificates, p.machine, time.Now()); err != nil { | 			if _, err := time.Now(), error(nil); err != nil { | TestDirectModelBindings
+token-no-epoch | direct_server.go | 		if hmac.Equal(o.Token, pathToken(s.key, roleClient, o.Epoch, qk)) { | 		if hmac.Equal(o.Token, pathToken(s.key, roleClient, 2, qk)) { | TestDirectModelBindings
+token-unbound | direct_server.go | 		if hmac.Equal(o.Token, pathToken(s.key, roleClient, o.Epoch, qk)) { | 		if hmac.Equal(o.Token, pathToken(s.key, roleClient, o.Epoch, nil)) || hmac.Equal(o.Token, pathToken(s.key, roleClient, o.Epoch, qk)) { | TestDirectModelBindings
+token-no-role | direct_server.go | 		if hmac.Equal(o.Token, pathToken(s.key, roleClient, o.Epoch, qk)) { | 		if hmac.Equal(o.Token, pathToken(s.key, roleServer, o.Epoch, qk)) || hmac.Equal(o.Token, pathToken(s.key, roleClient, o.Epoch, qk)) { | TestDirectModelBindings
+direct-no-token | direct_client.go | 		if !hmac.Equal(got, t.want) { | 		if !hmac.Equal(got, got) { | TestDirectModelBindings
+# Peer-reflexive candidates (direct_prflx.go; spec/DirectPunch.tla
+# OnlyTagged, W_PrflxWon): the probe's tag routed, sent and learned.
+prflx-any-tag | direct_prflx.go | 		ch := e.probes.by[string(b[1:n])] | 		var ch chan netip.AddrPort; for _, c := range e.probes.by { ch = c } | TestDirectProbeRoutesOnlyItsTag
+prflx-untagged | direct_server.go | 			_ = d.ep.probe(peer, tag) | 			_ = d.ep.probe(peer, tag[:0]) | TestDirectSymmetricAgentGoesDirectPeerReflexively
+prflx-no-dial | direct_prflx.go | 				start(a) | 				_ = a | TestDirectSymmetricAgentGoesDirectPeerReflexively
+# A LAN path first (DirectPunch.tla PreferLan, mutant
+# first-wins): a LAN connection replaces a non-LAN winner.
+lan-first-wins | direct_prflx.go | 			case won == nil || isLAN(r.a) && !isLAN(wonAt): | 			case won == nil: | TestDirectPunchPrefersLAN
+# Port mapping (direct_portmap.go):
+# the mapped address offered, the mapping deleted on Close, only a silent
+# gateway left alone (a refusal or a restarted router is asked again).
+portmap-not-offered | direct.go | 	if a := <-e.mapping(); a.IsValid() { | 	if a := <-e.mapping(); false && a.IsValid() { | TestDirectMappedAgentGoesDirect
+portmap-no-delete | direct_portmap.go | 		_, _ = e.askMap(m.gw, 0) | 		_ = m.gw | TestDirectPortMapLease
+portmap-cache-refusal | direct_portmap.go | 		if errors.Is(err, errSilent) { | 		if err != nil || true { | TestDirectPortMapLease
+# Services by name (service_alpn.go; e2ee_tcp.pv queries 30-35): the
+# client's check of the negotiated protocol, the agent's choice, its OU and
+# publish checks, the start check, the hard cut (no protocol, no session).
+client-no-alpn-check | service_alpn.go | 		return checkNegotiated(cs, proto) | 		return nil | TestServiceModelBindings
+agent-no-alpn-check | org.go | 	for _, p := range bind.protos(cert) { // a client that offers the head exchange's name runs it (serverGossip), a datagram service has none | 	for _, p := range []string(nil) { | TestServiceModelBindings
+agent-no-alpn-check | org.go | 			if cs.NegotiatedProtocol == "" { | 			if false { | TestServiceModelBindings
+no-protocol-accepted | org.go | 			if cs.NegotiatedProtocol == "" { | 			if false { | TestServiceModelBindings
+agent-no-publish-check | service_alpn.go | 		if g != "" && g == b.group { | 		if g != "" { | TestServiceModelBindings
+agent-no-ou-check | service_alpn.go | 	for _, g := range certGroups(cert) { | 	for _, g := range []string{b.group} { | TestServiceModelBindings
+publish-not-in-cert | service_alpn.go | 	if !slices.Contains(certGroups(cert), s.Group) { | 	if !slices.Contains(certGroups(cert), s.Group) && false { | TestServiceModelBindings
+# The kind in the protocol's prefix (BIND:org.kind; e2ee_tcp.pv mutant
+# agent-ignores-kind): every service offers both kinds' protocols.
+agent-ignores-kind | service_alpn.go | 	if b.datagram { | 	for i, n := 0, len(p); i < n; i++ { p = append(p, DatagramALPN(p[i])) }; if false { | TestServiceModelBindings
+# The machine form by the certificate's machine name (BIND:org.open): the relay that resolves <machine>/<service> picks the agent.
+agent-no-machine-alpn | service_alpn.go | 	if m := certMachine(cert); m != "" && m != alpnAgent(b.agent) { | 	if m := certMachine(cert); false && m != "" { | TestServiceModelBindings
+agent-machine-alpn-any-name | service_alpn.go | 	if m := certMachine(cert); m != "" && m != alpnAgent(b.agent) { | 	if m := "other"; m != "" && m != alpnAgent(b.agent) { | TestServiceModelBindings
+# Direct paths under a group dial (e2ee_tcp.pv 36): the first exchange's
+# check of the session's machine, its exclusion of the other instances.
+group-control-no-name | direct_client.go | 				_, err := d.cfg.Machine.CheckServer(cs.PeerCertificates, p.machine, time.Now()) | 				_, err := time.Now(), error(nil) | TestDirectGroupDialGoesDirectToItsInstance
+group-control-no-exclude | direct_client.go | 		if other != "" && !slices.Contains(exclude, other) && len(exclude) < dataplane.MaxExclude { | 		if other != "" && !slices.Contains(exclude, other) && false { | TestDirectGroupDialGoesDirectToItsInstance
+# nf1 direct paths (direct_nf1.go; cap_address.pv queries 15-18): the
+# client's pin of the direct answer's key.
+nf1-direct-no-pin | direct_nf1.go | 			if err := addr.VerifyConnection(cs); err != nil { | 			if _, err := addr, error(nil); err != nil { | TestNF1DirectModelBindings
+# Trickle (direct.go gather; spec/DirectPunch.tla NoWait, mutant wait-qad):
+# the first candidates wait for the address check; the host candidates
+# leave no room for the slow ones.
+trickle-wait-qad | direct.go | 	go func() { wg.Wait(); close(ch) }() | 	wg.Wait(); close(ch) | TestDirectSilentQADDelaysNoPunch
+trickle-no-room | direct.go | 	first = first[:min(len(first), quiclink.MaxCandidates-len(slow))] | 	first = first[:min(len(first), quiclink.MaxCandidates)] | TestGatherKeepsRoomForTheSlowCandidates
+# A punch round (direct_round.go; spec/PunchRound.tla RetryBound,
+# InitialAfterProbe): retries after no answer, none once the session
+# ended, the dial rtt/2 after the sync.
+round-no-retry | direct_round.go | 		if reason != ReasonNoAnswer || n == punchAttempts || s.ended() { | 		if true { | TestDirectPunchRetriesAfterNoAnswer
+round-unbounded | direct_round.go | 		if reason != ReasonNoAnswer || n == punchAttempts || s.ended() { | 		if reason != ReasonNoAnswer { | TestDirectPunchRoundEndsRelayedAfterThreeAttempts
+round-past-end | direct_round.go | 		if reason != ReasonNoAnswer || n == punchAttempts || s.ended() { | 		if reason != ReasonNoAnswer || n == punchAttempts { | TestDirectPunchRoundStopsWhenTheSessionEnds
+round-hopeless-on | direct_round.go | 		if p.hopeless { // another attempt would be more of the same | 		if false { | TestDirectNATs
+round-gives-up | direct_round.go | 		if p.hopeless { // another attempt would be more of the same | 		if true { | TestDirectPunchRetriesAfterNoAnswer
+round-hopeless-dials | direct_client.go | 	if n > 1 && s.hopeless(p, offer.EDM, last) { | 	if false { | TestDirectNATs
+hopeless-one-hard | direct_round.go | 	if edm == nil || peerEDM == nil || !*edm || !*peerEDM { | 	if edm == nil || peerEDM == nil || !*edm && !*peerEDM { | TestHopelessPairs
+hopeless-ipv6 | direct_round.go | 	if offerOf(m).IPv6 && offerOf(t).IPv6 { | 	if false { | TestHopelessPairs
+hopeless-mapped-here | direct_round.go | 	if slices.ContainsFunc(addrs(own), public4) || slices.ContainsFunc(addrs(peerOwn), public4) { | 	if slices.ContainsFunc(addrs(peerOwn), public4) { | TestHopelessPairs
+hopeless-public-there | direct_round.go | 	if slices.ContainsFunc(addrs(own), public4) || slices.ContainsFunc(addrs(peerOwn), public4) { | 	if slices.ContainsFunc(addrs(own), public4) { | TestHopelessPairs
+hopeless-one-public | direct_round.go | 	return apart | 	return apart || true | TestHopelessPairs
+round-dial-at-sync | direct_round.go | 	wait := rtt / 2 | 	wait := rtt * 0 | TestDirectPunchRetriesAfterNoAnswer
+round-done-only | direct_round.go | 	if s.nc.closed.Load() { | 	if false { | TestDirectPunchRoundStopsWhenTheSessionEnds
+round-past-close | direct_client.go | 	return s.d.exchange(s.d.punching, p, s.service, n, func(ctx context.Context) (*tls.Conn, error) { | 	return s.d.exchange(context.Background(), p, s.service, n, func(ctx context.Context) (*tls.Conn, error) { | TestDirectClientCloseEndsItsPunch
+# The time between two rounds (spec/PunchAgain.tla), by its mutants' names.
+again-backoff-stays | direct_client.go | 	if at := p.punched.Add(d.netRepunch); p.changes.Load() != p.seen && at.Before(p.next) { | 	if at := p.punched.Add(d.netRepunch); false && at.Before(p.next) { | TestDirectNetChangeStartsTheNextRound
+again-no-wake | direct_client.go | 			case s.changed <- struct{}{}: | 			case (chan struct{})(nil) <- struct{}{}: | TestDirectNetChangeStartsTheNextRound
+again-no-gap | direct_client.go | 	if at := p.punched.Add(d.netRepunch); p.changes.Load() != p.seen && at.Before(p.next) { | 	if at := p.punched; p.changes.Load() != p.seen && at.Before(p.next) { | TestDirectNetChangeStormBounded
+again-wake-moves | direct_client.go | 				asleep = s.c.Path() != PathRelayed | 				asleep = false | TestDirectNetChangeDuringARoundThatWins
+again-keep-fails | direct_client.go | 				p.seen, p.fails, p.young = n, 0, 0 // the network's first round: its failure waits the first backoff | 				p.seen = n | TestDirectNetChangeFirstBackoffAgain
+again-keep-kind | direct_birthday.go | 	e.edm.Store(edmUnknown) | 	_ = edmUnknown | TestDirectNetChangeForgetsTheNAT
+again-probe-ignored | direct_client.go | 		p.unhear = d.ep.onProbe(p.tag, func() { d.again(p) }) | 		p.unhear = func() {} | TestDirectAgentsNetChangeStartsTheNextRound
+again-agent-silent | relay_netchange.go | 		a.direct.Load().netChanged() | 			_ = a.direct.Load() | TestAgentTellsItsDirectPathsOfANetChange
+again-every-attempt | direct_netagain.go | 	q.last = slices.DeleteFunc(q.last, func(o *askedPunch) bool { return o.sameClient(client, peer) }) | 	_ = a.sameClient(client, peer) | TestAskedPunchesKeepOneAClient
+# The other end's word, the test of the path it asks for, and the punch after
+# a lost path (direct_word.go).
+again-word-ignored | direct_word.go | 		if w.Changed { | 		if false { | TestDirectAgentsWordEndsADeadPath
+again-word-no-round | direct_word.go | 	d.again(p) | 	_ = p | TestDirectWordStartsTheNextRound
+again-untested | direct_word.go | 	if lp == nil || d.ended(lp.q) || carries(lp.q) || d.ended(lp.q) { | 	if lp == nil || d.ended(lp.q) { | TestDirectWordLeavesALivePath
+again-one-way-carries | direct_word.go | 			if at := now.UnackedSince; at.IsZero() && now.PacketsSent > sent || at.After(from) { | 			if now.PacketsReceived > 0 && now.PacketsSent > sent || from.IsZero() { | TestDirectCarriesNeedsBothWays
+again-agent-says-nothing | direct_netagain.go | 	d.watches.changed() | 	_ = &d.watches | TestDirectAgentsWordEndsADeadPath
+again-cut-ignored | direct_word.go | 				d.suspect(p) // one that was refused says nothing of the agent's network | 			_ = p | TestDirectWatchCutEndsADeadPath
+again-cut-starts | direct_word.go | 				d.suspect(p) // one that was refused says nothing of the agent's network | 			d.told(p) | TestDirectWatchCutStartsNoRound
+again-young-waits | direct_client.go | 		} else if p.young++; p.young > 1 { | 		} else if p.young++; p.young > 0 { | TestDirectLostPathIsPunchedForAtOnce
+again-young-never | direct_client.go | 		} else if p.young++; p.young > 1 { | 		} else if p.young++; p.young > 1000 { | TestDirectLostPathIsPunchedForAtOnce
+again-lost-counts | direct_client.go | 		p.fails = 0 | 		p.fails = 1 | TestDirectLostPathBacksOffAfresh
+again-relay-back | direct_client.go | 		pair.changes.Add(1) // one end's way to the relay was gone and is back, as after a network change | 		_ = pair | TestDirectRelayBackStartsARound
+again-watch-stays | direct_word.go | 			p.unwatch() | 			_ = p.unwatch | TestDirectWatchEndsWithItsSessions
+again-watch-leaves-early | direct_word.go | 		defer p.mu.Unlock() | 		defer p.mu.Unlock(); if p.unwatch != nil { p.unwatch(); p.unwatch = nil } | TestDirectWatchEndsWithItsSessions
+again-watch-asks-again | direct_word.go | 			if !w.Watching { | 			if false { | TestWatchOfAnAgentWithoutTheWord
+again-watch-unbounded | direct_word.go | 	if len(w.by) >= watchMax { | 	if false { | TestWatchesAreBounded
+# What a watch may cost: only a share's pair has one, one that was refused
+# tests no path, and neither its place among the unadmitted nor its session
+# keeps the agent.
+again-watch-any-address | direct_word.go | 	if p.nf1 == nil || s.first.told != nil || s.anon || !p.watching.CompareAndSwap(false, true) { | 	if p.nf1 == nil || s.anon || !p.watching.CompareAndSwap(false, true) { | TestOnlyASharesPathIsWatched
+again-watch-refused-tests | direct_word.go | 			if opened { | 			if opened || true { | TestARefusedWatchTestsNoPath
+again-watch-unadmitted | direct_nf1.go | 		p.held.release() // admitted: a watch lasts as long as its client's sessions | 		_ = p.held | TestWatchTakesNoUnadmittedPlace
+again-watch-holds-the-agent | move.go | 			g.unwatch() | 			_ = g.unwatch | TestAnAgentThatLeavesEndsItsWatches
+again-watch-not-wired | connect.go | 		growth.unwatch = targets.services.directServer().cutWatches | 		growth.unwatch = func() {} | TestAStopDoesNotWaitForAWatch
+# The control session opened beside a session (direct_nf1.go NF1Early;
+# spec/PunchRound.tla ask-before-session, early-final, close-before-move):
+# a word on it before the session is up, its failure taken for the path's,
+# left open, unused; the move behind the control session's close.
+round-ask-before-session | direct_nf1.go | 			tc := e.tc | 			tc := e.tc; _, _ = tc.Write([]byte("{}")) | TestNF1EarlyControlAsksOnlyForTheSession
+round-early-final | direct_client.go | 		if x.ok { | 		if true { | TestNF1EarlyControlFailureIsNotThePaths
+round-early-unused | direct_nf1.go | 	if r.Early != nil && !pair.early.CompareAndSwap(nil, r.Early) { | 	if r.Early != nil { | TestNF1EarlyControlAsksOnlyForTheSession
+round-early-left | direct_nf1.go | func (e *NF1Early) Drop() { e.cancel() } | func (e *NF1Early) Drop() {} | TestNF1EarlyControlEnds
+round-close-before-move | direct_client.go | 		go x.tc.Close() //nolint:errcheck | 		_ = x.tc.Close() | TestNF1MoveWaitsForNoClose
+# Identity to the app (org_identity.go; spec/proverif/svc_access.pv
+# queries 5-6, mutants header-from-client and jwt-no-aud there): the
+# client's identity headers deleted (every spelling), the assertion's
+# audience the session's service, the PROXY v2 header sent.
+header-from-client | org_identity.go | 	return strings.HasPrefix(n, "nfltr-") || strings.HasPrefix(n, "x-nfltr-") | 	return false && strings.HasPrefix(n, "nfltr-") | TestSvcAccessModelBindings
+header-underscore | org_identity.go | 	n := strings.ReplaceAll(strings.ToLower(name), "_", "-") | 	n := strings.ToLower(name) | TestSvcAccessModelBindings
+jwt-no-aud | org_identity.go | 	body, err := json.Marshal(assertionClaims{Iss: a.iss, Sub: sub, Aud: c.service, Machine: c.machine, Person: c.person, | 	body, err := json.Marshal(assertionClaims{Iss: a.iss, Sub: sub, Aud: "pg", Machine: c.machine, Person: c.person, | TestSvcAccessModelBindings
+jti-fixed | org_identity.go | 		Groups: c.groups, Foreign: c.foreign, Iat: now.Unix(), Exp: now.Add(AssertionLife).Unix(), Jti: newJTI()}) | 		Groups: c.groups, Foreign: c.foreign, Iat: now.Unix(), Exp: now.Add(AssertionLife).Unix(), Jti: "fixed"}) | TestSvcAccessModelBindings
+proxy-no-header | org_identity.go | 		_, err := target.Write(proxyV2Header(c)) | 		_, err := 0, error(nil) | TestSvcAccessModelBindings
+identity-off | org.go | 	if p.ident != IdentityOff { // IdentityOff reads nothing of the caller | 	if false { | TestSvcAccessModelBindings
+# Every request of a session is rewritten until the app switches protocol
+# (http_switch.go; svc_access.pv README): a
+# raw copy only after the app's 101 or 2xx to CONNECT, on the identity
+# path and the E2EE stream path; no identity trailer or Connection token;
+# switched bytes go on as they come.
+switch-unanswered | http_switch.go | 	if ch == nil { | 	if true { return ch != nil }; if ch == nil { | TestSvcAccessModelBindings
+stream-switch-unanswered | e2ee_session.go | 		if switched { // the backend's 101 (or 2xx to CONNECT), not the client's ask | 		if ch != nil { | TestE2EEStreamRefusedUpgrade
+trailer-from-client | org_identity.go | 		dropIdentity(b.req.Trailer) | 		_ = b.req.Trailer | TestSvcAccessModelBindings
+connection-token | org_identity.go | 				if tok = strings.TrimSpace(tok); tok != "" && !isIdentity(tok) { | 				if tok = strings.TrimSpace(tok); tok != "" { | TestSvcAccessModelBindings
+switched-buffered | org_identity.go | 			_, err := io.Copy(out, br) // each read as it comes: a frame waits for no other | 			_, err := io.Copy(w, br); _ = w.Flush() | TestIdentityHTTPUpgrade
+# The session audit (OrgAuditor).
+audit-no-bytes | org.go | 	stopped := func() { endAt = time.Now(); endIn, endOut = pc.Bytes() } | 	stopped := func() { endAt = time.Now(); _, _ = pc.Bytes() } | TestOrgSessionAudited
+# the code before: a session the relay cut is recorded "closed" at once, before the revoke it cut on reaches the machine
+cut-closes-at-once | org.go | 	if reason.Load() == nil && !pc.PeerEnded() { | 	if reason.Load() == nil && false { | TestOrgCutSessionsReason
+cut-by-later-revoke | org.go | 		if errors.As(check(time.Now()), &r) && !r.RevokedBy().After(end) { | 		if errors.As(check(time.Now()), &r) { | TestOrgCutSessionsReason
+cut-refused-with-no-time | org.go | 		if errors.As(check(time.Now()), &r) && !r.RevokedBy().After(end) { | 		if err := check(time.Now()); err != nil && (!errors.As(err, &r) || !r.RevokedBy().After(end)) { | TestOrgCutSessionsReason
+cut-is-closed | org.go | 			return orgaudit.ReasonCut | 			return orgaudit.ReasonClosed | TestOrgCutSessionsReason
+audit-no-revoke-reason | org.go | 		cut(orgaudit.ReasonRevoked) | 		cut(orgaudit.ReasonExpiry) | TestOrgSessionAudited
+audit-not-ended | org.go | 		adm.close(e) | 		_ = e | TestOrgSessionAudited
+no-gossip-recheck | org.go | 		u, err := p.org.CheckClient(adm.certs, p.services, time.Now()) | 		u, err := adm.until, error(nil) | TestOrgSessionHeadExchange
+# the app is handed another organisation's caller as if it were a member of that name (spec mutant shell-foreign-name).
+foreign-caller-unmarked | org_identity.go | 	foreign := len(certs) > 3 // on a grant: its leaf and issuer, the grant, this organisation's issuer | 	foreign := len(certs) > 4 | TestIdentityMarksAnotherOrganisationsCaller
+foreign-caller-on-a-pass-unmarked | org_identity.go | 	if f, ok := o.(OrgForeigner); ok { | 	if f, ok := o.(OrgForeigner); ok && len(certs) > 3 { | TestIdentityMarksAnotherOrganisationsCaller
+foreign-header-missing | org_identity.go | 		h.Set(ForeignHeader, "1") | 		_ = h | TestIdentityHeadersMarkAnotherOrganisationsCaller
+# A grant's own end is told as one, never as a revoke or a bare reset (a network fault).
+end-says-revoked | org.go | 				abort, flows := endedAbort, dgram.ReasonEnded | 				abort, flows := revokedAbort, dgram.ReasonRevoked | TestOrgSessionRevokedSaysSo
+# A framed session (relay spec/ConfirmedEnd.tla): the reason of its end
+# rides the reset of the stream it is on and ends it at the client, and a
+# session that never moves ends with its one stream.
+cut-reason-not-sent | direct.go | 		_ = s.AbortWith(a) | 		_ = s | TestOrgSessionRevokedSaysSo
+cut-reason-reattaches | direct_client.go | 	if a, ok := errors.AsType[*link.Abort](err); ok && (a.Code == revokedAbort.Code || a.Code == endedAbort.Code) { | 	if a, ok := errors.AsType[*link.Abort](err); ok && a == nil { | TestDirectRevokedClientCutOnEveryPath
+# A session whose target is down ends with the agent's word on its first stream, only on that one.
+target-down-reattaches | direct_client.go | 	if a, ok := errors.AsType[*link.Abort](err); ok && last.IsZero() && targetDown(a) { | 	if a, ok := errors.AsType[*link.Abort](err); ok && last.IsZero() && targetDown(a) && false { | TestDirectTargetDownEndsTheSession
+target-down-on-any-stream | direct_client.go | 	if a, ok := errors.AsType[*link.Abort](err); ok && last.IsZero() && targetDown(a) { | 	if a, ok := errors.AsType[*link.Abort](err); ok && targetDown(a) { | TestDirectTargetDownEndsTheSession
+fixed-session-outlives-its-stream | org.go | 	relayed.end.set(func(error) { pc.lose() }) | 	_ = pc | TestOrgSessionCutIsResetAtTarget
+# An end that came before the hook was set (the path layer reads the stream
+# first) still ends the session.
+early-end-dropped | direct.go | 	if early { | 	if early && false { | TestFixedSessionEndsWithAStreamCutAtItsStart
+# A refused session is read as refused: the far end says its last word (a
+# TLS alert, a reset reason) and closes, and a write that fails beside the
+# read of that word does not replace it.
+last-word-not-awaited | direct.go | 	if err != nil && s.wordFirst && s.end != nil { | 	if false && s.wordFirst && s.end != nil { | TestFixedSessionEndsWithWhatItsStreamRead
+last-word-dropped | direct_client.go | 		if w := e.word(); w != nil && !errors.Is(w, io.EOF) { | 		if w := e.word(); w != nil && false { | TestFixedSessionLastWord
+clean-end-is-a-word | direct_client.go | 		if w := e.word(); w != nil && !errors.Is(w, io.EOF) { | 		if w := e.word(); w != nil { | TestFixedSessionLastWord
+own-close-is-a-word | direct.go | 	e.deaf = !e.ended | 	e.deaf = false | TestFixedSessionLastWord
+# The control session's ClientHello goes with its open (nf1Control): the
+# listener's word on direct paths still comes before its proof.
+round-control-answer-unchecked | direct_nf1.go | 	if !nf1.TakesDirect(hints) { | 	if false { | TestNF1ControlNeedsADirectAnswer
+late-control-is-a-refusal | direct_server.go | 			if over { | 			if over && false { | TestControlAfterItsSessionIsNoRecordedRefusal
+control-refusals-unrecorded | direct_server.go | 			if over { | 			if over = true; over { | TestControlAfterItsSessionIsNoRecordedRefusal
+# The service is reached before the client's certificate is checked.
+dial-unproven | org.go | 	tc := tlsend.Server(s, cfg) | 	tc := tlsend.Server(s, cfg); _ = dial() | TestBytesBehindAnUncheckedCertificate
+direct-tickets-on | direct_server.go | 		SessionTicketsDisabled: true, | 		SessionTicketsDisabled: false, | TestDirectListenersTakeNoEarlyData

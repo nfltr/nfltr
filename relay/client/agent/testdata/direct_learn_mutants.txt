@@ -1,0 +1,17 @@
+# The public address an agent asked for ahead (direct_learn.go): left out of
+# the offer, offered though it is old, another network's or another relay's,
+# or asked for again a moment later.
+learn-left-out | direct_server.go | 	cands = d.withLearned(cands, relay, len(slow)) | 	_ = d.withLearned(cands, relay, len(slow)) | TestLearnedAddressIsInTheOffer
+learn-old | direct_learn.go | 	return l.addr, l.addr.IsValid() && l.from == relay && time.Since(l.at) < learnedFor | 	return l.addr, l.addr.IsValid() && l.from == relay | TestLearnedAddressIsInTheOffer
+learn-other-relay | direct_learn.go | 	return l.addr, l.addr.IsValid() && l.from == relay && time.Since(l.at) < learnedFor | 	return l.addr, l.addr.IsValid() && time.Since(l.at) < learnedFor | TestLearnedAddressIsInTheOffer
+learn-net-kept | direct_netagain.go | 	d.learned.forget() | 	_ = d.learned.forget | TestLearnedAddressIsInTheOffer
+learn-late-kept | direct_learn.go | 	if net != l.net { | 	if false { | TestLearnedAddressIsInTheOffer
+learn-again | direct_learn.go | 	if l.relay == nil || l.asking || l.addr.IsValid() && l.from == l.relay.addr && time.Since(l.at) < learnedFresh { | 	if l.relay == nil || l.asking { | TestLearnedAddressIsInTheOffer
+learn-never-again | direct_learn.go | 	if l.relay == nil || l.asking || l.addr.IsValid() && l.from == l.relay.addr && time.Since(l.at) < learnedFresh { | 	if l.relay == nil || l.asking || l.addr.IsValid() { | TestLearnedAddressIsInTheOffer
+# The relay's looked-up addresses (internal/relaynames), the Dialer's in its
+# direct client: its own instead, a dead one kept, or an old network's kept.
+names-own | direct_client.go | 		ep.names = cfg.names | 		_ = cfg.names | TestRelayNameLookedUpOnce
+names-qad-untold | direct.go | 			e.names.Failed(addr, at) | 			_ = at | TestRelayNameLookedUpOnce
+names-net-kept | direct_birthday.go | 	e.names.Forget() | 	_ = e.names | TestRelayNameLookedUpOnce
+names-link-untold | agent_link.go | 				l.dial.QUIC.names.Failed(addr, at) | 				_ = at | TestRelayNameLookedUpOnce
+names-link-asks | agent_link.go | 	at, err := q.names.Resolve(ctx, net.JoinHostPort(q.Host, strconv.Itoa(port))) | 	at, err := (*relaynames.Names)(nil).Resolve(ctx, net.JoinHostPort(q.Host, strconv.Itoa(port))) | TestRelayNameLookedUpOnce

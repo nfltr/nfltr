@@ -1,0 +1,356 @@
+# Planted bugs of orgid (scripts/go-mutants.sh client/orgid/testdata/mutants.txt,
+# make test-go-mutants, in make ci): each line "<mutant> | <file> | <exact
+# line text> | <replacement> | <test>"; the lines of one mutant are applied
+# together and its test must then fail. The verifier's and the machine
+# identity's mutants of org/orgpki, orgmachine and orgenrol, moved with
+# their code. Models: spec/proverif/enrol.pv and spec/enrol/Enrol.tla
+# (no-expiry-timer: NoExpiredSession; no-cut-on-update, reload-skips-crl:
+# RevocationBound; push-only: TakesEffect; crl-no-wake-on-rotation:
+# MachinesFollowRotation), spec/orgmove/OrgHosted.tla and
+# spec/proverif/orghosted.pv (until-leaf-only: DelegationBound, finding F1;
+# ignore-root-crl, root-crl-unsigned, reload-skips-issuers, keep-sessions:
+# RevokedIssuerRefused), spec/proverif/e2ee_tcp.pv (the client's name and
+# check, the group). Not here: the issuer's (org/orgpki), keep-old-root
+# (the verifier holds one root: TakeRotation replaces it).
+# What a peer can make a machine keep (revokebound.go) and a vendor's proof (crossgrant.go).
+revoke-any-key | revokebound.go | 	if !ok || m.Person == "" { | 	if _ = ok; true { return true }; if m.Person == "" { | TestOnlyAnApproversRevokeIsKept
+revoke-any-member | revokebound.go | 		if slices.Contains(people, m.Person) { | 		if len(people) > 0 { | TestOnlyAnApproversRevokeIsKept
+revoke-any-size | revokebound.go | 		if len(r) > maxRevokeSize { | 		if false { | TestOnlyAnApproversRevokeIsKept
+revoke-no-bound | revokebound.go | 			if by, err = orglog.KeyID(c.PublicKey); err != nil || held[by]+more[by] >= maxHeldRevokes { | 			if by, err = orglog.KeyID(c.PublicKey); err != nil { | TestHeldRevokesAreBoundedPerSigner
+revoke-forged-displaces | revokebound.go | 		if ok, _ := v.takeGrantRevoke(r, false); ok { // its signature, and not held | 		if ok := true; ok { | TestAForgedRevokeDisplacesNoRealOne
+gossip-same-revokes | revokebound.go | 		out = append(out, old[(from+i)%len(old)]) | 		out = append(out, old[(from*0+i)%len(old)]) | TestEveryHeldRevokeTravels
+gossip-frame-unbounded | revokebound.go | 		if len(out) == orggossip.MaxGossipEntries || size+len(l) > budget { | 		if len(out) == orggossip.MaxGossipEntries { | TestGossipLinesFitTheFrame
+vendor-root-unchecked | crossgrant.go | 	if k, kerr := orglog.KeyID(root.PublicKey); err != nil || kerr != nil || k != first || root.CheckSignatureFrom(root) != nil { | 	if k, kerr := orglog.KeyID(root.PublicKey); err != nil || kerr != nil || k != first { | TestAForgedVendorCertificateDeniesNoGrant
+vendor-recovery-unchecked | crossgrant.go | 	if rk, err := orglog.KeyID(rec.PublicKey); err != nil || !slices.Contains(at.Recovery, rk) { | 	if rk, err := orglog.KeyID(rec.PublicKey); err != nil || rk == "" { | TestAForgedVendorCertificateDeniesNoGrant
+vendor-junk-kept | crossgrant.go | 		return err != nil || !keep[e.ID()] | 		return err != nil || e == nil | TestAVendorProofsUnsignedLinesAreNotKept
+# A later release's pass is no grant here.
+unknown-carrier-admits | grant.go | 	if gerr != nil { | 	if gerr != nil && isGrant(leaf) { | TestPassedOnAccessFitsTheClientCertificates
+no-chain-check | verify.go | 	chains, err := c.Verify(opts) | 	_ = opts; chains, err := [][]*x509.Certificate{{c, issuer, v.root}}, error(nil) | TestForgedNameRefused
+no-name-check | verify.go | 		dnsName = MachineDNS(want.Name, v.orgID) | 		_ = 0 | TestForgedNameRefused
+no-name-check | verify.go | 	if want.Name != "" && leaf.Subject.CommonName != want.Name { | 	if false { | TestForgedNameRefused
+no-expiry-check | verify.go | 	opts := x509.VerifyOptions{Roots: roots, Intermediates: inter, DNSName: dnsName, CurrentTime: now, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny}} | 	opts := x509.VerifyOptions{Roots: roots, Intermediates: inter, DNSName: dnsName, CurrentTime: c.NotBefore, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny}} | TestExpiredRefused
+no-crl-check | verify.go | 	if crl.revoked[leaf.SerialNumber.String()] { | 	if false { | TestRevokedRefused
+no-group-check | verify.go | 	if want.Group != "" && !slices.Contains(groups, want.Group) { | 	if false { | TestE2EETCPModelBindingsGroupDialClient
+leaf-group-outside-issuer | verify.go | 		if !subset(groups, iss.Subject.OrganizationalUnit) { | 	if false { | TestGroupOutsidePolicyRefused
+fail-open | verify.go | 	if !now.Before(crl.next) { | 	if false { | TestLapsedCRLRefused
+accept-older-crl | verify.go | 	if held := v.crls[fp]; held != nil && crl.Number.Cmp(held.number) <= 0 { | 	if held := v.crls[fp]; false && held != nil { | TestLapsedCRLRefused
+rotate-by-primary | verify.go | 	if err := c.CheckSignatureFrom(recovery); err != nil { | 	if err := c.CheckSignatureFrom(current); err != nil { | TestRotationOnlyByRecoveryKey
+replayed-rotation | verify.go | 	if !c.NotBefore.After(current.NotBefore) { | 	if false { | TestRotationOnlyByRecoveryKey
+client-no-name-check | identity.go | 	id, err := m.ver.Check(leaf, issuer, Peer{Name: name}, now) | 	id, err := m.ver.Check(leaf, issuer, Peer{}, now) | TestNamedMachineAndGroup
+client-skips-check | identity.go | 			return until, fmt.Errorf("the server is not machine %s of the organisation: %w", name, err) | 			_ = err | TestNamedMachineAndGroup
+group-dial-skips-check | identity.go | 			return until, fmt.Errorf("the server is not a machine of group %s: %w", group, err) | 			_ = err | TestGroupDialChecksTheGroup
+no-expiry-timer | ../orggossip/hold.go | 			if n := now(); !n.Round(0).Before(until.Round(0)) { | 			if n := now(); n.IsZero() { | TestHoldEndsAtUntil
+no-cut-on-update | ../orggossip/hold.go | 			u, err := check(now()) | 			u, err := until, error(nil) | TestRevocationCutsHeldSession
+reload-skips-crl | identity.go | 		if err := m.ver.TakeCRL(crl, issuer, now); err != nil { | 		if false && m.ver.TakeCRL(crl, issuer, now) != nil { | TestRevocationCutsHeldSession
+take-crl-unchecked | identity.go | 	if err := m.ver.KeepCRL(crl, issuer, now, keep); err != nil { | 	if err := keep(); err != nil || issuer == nil { | TestTakeKeepsWhatTheVerifierTakes
+push-only | follow.go | 		if time.Since(fresh) >= every { | 		if fresh.IsZero() { | TestFollowTakesTheRevokePushAndBackstop
+crl-no-wake-on-rotation | follow.go | 			again = retry() // before apply: a rotation taken meanwhile closes it | 			_ = retry | TestFollowTakesTheNewIssuersCRLAtTheRotation
+until-leaf-only | verify.go | 	for _, c := range chains[0] { // the leaf, its issuer, the root: a stolen issuer key signs a leaf past its own NotAfter (OrgHosted.tla DelegationBound) | 	for _, c := range chains[0][:1] { | TestOrgHostedModelBindings
+ignore-root-crl | verify.go | 	if ch := chains[0]; len(ch) >= 2 && v.issuers != nil && v.issuers.revoked[ch[len(ch)-2].SerialNumber.String()] { | 	if false { | TestOrgHostedModelBindings
+# A root-revoked issuer at every chain position, and an issuer's certificate
+# as a leaf: its own CRL taken, itself admitted.
+revoked-issuer-crl-taken | verify.go | 	if ch := chains[0]; len(ch) >= 2 && v.issuers != nil && v.issuers.revoked[ch[len(ch)-2].SerialNumber.String()] { | 	if ch := chains[0]; len(ch) >= 3 && v.issuers != nil && v.issuers.revoked[ch[len(ch)-2].SerialNumber.String()] { | TestOrgHostedModelBindings
+ca-as-leaf | verify.go | 	if len(chain) != 3 || chain[0].IsCA { | 	if true { return chain[len(chain)-2], nil }; if len(chain) != 3 || chain[0].IsCA { | TestOrgHostedModelBindings
+root-crl-unsigned | verify.go | 	err = crl.CheckSignatureFrom(v.root) | 	err = nil | TestOrgHostedModelBindings
+reload-skips-issuers | identity.go | 	newIssuers := issuers != nil && !bytes.Equal(issuers, m.issuers) && m.ver.TakeIssuerCRL(issuers) == nil | 	newIssuers := false && issuers != nil | TestRootRevocationOfTheIssuerCutsHeldSessions
+keep-sessions | identity.go | 	if newCRL || newCert || newIssuers || newLog || newCp || newPartner || newest { | 	if newCRL || newCert || newLog || newCp { | TestRootRevocationOfTheIssuerCutsHeldSessions
+# spec/proverif/app_enrol.pv:
+# a service's persons and apps (BIND:app.attrs), an nfltr URI SAN of
+# another organisation (BIND:app.urihost, finding F1).
+no-app-check | verify.go | 	if want.Apps != nil && !slices.Contains(want.Apps, app) { | 	if false { | TestAppEnrolModelBindingsAttrs
+no-user-check | verify.go | 	if want.Users != nil && !slices.Contains(want.Users, person) { | 	if false { | TestAppEnrolModelBindingsAttrs
+uri-host-unchecked | verify.go | 		if u.Scheme == "nfltr" && u.Host != Domain(v.orgID) { | 		if false { | TestAppEnrolModelBindingsAttrs
+# The relay's copy of the CRL (spec/enrol/CrlCarriers.tla): not read
+# (mailbox-only: CurrentWithoutMailbox); taken past its NextUpdate
+# (stale-copy: RevocationBound) or older than the one held (copy-rollback).
+no-copy-read | follow.go | 	if cp, ok := mb.(CRLCopy); ok { | 	if cp, ok := mb.(CRLCopy); false && ok { | TestFollowTakesTheRelayCopyWhileTheMailboxIsDown
+stale-copy | verify.go | 	if !now.Before(crl.NextUpdate) { | 	if false { | TestFollowRefusesAStaleRolledBackOrUnsignedCopy
+read-pair-once | identity.go | 		if strings.Contains(err.Error(), "private key does not match public key") { | 		if strings.Contains(err.Error(), "a mismatch never") { | TestReadPairWaitsForTheWritersCertificate
+client-tickets-on | identity.go | 		SessionTicketsDisabled: true, | 		SessionTicketsDisabled: false, | TestOrgClientTLSHasNoTickets
+# Access rules (policy.go, identity.go; the relay server's GroupMirror spec
+# PeerRuleSigned, PeerRuleStaleBound, PeerRuleMonotone;
+# spec/proverif/svc_access.pv query 4): the root's signature, the status's
+# issuer chained to the root, newer only, fail closed past its life, and a
+# principal matched only by its own kind.
+rule-unsigned | policy.go | 	if !RootSigned(root, append([]byte(PolicyPrefix), sp.Body...), sp.Sig) { | 	if false { | TestSvcAccessModelBindingsPolicy
+peer-rule-unsigned | policy.go | 	_, err = v.verify(iss, nil, "", now) | 	_, err = v.verify(iss, nil, "", now); err = nil | TestAccessRulesFromTheSignedStatus
+peer-rule-older | policy.go | 	if old := r.held; old != nil && old.root.Equal(h.root) && (h.policy.Number < old.policy.Number || h.policy.Number == old.policy.Number && !h.at.After(old.at)) { | 	if old := r.held; false && old != nil { | TestAccessRulesFromTheSignedStatus
+peer-rule-no-expiry | policy.go | 	case !now.Before(pol.until): | 	case false: | TestAccessRulesFromTheSignedStatus
+rules-crl-life | policy.go | 	until := st.At.Add(RulesLife) | 	until := st.CRL.NextUpdate | TestAccessRulesEndWithTheStatusAge
+rule-kind-confusion | policy.go | 		return slices.Contains(c.Groups, n) | 		return slices.Contains(c.Groups, n) || c.Name == n | TestSvcAccessModelBindingsPolicy
+rule-any-service | policy.go | 		return (r.Service == service || r.Service == AnyService) && matches(r.Who, client) && matches(r.Where, self) | 		return matches(r.Who, client) && matches(r.Where, self) | TestSvcAccessModelBindingsPolicy
+rule-any-place | policy.go | 		return (r.Service == service || r.Service == AnyService) && matches(r.Who, client) && matches(r.Where, self) | 		return (r.Service == service || r.Service == AnyService) && matches(r.Who, client) | TestSvcAccessModelBindingsPolicy
+approver-any-service | policy.go | 		return a.Where == where && a.Service == service && slices.Contains(a.People, person) | 		return a.Where == where && slices.Contains(a.People, person) | TestSvcAccessModelBindingsPolicy
+client-no-grant | grant.go | 		g := newerCarrier(where, m.grantFor(cert.Leaf, service, where, time.Now()), m.directGrantFor(cert, m.ver, m.orgID, service, where, time.Now())) | 		g := newerCarrier(where, m.grantFor(cert.Leaf, service, where, time.Now()), m.directGrantFor(cert, m.ver, m.orgID, service, where, time.Now())); g = nil | TestGrantSessionAdmittedAndCut
+identity-audit-nowhere | identity.go | 	m.log = &orgaudit.Log{Dir: dir, Signer: m.current} | 	m.log = &orgaudit.Log{Dir: filepath.Join(dir, "elsewhere"), Signer: m.current} | TestIdentitySessionAudited
+# Rules end with their root (the relay server's GroupMirror spec
+# RulesFollowRotation, mutant rules-survive-rotation there): a
+# rotated-out root's rules admit no one and do not outrank the new root's
+# by their number; a status only from an issuer in force.
+rules-survive-rotation | policy.go | 	case pol == nil || !pol.root.Equal(root): | 	case pol == nil || root == nil: | TestAccessRulesEndAtRootRotation
+rules-old-root-number | policy.go | 	if old := r.held; old != nil && old.root.Equal(h.root) && (h.policy.Number < old.policy.Number || h.policy.Number == old.policy.Number && !h.at.After(old.at)) { | 	if old := r.held; old != nil && (h.policy.Number < old.policy.Number || h.policy.Number == old.policy.Number && !h.at.After(old.at)) { | TestAccessRulesEndAtRootRotation
+status-issuer-bare-signature | policy.go | 	_, err = v.verify(iss, nil, "", now) | 	err = iss.CheckSignatureFrom(root) | TestAccessRulesEndAtRootRotation
+# The newest list, rules and status a machine took, and the clock's floor,
+# hold across a restart (MarksFile).
+marks-not-loaded | identity.go | 	if err := LoadMarks(dir, ver, &m.rules); err != nil { | 	if err := error(nil); err != nil { | TestMarksHoldAcrossARestart
+crl-below-floor | verify.go | 	if crl.Number.Cmp(big.NewInt(v.floorCRL)) < 0 { | 	if false { | TestMarksHoldAcrossARestart
+clock-unchecked | verify.go | 	if now.Add(clockSkew).Before(v.seen) { | 	if false { | TestMarksHoldAcrossARestart
+rules-below-floor | policy.go | 	if n := v.Newest().Rules; h.policy.Number < n && v.Root().Equal(h.root) { // RulesFloor.tla TakeList | 	if n := v.Newest().Rules; false { | TestMarksHoldAcrossARestart
+status-below-floor | policy.go | 	if r.floorRoot == Fingerprint(h.root) && h.at.Before(r.floorAt) { | 	if false { | TestMarksHoldAcrossARestart
+seen-not-moved | verify.go | 		v.seen, v.seenCRL = crl.ThisUpdate, crl.Number.Int64() | 		_ = v.seen | TestMarksHoldAcrossARestart
+seen-never-back | verify.go | 		v.seen, v.seenCRL = crl.ThisUpdate, crl.Number.Int64() | 		v.seen, v.seenCRL = maxTime(v.seen, crl.ThisUpdate), crl.Number.Int64() | TestListDatedAheadEndsWithTheNext
+newest-by-the-checkpoint | verify.go | 	newest := crl.Number.Cmp(big.NewInt(v.seenCRL)) > 0 | 	newest := crl.Number.Cmp(big.NewInt(v.highestCRL())) > 0 | TestListDatedAheadEndsWithTheNext
+newer-list-behind-the-floor | verify.go | 	if err := v.clockOK(now); err != nil && !newest { // a newer list says itself where the clock's floor is (below) | 	if err := v.clockOK(now); err != nil { | TestListDatedAheadEndsWithTheNext
+# Root-held membership (spec/proverif/rootheld.pv, spec/rootheld/MemberLog.tla):
+log-ignored | verify.go | 		if logged, why, err = v.logAdmits(leaf); err != nil { | 		if logged, why, err = (*orglog.Machine)(nil), "", error(nil); err != nil { | TestOrgLogAdmitsOnlyLoggedKeys
+leaf-unchecked | verify.go | 	case m.Machine != leaf.Subject.CommonName || PersonOf(leaf) != "" && m.Person != PersonOf(leaf) || !sameSet(m.Groups, leaf.Subject.OrganizationalUnit): | 	case false: | TestOrgLeafDisagreesWithTheLog
+grant-issuer | grant.go | 	return v.checkApproval(g, gr, issuer, leaf, client, self, services, now) | 	return gr, g.NotAfter, "", nil | TestOrgGrantNeedsALoggedApproval
+approver-unchecked | grant.go | 	case !slices.Contains(st.ApproversOf(a.Service, a.Where), person) && !ApprovesAny(st, key): // BIND:rh.apprpol | 	case false && st != nil && key != "": | TestRootHeldVerifierModelBindings
+self-approve | grant.go | 	case a.Who == KindPerson+":"+person, key == lk: // the requester's person, or its very key (a machine asks as itself) | 	case false && key == lk: | TestOrgGrantNeedsALoggedApproval
+self-approve-own-key | grant.go | 	case a.Who == KindPerson+":"+person, key == lk: // the requester's person, or its very key (a machine asks as itself) | 	case a.Who == KindPerson+":"+person, false && key == lk: | TestApproverNeverApprovesItsOwnKeysRequest
+approval-end-ignored | grant.go | 	case !now.Before(a.Until) || !now.Before(g.NotAfter): | 	case !now.Before(g.NotAfter): | TestOrgGrantNeedsALoggedApproval
+log-not-reloaded | identity.go | 	newLog, logErr := TakeLogFile(m.ver, logFile, m.logFile) // refused: the verifier admits no one (TakeLog), the rest is still taken | 	newLog, logErr := false, error(nil) | TestOrgLogRemovalMidSessionAndRestart
+# unpinned-falls-open: equivalent (a verifier holding no log admits no one,
+# so leaving it without one after a refused pin refuses as the empty log does).
+peer-log-fails-closed | verify.go | 			return false, err // a peer's lines: v is left as it was | 			v.log = orglog.New(""); return false, err | TestOrgHeadExchangeTakesOnlySignedEntries
+gossip-unbounded | revokebound.go | 		if len(out) == orggossip.MaxGossipEntries || size+len(l) > budget { | 		if size+len(l) > budget { | TestOrgGossipLinesBounded
+approval-no-rev-check | grant.go | 	case crl.revoked[g.SerialNumber.String()]: // the issuer's deny: the grant's serial listed | 	case false: | TestOrgGrantNeedsALoggedApproval
+# A machine holding no member log admits no one (the leaf's word as before the log).
+# no-log-admits (logAdmits with no log) is equivalent: a verifier
+# holding no log takes no checkpoint (TakeCheckpoint needs a log to check it against), so
+# fresh refuses it too (two guards); no-checkpoint-admits below is the other guard's
+# mutant.
+ignore-lapse | verify.go | 	case !now.Before(v.cp.Until()): | 	case false: | TestCheckpointLapseRefuses
+no-checkpoint-admits | verify.go | 	case v.cp == nil: | 	case false && v.cp == nil: | TestCheckpointLapseRefuses
+cp-without-issuers | verify.go | 	if n := c.IssuersNumber(); n.Sign() > 0 && (v.issuers == nil || v.issuers.number.Cmp(n) < 0) { | 	if n := c.IssuersNumber(); false && n.Sign() > 0 { | TestCheckpointWithheldIssuerRevocation
+cp-older-replaces | verify.go | 	if v.cp != nil && !c.Time().After(v.cp.Time()) && v.log.CheckCheckpoint(v.cp) == nil { | 	if false { | TestCheckpointLapseRefuses
+cp-until-uncapped | verify.go | 	if !v.foreign && cpUntil.Before(until) { // a session ends when the checkpoint lapses (MemberLog.tla Tick) | 	if false { | TestCheckpointLapseRefuses
+admin-unchecked | grant.go | 	_, admin := st.Admins[key] | 	admin := true | TestAdminOrOwnerApprovesAny
+# Cross-organisation grants (spec/proverif/crossgrant.pv
+# Admit; spec/crossgrant/CrossGrant.tla NamedOnly, LogOnly, InWindow,
+# CustomerOnly): each check of crossgrant.go removed.
+xg-vorg-unpinned | crossgrant.go | 	if vd == nil || vd.logOrg() != a.VOrg { // BIND:xg.vorg | 	if vd == nil { | TestCrossGrantModelBindings
+xg-who-unchecked | crossgrant.go | 	case a.Who != KindPerson+":"+id.Person && !(len(a.Who) > len(KindGroup)+1 && a.Who[:len(KindGroup)+1] == KindGroup+":" && slices.Contains(id.Groups, a.Who[len(KindGroup)+1:])): // BIND:xg.who | 	case false: | TestCrossGrantModelBindings
+xg-svc-unbound | crossgrant.go | 	case !slices.Contains(services, a.Service) || !matches(a.Where, self): // BIND:xg.svc | 	case false: | TestCrossGrantModelBindings
+xg-no-window | crossgrant.go | 	case a.At.IsZero() || a.NB.Before(a.At) || a.Until.Sub(a.At) > MaxCrossGrantLife: // BIND:xg.window | 	case false: | TestCrossGrantModelBindings
+xg-rec-unchecked | crossgrant.go | 	case a.Rec != RecSessions: // BIND:xg.rec | 	case false: | TestCrossGrantModelBindings
+xg-approver-unchecked | crossgrant.go | 	if !slices.Contains(v.log.State().ApproversOf(a.Service, a.Where), person) { | 	if false { | TestCrossGrantModelBindings
+xg-root-unchecked | crossgrant.go | 		if !RootSigned(v.root, append([]byte(GrantActPrefix), sa.Body...), sa.Sig) { | 		if false { | TestCrossGrantModelBindings
+# The vendor from the head exchange (phase 2 step 2):
+# only an organisation a customer-signed grant named, only under the root
+# its log's genesis pins.
+vendor-unwanted | crossgrant.go | 	if !now.Before(until) { | 	if until.IsZero() && false { | TestCrossGrantVendorFromTheHeadExchange
+vendor-unpinned | crossgrant.go | 		return err != nil || !keep[e.ID()] | 		return err != nil || e == nil | TestCrossGrantVendorFromTheHeadExchange
+vendor-unpinned | crossgrant.go | 	if _, err := vd.TakeLog(validLines(org, nil, entries)); err != nil || vd.logOrg() != org { | 	if _, err := vd.TakeLog(validLines(org, nil, entries)); err != nil { | TestCrossGrantVendorFromTheHeadExchange
+vendor-unpinned | ../orglog/record.go | 		if e, err := Parse(l); err == nil && e.Op == OpGenesis && e.ID() == org { | 		if e, err := Parse(l); err == nil && e.Op == OpGenesis { | TestCrossGrantVendorFromTheHeadExchange
+vendor-unpinned | partner.go | 	if pinned && root.Org != pin.Genesis { // BIND:pr.gid | 	if false { | TestCrossGrantVendorFromTheHeadExchange
+# The vendor's CRL followed and the vendor's id shown.
+xg-follow-ended | crossgrant.go | 		if !now.Before(v.wanted[vorg]) { | 		if false { | TestCrossGrantVendorCRLFollowed
+xg-vcrl-any-org | crossgrant.go | 		return fmt.Errorf("org: this machine holds no organisation %s", vorg) | 		return nil | TestCrossGrantVendorCRLFollowed
+xg-vid-any-entry | vendorid.go | 	if e.Op != orglog.OpGenesis || e.ID() != vorg { | 	if false { | TestVendorOrgID
+xg-fresh-vendor-issuer | fresh.go | 		issuer = certs[3] | 		issuer = certs[1] | TestCrossGrantFreshBound
+# The request binding and the passkey check (spec/phoneapprove: page-sets-until and
+# page-sets-who RequestBound/WhoBound, group-widens RequestedOnly).
+req-any-signer | grant.go | 	case err != nil || !bytes.Equal(rc.RawSubjectPublicKeyInfo, leaf.RawSubjectPublicKeyInfo) || !RootSigned(rc, append([]byte(GrantActPrefix), rs.Body...), rs.Sig): | 	case err != nil || rc == nil: | TestApprovalBoundToItsRequest
+req-any-digest | grant.go | 	case hex.EncodeToString(sum[:]) != a.Digest: | 	case sum[0] != sum[0]: | TestApprovalBoundToItsRequest
+req-any-service | grant.go | 	case r.Where != a.Where || r.Service != a.Service: | 	case false: | TestApprovalBoundToItsRequest
+page-sets-until | grant.go | 	case for_ <= 0 || for_ > MaxGrantFor || a.Until.After(r.NotAfter.Add(for_)): | 	case for_ <= 0 || for_ > MaxGrantFor: | TestApprovalEndBoundUnderLongCarrier
+page-sets-who | grant.go | 	} else if who != "" && who != a.Who { | 	} else if false { | TestApprovalBoundToItsRequest
+group-widens | crossgrant.go | 	} else if who == "" && a.Who != KindPerson+":"+id.Person || who != "" && who != a.Who { | 	} else if who != "" && who != a.Who { | TestCrossApprovalBoundToItsRequest
+passkey-any-type | passkey.go | 	case cd.Type != "webauthn.get": | 	case false: | TestPasskeyActVerified
+passkey-any-challenge | passkey.go | 	case cd.Challenge != base64.RawURLEncoding.EncodeToString(PasskeyChallenge(sa.Body)): | 	case base64.RawURLEncoding == nil: | TestPasskeyActVerified
+passkey-any-origin | passkey.go | 	case cd.Origin != k.Origin || cd.CrossOrigin || cd.TopOrigin != "": | 	case false: | TestPasskeyActVerified
+passkey-any-rp | passkey.go | 	case len(p.AuthData) < 37 || !bytes.Equal(p.AuthData[:32], rp[:]): | 	case len(p.AuthData) < 37 || rp[0] != rp[0]: | TestPasskeyActVerified
+passkey-no-uv | passkey.go | 	case p.AuthData[32]&flagUP == 0 || p.AuthData[32]&flagUV == 0: | 	case p.AuthData[32]&flagUP == 0: | TestPasskeyActVerified
+passkey-no-sig | passkey.go | 	if !ecdsa.VerifyASN1(k.Pub, sum[:], p.Sig) { | 	if _, _ = sum, (ecdsa.PublicKey{}); false { | TestPasskeyActVerified
+rules-warn-never | policy.go | 	if r.held == nil || r.warned || now.Sub(r.held.at) < RulesWarnAge { | 	if r.held == nil || r.warned || now.Sub(r.held.at) < RulesLife { | TestRulesStaleWarnsOnce
+rules-warn-again | policy.go | 	r.warned = true | 	r.warned = false | TestRulesStaleWarnsOnce
+rules-stale-unnamed | policy.go | 		return nil, fmt.Errorf("%s (status of %s, its rules ended at %s)", RulesStale, pol.at.Format(time.RFC3339), pol.until.Format(time.RFC3339)) | 		return nil, fmt.Errorf("lapsed (status of %s, its rules ended at %s)", pol.at.Format(time.RFC3339), pol.until.Format(time.RFC3339)) | TestAccessRulesLifeUnderClockSkew
+# A vendor's machine and its customer's organisation (crossdial.go): only a
+# verifier made Foreign checks without the member log, and only the
+# customer's issuer's grants are held.
+xorg-foreign-every-verifier | verify.go | 	if !v.foreign { // another organisation's machine: its log is not this machine's to read (Foreign) | 	if false { | TestForeignVerifierChecksWithoutTheMemberLog
+xorg-cross-any-issuer | crossdial.go | 	_, err := ver.verify(issuer, nil, "", time.Now()) | 	_, err := [][]*x509.Certificate(nil), error(nil) | TestTakeCrossOrgFromTheAnswer
+xorg-cross-unsigned-grant | crossdial.go | 	grants = slices.DeleteFunc(slices.Clone(grants), func(g *x509.Certificate) bool { return g.CheckSignatureFrom(issuer) != nil }) | 	grants = slices.Clone(grants) | TestTakeCrossOrgFromTheAnswer
+xorg-cross-revoked-presented | crossdial.go | 	return crl != nil && crl.revoked[c.SerialNumber.String()] | 	return crl != nil && false | TestCrossGrantRevokedOnTheCRLIsNotPresented
+# Direct grants (spec/proverif/approvedirect.pv and its TLA+ model; client/orgid/direct.go): one planted bug per mutant.
+direct-unlisted-approver | grant.go | 	case !slices.Contains(st.ApproversOf(a.Service, a.Where), person) && !ApprovesAny(st, key): // BIND:rh.apprpol | 	case false && !ApprovesAny(st, key): | TestDirectUnlistedApprover
+direct-other-requester | direct.go | 	case a.Key != lk: // NoWiden: another requester | 	case lk == "": | TestDirectOtherRequester
+direct-expired-accepted | grant.go | 	case !now.Before(a.Until) || !now.Before(g.NotAfter): | 	case false: | TestDirectExpired
+direct-relay-extends | grant.go | 	if !ok || !RootSigned(ac, append([]byte(GrantActPrefix), sa.Body...), sa.Sig) { // BIND:rh.apprmember | 	if !ok || false { // BIND:rh.apprmember | TestDirectRelayExtends
+direct-hosted-grants | grant.go | 	person, ok := ApproverOf(v.log.State(), v.orgID, key) | 	person, ok := ApproverOf(v.log.State(), v.orgID, key); if !ok { person, ok = PersonOf(ac), true } | TestDirectHostedSignerGrants
+direct-past-cap | direct.go | 	case capOf > 0 && a.Until.Sub(a.NB) > capOf: // the root's cap for the service | 	case false && a.Until.Sub(a.NB) > capOf: // the root's cap for the service | TestDirectGrantPastCap
+direct-past-longest | direct.go | 	case a.Until.Sub(a.NB) > MaxGrantFor: // whatever window the requester and the approver signed | 	case false: | TestDirectGrantPastTheLongestGrant
+carried-root-revoke-ignored | grant.go | 	if v.grantRevs[a.ID][rootRevoker] || v.grantRevs[a.ID][key] { // sent directly: the issuer may be off, its CRL a day old | 	if v.grantRevs[a.ID][key] { | TestADirectRevokeEndsACarriedGrant
+carried-approver-revoke-ignored | grant.go | 	if v.grantRevs[a.ID][rootRevoker] || v.grantRevs[a.ID][key] { // sent directly: the issuer may be off, its CRL a day old | 	if v.grantRevs[a.ID][rootRevoker] { | TestADirectRevokeEndsACarriedGrant
+carried-any-revoke | grant.go | 	if v.grantRevs[a.ID][rootRevoker] || v.grantRevs[a.ID][key] { // sent directly: the issuer may be off, its CRL a day old | 	if len(v.grantRevs[a.ID]) > 0 { | TestADirectRevokeEndsACarriedGrant
+carried-approver-unfollowed | grant.go | 	v.follow(key, a.Until) | 	_ = key | TestADirectRevokeEndsACarriedGrant
+direct-revoke-ignored | direct.go | 	case v.grantRevs[a.ID][rootRevoker] || v.grantRevs[a.ID][key]: // RevokeBound: the root's or its approver's revoke, sent directly | 	case v.grantRevs[a.ID][key]: | TestDirectRootRevoke
+direct-list-ignored | direct.go | 	if _, listed := v.directListed(a.ID); listed { // the hosted list, whichever issuer's | 	if false { | TestDirectRootRevoke
+direct-presented-list-only | direct.go | 	if _, listed := v.directListed(a.ID); listed { // the hosted list, whichever issuer's | 	if crl.revoked[DirectSerial(v.orgID, a.ID).String()] { | TestDirectRevokeOnAnyHeldList
+direct-approver-revoke-ignored | direct.go | 	case v.grantRevs[a.ID][rootRevoker] || v.grantRevs[a.ID][key]: // RevokeBound: the root's or its approver's revoke, sent directly | 	case v.grantRevs[a.ID][rootRevoker]: | TestDirectApproverRevoke
+direct-revoke-not-kept | identity.go | 	m.ver.TakeKeptRevokes(revokes) | 	_ = revokes | TestDirectRevokeTravelsPeerToPeer
+direct-revoke-not-taken | ../orggossip/orggossip.go | 		return t.TakeRevokes(peer.Revokes[:min(len(peer.Revokes), MaxGossipRevokes)]) | 		_ = t; return false, nil | TestDirectRevokeTravelsPeerToPeer
+direct-org-unbound | grant.go | 	case json.Unmarshal(sa.Body, &a) != nil || a.Act != GrantApproveAct || a.OrgID != v.orgID || a.ID != gr.Request || a.VOrg != "": // BIND:rh.apprall | 	case json.Unmarshal(sa.Body, &a) != nil || a.Act != GrantApproveAct || a.ID != gr.Request: // BIND:rh.apprall | TestDirectOrgUnbound
+direct-grant-rewritten | direct.go | 	if held, err := os.ReadFile(path); err == nil && holdsLine(held, line.Bytes()) { // #nosec G304 -- a file of the machine's own directory | 	if held, err := os.ReadFile(path); err == nil && false && holdsLine(held, line.Bytes()) { // #nosec G304 -- a file of the machine's own directory | TestTakeDirectGrantReadAgainIsKeptOnce
+direct-grant-cut-held | direct.go | 	return bytes.HasPrefix(file, line) || bytes.Contains(file, append([]byte{'\n'}, line...)) | 	return bytes.Contains(file, line[:len(line)-1]) | TestTakeDirectGrantReadAgainIsKeptOnce
+# Direct cross-organisation grants (spec/crossgrant/CrossGrant.tla with a key: DirectKeyOnly, CapOnly, HeldCuts, CRevokeCrlBound): the same checks, reached from CheckCrossGrant.
+xdirect-to-issuer | crossgrant.go | 	if a.Key != "" { // a direct grant: no issuer in the path (direct.go) | 	if false { | TestCrossDirectNeedsNoIssuer
+xdirect-any-key | direct.go | 	case a.Key != lk: // NoWiden: another requester | 	case lk == "": | TestCrossDirectOtherKey
+xdirect-no-cap | direct.go | 	case capOf > 0 && a.Until.Sub(a.NB) > capOf: // the root's cap for the service | 	case false && a.Until.Sub(a.NB) > capOf: // the root's cap for the service | TestCrossDirectPastCap
+xdirect-revoke-ignored | direct.go | 	case v.grantRevs[a.ID][rootRevoker] || v.grantRevs[a.ID][key]: // RevokeBound: the root's or its approver's revoke, sent directly | 	case false: | TestCrossDirectRevoke
+xdirect-approver-key-dropped | crossgrant.go | 	return person, key, until, nil | 	return person, "", until, nil | TestCrossDirectRevoke
+xdirect-crl-ignored | direct.go | 	if _, listed := v.directListed(a.ID); listed { // the hosted list, whichever issuer's | 	if false { | TestCrossDirectListed
+xdirect-presented-list-only | direct.go | 	if _, listed := v.directListed(a.ID); listed { // the hosted list, whichever issuer's | 	if crl.revoked[DirectSerial(v.orgID, a.ID).String()] { | TestCrossDirectRevokeWhicheverIssuerPresented
+xheld-no-direct | crossdial.go | 	for _, a := range m.crossDirect(cert, now) { // the customer's approvers' direct grants (directGrantFor) | 	for _, a := range m.crossDirect(cert, now)[:0] { | TestCrossHeldListsDirectGrants
+xapprover-admin | direct.go | 	return v.checkApprover(cert, where, service, who, false) | 	return v.checkApprover(cert, where, service, who, true) | TestCrossApproverIsNamed
+mailbox-unread | direct.go | 					_, err := m.TakeRevokes(revokes) | 					err := error(nil) | TestDirectRevokeReachesThroughTheApproversMailbox
+# KeepRevokes (spec/crossgrant/CrossGrant.tla TakeD, RevokeKept): the revoke written before it is taken; a failed write takes none and is the caller's.
+keep-apply-before-write | direct.go | 		if ok, _ := v.takeGrantRevoke(line.Bytes(), false); ok { | 		if ok, _ := v.takeGrantRevoke(line.Bytes(), true); ok { | TestKeepRevokesCrashBetweenWriteAndApply
+keep-write-error-ignored | direct.go | 	if err := write(dir, add); err != nil { | 	if err := write(dir, add); err != nil && false { | TestKeepRevokesWriteErrorTakesNothing
+mailbox-unfollowed | follow.go | 	wg.Go(func() { followRevokes(ctx, mb, m, every, now, logger) }) |  | TestFollowReadsTheApproversRevokeMailbox
+approvers-unheld | direct.go | 	v.approvers[key] = until |  | TestDirectRevokeReachesThroughTheApproversMailbox
+grant-owner-machine-as-owner | grant.go | 	if client.Person == ownerPerson(v.orgID) { | 	if false { | TestGrantOfAnOwnersMachine
+# A phone app approver key (nfltr spec/phoneapprove ScopedOnly).
+out-of-scope | passkey.go | 	if (a.Where != "" || a.Service != "") && !k.InScope(a.Where, a.Service) { // spec/phoneapprove out-of-scope | 	if false { | TestAppKeyApprovalScoped
+app-key-unsigned | passkey.go | 		case !ecdsa.VerifyASN1(k.Pub, PasskeyChallenge(sa.Body), p.Sig): | 		case false: | TestAppKeyApprovalScoped
+# A CRL, CRL of issuers, root, status or checkpoint is written before the
+# verifier takes it: a write error leaves memory as it was, so the retry
+# is taken and written (else the retry is "not newer" and a restart
+# reloads the older CRL); member-log lines merged but not written are
+# written at the next gossip.
+keep-error-ignored | verify.go | 	return keep() | 	_ = keep(); return nil | TestTakeCRLWritesBeforeItTakes
+gossip-log-not-rewritten | gossip.go | 		if b == nil || bytes.Equal(b, before) && !v.logUnkept.Load() { | 		if b == nil || bytes.Equal(b, before) { | TestGossipWritesBeforeItTakes
+# writeFile fsyncs the directory after the rename and returns its error.
+no-dir-fsync | identity.go | 	return syncDir(filepath.Dir(path)) // the rename is durable before the caller acts on it | 	return nil | TestWriteSyncsTheDirectory
+# grant-latest-ending: a session presents the latest-ending grant, so a revoked one the holder has not learned of shadows a new, shorter one.
+grant-latest-ending | direct.go | 	if !at.Equal(at2) { | 	if false && !at.Equal(at2) { | TestNewGrantAfterARevokeIsPresented
+# grant-listed-presented: a direct grant the customer's CRL lists is presented and held.
+grant-listed-presented | direct.go | 	return ok | 	return ok && false | TestNewGrantAfterARevokeIsPresented
+# A login with no SSH key needs a rule naming the caller, the machine and
+# the service themselves (the relay server's GroupMirror.tla ShellExplicit,
+# mutant shell-wildcard): a rule for every service, for a group of
+# machines, or for the group every member is in gives no shell.
+shell-any-service | policy.go | 		return r.Service == service && service != AnyService && | 		return (r.Service == service || r.Service == AnyService) && | TestShellNeedsARuleNamingTheMachineAndService
+shell-any-machine | policy.go | 			self.Name != "" && r.Where == KindMachine+":"+self.Name && | 			self.Name != "" && matches(r.Where, self) && | TestShellNeedsARuleNamingTheMachineAndService
+shell-everyone | policy.go | 			r.Who != KindGroup+":"+everyGroup && matches(r.Who, client) | 			everyGroup != "" && matches(r.Who, client) | TestShellNeedsARuleNamingTheMachineAndService
+# cp-ahead-taken: a checkpoint dated after the verifier's clock is taken, and outlives its life by as much.
+cp-ahead-taken | verify.go | 	if c.Ahead(now) { | 	if false { | TestCheckpointDatedAfterTheClockIsRefused
+# rotation-untied: a verifier that took the new root's certificate still uses a chain the old root signs (relay spec/rootheld rotation-not-tied).
+rotation-untied | verify.go | 		v.log.TrustRoot(rootID) | 		v.log.TrustRoot(rootID[:0]) | TestOldRootSignsNothingOnceTheNewRootIsTrusted
+pin-untied | verify.go | 		l.TrustRoot(rootID) // and stays tied to the root v trusts (KeepRotation) |  | TestVerifierPinnedAfterTheRotationStaysOnTheRotatedChain
+# The root's own CRL (of issuers) offered as the issuer's (spec/enrol/CrlCarriers.tla ServeRoots).
+roots-list-taken | verify.go | 	if err == nil && len(chains[0]) < 2 { | 	if err == nil && len(chains[0]) < 1 { | TestTheRootsOwnCRLIsNoIssuersCRL
+# A revoke kept across the root's rotation and a restart (CrossGrant.tla RevokeKept): RevokesFile is not checked against the new root; what arrives is.
+revoke-rechecked-on-restart | identity.go | 		if _, err := v.grantRevoke(l, true, true); errors.Is(err, errRevokeOver) { | 		if _, err := v.grantRevoke(l, true, false); errors.Is(err, errRevokeOver) { | TestAKeptRevokeOutlivesARotationAndARestart
+revoke-unchecked-from-outside | direct.go | 	return v.grantRevoke(raw, take, false) | 	return v.grantRevoke(raw, take, true) | TestOnlyAKeptRevokeSkipsTheRootsSignature
+# A revoke whose signer only a peer's log entries name an approver is dropped, and its grant admitted once the log names the signer (CrossGrant.tla unnamed-dropped).
+unnamed-dropped | revokebound.go | 				if !early[by] { // EARLY: a signer only a peer's entries name is one too | 				if early != nil { | TestARevokeBeforeTheLogNamesItsSignerIsKept
+early-any-member | revokebound.go | 			if mayApprove(st, key) { | 			if key != "" { | TestAPeersEntriesMakeNoOtherSignerARevoker
+# An approval counts only from a valid approval key (spec/grant/Grant.tla
+# filed-key-approves: ApprovedOnly; invalid-key-approves: ValidKeyOnly); a
+# direct grant's revoke by its passkey (the closed relay server's
+# ApproveDirect passkey-revoke-ignored: DirectBound).
+approver-owner-server | grant.go | 	if m.Can(orglog.MayApprove) { // the power the entry names, never who made it | 	if m.Can(orglog.MayApprove) || strings.HasPrefix(m.Person, "owner@") { | TestOwnersServerApprovesNoVendor
+approver-filed-by-admin | grant.go | 	if m.Can(orglog.MayApprove) { // the power the entry names, never who made it | 	if !strings.HasPrefix(m.Person, "owner@") { | TestAdminFiledKeyApprovesNoVendor
+# spec/codescope ActsWithinCode: an approval only from a machine whose entry names approve.
+code-act-follows-person | grant.go | 	if m.Can(orglog.MayApprove) { // the power the entry names, never who made it | 	if true { | TestApproverOf
+approver-cert-unchecked | grant.go | 	id, _, err := v.check(ac, v.issuerFor(ac, issuer), Peer{}, now, &held) | 	id, err := Checked{Until: now.Add(time.Hour)}, error(nil); _ = held | TestRevokedApproverMachineApprovesNothing
+signer-end-unbounded | grant.go | 	return minTime(until, signer) | 	return until | TestGrantSessionEndsWithItsSignersCertificate
+passkey-revoke-ignored | direct.go | 		by = k.Key | 		by = "passkey:" + k.Key | TestPasskeyRevokeOfADirectGrantIsTaken
+passkey-revoke-unchecked | direct.go | 		k, err := v.passkeySigner(sa) | 		k, err := orglog.Passkey{Key: sa.Passkey.Key}, error(nil) | TestPasskeyRevokeIsItsOwnGrantsOnly
+# A member renews into another certificate form, or issuer, than the one beside it holds: an approval's signer is checked through its own.
+signer-session-issuer | grant.go | 	id, _, err := v.check(ac, v.issuerFor(ac, issuer), Peer{}, now, &held) | 	id, _, err := v.check(ac, issuer, Peer{}, now, &held) | TestApprovalSignedUnderTheFormerIssuerCounts
+# A passkey only a peer's log entries name signs a revoke that is kept (CrossGrant.tla unnamed-dropped).
+passkey-unnamed-dropped | revokebound.go | 		if k, e := VerifyPasskeyAct(st, sa); e == nil { | 		if k, e := VerifyPasskeyAct(st, sa); e == nil && k.Key == "" { | TestPasskeyRevokeKeptAcrossRestart
+passkey-revoke-no-bound | revokebound.go | 			if by = sa.Passkey.Key; held[by]+more[by] >= maxHeldRevokes { | 			if by = sa.Passkey.Key; by == "" { | TestHeldPasskeyRevokesAreBounded
+# Another organisation's root, kept across its rotation (partner.go; the
+# model: spec/partnerroot/PartnerRoot.tla; the record's signer:
+# spec/proverif/partnerroot.pv). partner-replay-accepted: NoRollback
+# (replay-accepted); partner-memory-only, partner-taken-unwritten: Kept
+# (epoch-memory-only); partner-conflict-ignored: ConflictRefuses;
+# partner-pinned-breaks: PinnedNeverBroken; partner-old-sessions,
+# partner-old-root-kept: OneRoot (keep-old-sessions); partner-old-grant:
+# GrantsEnd (old-grant-kept); partner-gid-unpinned, partner-id-unchecked:
+# partnerroot.pv gid-unpinned, genesis-unsigned.
+vendor-rotation-ignored | ../orglog/record.go | 			r.Rotate, root = l, at | 			_ = at | TestAVendorsRotationIsTaken
+partner-replay-accepted | partner.go | 	case over < 0 && root.N != h.N || over > 0 && root.N < h.N || root.Key != h.Root && root.N <= h.N: | 	case false: | TestPartnerPositionNeverGoesDown
+partner-memory-only | partner.go | 	if write == nil && p.path == "" { | 	if true { | TestAVendorsRotationIsKeptAcrossARestart
+partner-taken-unwritten | partner.go | 	if err := p.append(next); err != nil { | 	if err := p.append(next); err != nil && false { | TestPartnerWrittenBeforeTaken
+partner-gid-unpinned | partner.go | 	if pinned && root.Org != pin.Genesis { // BIND:pr.gid | 	if false { | TestPartnerTakesOnlyTheOrganisationItWasGiven
+partner-id-unchecked | partner.go | 	if !pinned && id != pin.ID { // BIND:pr.idkey | 	if false { | TestPartnerTakesOnlyTheOrganisationItWasGiven
+partner-conflict-ignored | partner.go | 	case h.Org != root.Org: | 	case false: | TestPartnerTwoGenesisRefusedUntilPinnedByHand
+partner-pinned-breaks | partner.go | 	case h.Org != root.Org && h.Pinned: | 	case false: | TestPartnerPinnedIgnoresASecondGenesis
+partner-confirm-any-root | partner.go | 	if !ok || h.Root != root || !at.After(h.At) { | 	if !ok || !at.After(h.At) { | TestPartnerConfirmationIsKept
+partner-old-sessions | crossgrant.go | 	if news { | 	if news && false { | TestIdentitySignalsAVendorsRotationAndKeepsIt
+partner-old-root-kept | crossgrant.go | 	if h, ok := v.partners.HeldGenesis(vorg); !ok || v.partners.Refused(h.ID) != nil || v.partners.CheckRoot(h.ID, vd.Root()) != nil { | 	if false { | TestAVendorsRotationTakenByAnotherProcess
+partner-root-cert-unchecked | crossgrant.go | 	if err := ps.CheckRoot(held.ID, root); err != nil { | 	if false { | TestAVendorsRootMovesOnlyByItsRecoveryKey
+partner-old-grant | crossgrant.go | 		if !RootSigned(v.root, append([]byte(GrantActPrefix), sa.Body...), sa.Sig) { | 		if false { | TestCrossGrantEndsAtTheCustomersRotation
+partner-proof-no-record | crossgrant.go | 		if len(first) > 1 { | 		if len(first) > 99 { | TestVendorProofCarriesTheRecordOfALongLog
+partner-behind-unsaid | crossgrant.go | 	return err == nil && at.RootChange.N > 0 && k != at.Root | 	return err == nil && at.RootChange.N > 0 && k != at.Root && false | TestVendorProofCarriesTheRecordOfALongLog
+# News of a vendor from a head exchange checks the held sessions again: its log, checkpoint and lists as its root.
+vendor-news-root-only | crossgrant.go | 	return moved || v.vendorHeld(org) != was, err | 	return moved || v.vendorHeld(org) != was && false, err | TestAVendorsRemovalIsNews
+vendor-news-always | crossgrant.go | 	return moved || v.vendorHeld(org) != was, err | 	return moved || v.vendorHeld(org) != was || true, err | TestAVendorsRemovalIsNews
+vendor-news-no-list | crossgrant.go | 		s = append(s, fp+" "+vd.crls[fp].number.String()) | 		s = append(s, fp) | TestAVendorsRemovalIsNews
+vendor-news-no-log | crossgrant.go | 		s = append(s, head) | 		_ = head | TestAVendorsRemovalIsNews
+vendor-news-no-checkpoint | crossgrant.go | 		s = append(s, vd.cp.Time().String()) | 		_ = vd | TestAVendorsRemovalIsNews
+# The newest numbers of the root's lists (spec/rootheld/RulesFloor.tla).
+older-rules | policy.go | 	if err := ver.rulesBehind(pol.policy.Number); err != nil { | 	if err := ver.rulesBehind(pol.policy.Number); false { | TestCheckpointEndsOlderRules
+newest-cp-only | verify.go | 	v.shown(c.Numbers) | 	if v.cp == nil || c.Time().After(v.cp.Time()) { v.shown(c.Numbers) } | TestEveryCheckpointsNumberIsKept
+floor-in-memory | gossip.go | 			writes = append(writes, KeepMarks(dir, v, nil)) |  | TestEveryCheckpointsNumberIsKept
+number-after-the-issuers | verify.go | 	v.shown(c.Numbers) | 	if c.IssuersNumber().Sign() == 0 { v.shown(c.Numbers) } | TestNumberOfACheckpointNotTakenYetCounts
+list-no-floor | policy.go | 		if err := v.ShowRules(*st.Policy); err != nil { // the root's own number, also in a status that lapsed | 		if err := error(nil); err != nil { | TestNumberOfALapsedStatusCounts
+marks-overwritten | marks.go | 		b, err := json.Marshal(m.with(old)) | 		b, err := json.Marshal(m); _ = old | TestProcessesShareTheHighestNumber
+other-process-unread | identity.go | 	newest, err := ReloadNewest(m.dir, m.ver) | 	newest, err := false, error(nil) | TestProcessesShareTheHighestNumber
+numbers-outlive-the-root | verify.go | 	v.newest = orglog.Numbers{} // the old root's |  | TestRotationForgetsTheOldRootsNumbers
+old-form-unsaid | verify.go | 		v.oldForm = errors.Is(err, orglog.ErrOldCheckpoint) |  | TestCheckpointWithoutNumbersRefused
+signs-no-number | verify.go | 	c := orglog.NewCheckpoint(v.log, issuers, v.newest, now) | 	c := orglog.NewCheckpoint(v.log, issuers, orglog.Numbers{}, now) | TestSignedCheckpointNamesTheNewest
+# The three keys (spec/rootheld/RecoveryKeys.tla): the root the member log names, a
+# replaced recovery key, a log begun under a later root, a partner's key changes.
+root-not-logged | verify.go | 	if id != k.Root || k.RootChange.N == 0 { // LOGGED: the log's root alone | 	if false { // LOGGED | TestNewRootOnlyAsTheMemberLogNamesIt
+root-any-signer | verify.go | 	case cert == nil && !signedByOne(c, k.Signers): | 	case false: | TestRootOneKeyMadeTakesALongerCertificate
+root-other-cert | verify.go | 	case cert != nil && !bytes.Equal(c.Raw, cert): // CARRIED: the log says which | 	case false: | TestLoggedRootsCertificateIsTheOneTheLogCarries
+root-shorter-cert | verify.go | 	case cert == nil && same && !c.NotAfter.After(current.NotAfter): | 	case same && false: | TestRootOneKeyMadeTakesALongerCertificate
+root-longer-cert-refused | verify.go | 	case cert == nil && same && !c.NotAfter.After(current.NotAfter): | 	case cert == nil && same: | TestRootOneKeyMadeTakesALongerCertificate
+partner-other-cert | partner.go | 		if !at.Certifies(root) { | 		if !signedByOne(root, at.Signers) { | TestVendorOfTwoKeys
+recovery-cert-kept | verify.go | 	if der := k.RecoveryChange[0].Cert; der != nil { | 	if der := k.RecoveryChange[0].Cert; false { | TestNewRootAfterARecoveryKeyWasReplaced
+join-later-root-log | verify.go | 	if id, err := OrgIDOfKey(pub); err != nil || id != orgID { // FIRSTROOT: the id is the first root's | 	if id, err := OrgIDOfKey(pub); err != nil { // FIRSTROOT | TestJoinTakesNoLogBegunUnderALaterRoot
+partner-fork-taken | partner.go | 		over, parts = orglog.Goes(*h.Record, r) | 		over, _ = orglog.Goes(*h.Record, r) | TestPartnerKeepsTheKeyChangeItTookFirst
+partner-hand-forgotten | partner.go | 		case l.Hand && l.Pinned && l.Record != nil: |  | TestPartnerKeepsTheKeyChangeItTookFirst
+vendor-root-one-key | crossgrant.go | 		if k, err := orglog.KeyID(root.PublicKey); err != nil || k != at.Key || !at.Certifies(root) { // one recovery key alone certifies any key | 		if k, err := orglog.KeyID(root.PublicKey); err != nil || k == "" || !at.Certifies(root) { | TestRootOneKeyMadeTakesALongerCertificate
+vendor-root-unsigned | crossgrant.go | 		if k, err := orglog.KeyID(root.PublicKey); err != nil || k != at.Key || !at.Certifies(root) { // one recovery key alone certifies any key | 		if k, err := orglog.KeyID(root.PublicKey); err != nil || k != at.Key { | TestVendorOfTwoKeys
+vendor-proof-old-recovery | crossgrant.go | 	root, rec := m.ver.root.Raw, RecoveryNow(m.ver.recovery, m.ver.keys()).Raw | 	root, rec := m.ver.root.Raw, m.ver.recovery.Raw | TestVendorOfTwoKeys
+# A machine's own log behind the root it trusts starts, and admits no one until it holds the entries that name that root.
+own-log-behind-refused | verify.go | 		if g.Root != root && !l.Rooted(rootID) && (!own || genesisOf(g, v.orgID) != nil) { // a chain ahead of the certificate too | 		if g.Root != root && !l.Rooted(rootID) { | TestOwnLogBehindTheRootStartsAndCatchesUp
+own-log-of-any | verify.go | 		if g.Root != root && !l.Rooted(rootID) && (!own || genesisOf(g, v.orgID) != nil) { // a chain ahead of the certificate too | 		if g.Root != root && !l.Rooted(rootID) && !own { | TestOwnLogBehindTheRootStartsAndCatchesUp
+channel-log-behind-taken | verify.go | 		if g.Root != root && !l.Rooted(rootID) && (!own || genesisOf(g, v.orgID) != nil) { // a chain ahead of the certificate too | 		if g.Root != root && !l.Rooted(rootID) && genesisOf(g, v.orgID) != nil { | TestOwnLogBehindTheRootStartsAndCatchesUp
+# A removal is not to wait behind entries that count for nothing.
+gossip-any-order | gossip.go | 		case e.id != h && !v.log.Valid(e.id): | 		case false: | TestARemovalGoesBeforeEntriesThatCountForNothing
+gossip-any-order | gossip.go | 		case e.refused == 0: | 		case e.refused >= 0: | TestARemovalGoesBeforeEntriesThatCountForNothing
+own-file-in-two-parts | verify.go | 	return v.takeLog(slices.Concat(sequenced, peers), true, func(l *orglog.Log) error { return l.MergeFile(b) }) | 	return v.takeLog(slices.Concat(sequenced, peers), true, func(l *orglog.Log) error { return errors.Join(l.Merge(sequenced...), l.Hold(peers...)) }) | TestMachineStartsWithALineOnlyAPeersLineBinds
+mark-not-read | follow.go | 			if cm.Incomplete != nil && via == "copy" { // MARK: CrlCarriers.tla ReadCopy | 			if false { // MARK: CrlCarriers.tla ReadCopy | TestFollowReadsTheMailboxWhenTheCopyIsIncomplete
+mark-of-any-organisation | ../orgcrl/orgcrl.go | 	if m.OrgID != orgID || m.Number <= 0 { | 	if m.Number <= 0 { | TestCRLMarkIsTheIssuersOfTheOrganisation
+mark-of-any-key | ../orgcrl/orgcrl.go | 	if !ok || !ed25519.Verify(pub, append([]byte(markPrefix), s.Body...), s.Sig) { | 	if !ok || len(pub) == 0 { | TestCRLMarkIsTheIssuersOfTheOrganisation
+mark-without-its-prefix | ../orgcrl/orgcrl.go | 	if !ok || !ed25519.Verify(pub, append([]byte(markPrefix), s.Body...), s.Sig) { | 	if !ok || !ed25519.Verify(pub, append([]byte(markPrefix), s.Body...), s.Sig) && !ed25519.Verify(pub, s.Body, s.Sig) { | TestCRLMarkIsTheIssuersOfTheOrganisation
+mark-taken-for-a-list | crlmark.go | 	if err := json.Unmarshal(p, &cm); err != nil || cm.Incomplete == nil { | 	if err := json.Unmarshal(p, &cm); err != nil || cm.Incomplete != nil { | TestFollowReadsTheMailboxWhenTheCopyIsIncomplete
+mark-read-once | follow.go | 				by = "mailbox" | 				by, via = "mailbox", "mailbox" | TestFollowReadsTheMailboxWhenTheCopyIsIncomplete
+refused-entry-left-behind | gossip.go | 			way = append(way, p) | 			way = append(way[:0], e) | TestARefusedEntryGoesWithTheRemovalAfterIt
+fewest-refused-not-first | gossip.go | 	slices.SortStableFunc(past, func(a, b heldEntry) int { return a.refused - b.refused }) |  | TestARemovalGoesBeforeRefusedEntriesThatLeadOn
+partner-refused-dropped | crossgrant.go | 			keep[e.id], keep[e.Prev] = true, true | 			keep[e.id] = true | TestAPartnersRemovalAfterARefusedEntryCounts
+partner-keeps-any-refused | crossgrant.go | 		if keep[e.id] || l.Valid(e.id) { | 		if true { | TestAPartnersRemovalAfterARefusedEntryCounts
+partner-fewer-changes-taken | partner.go | 	case over < 0 && root.N != h.N || over > 0 && root.N < h.N || root.Key != h.Root && root.N <= h.N: | 	case root.N < h.N || root.Key != h.Root && root.N <= h.N: | TestReplacedKeysMoveNoPartner
+partner-copy-is-old | partner.go | 	case over < 0 && root.N != h.N || over > 0 && root.N < h.N || root.Key != h.Root && root.N <= h.N: | 	case over < 0 && root.N != h.N || root.N < h.N || root.Key != h.Root && root.N <= h.N: | TestAPartnerFollowsAKeyChangeSignedTwice
+partner-copy-moves-the-place | partner.go | 	case over == 0 || root.N == h.N: // the same keys, perhaps by the other copy of a change: the one held stays | 	case root.N == h.N: | TestAPartnerFollowsAKeyChangeSignedTwice
+partner-high-copy-stays | partner.go | 	case pin.Hand && over > 0 && root.N <= h.N: | 	case false: | TestAPersonPutsAMisledPartnerRight
+partner-lower-place-taken | partner.go | 	case over < 0 && root.N != h.N || over > 0 && root.N < h.N || root.Key != h.Root && root.N <= h.N: | 	case over < 0 && root.N != h.N || root.Key != h.Root && root.N <= h.N: | TestAPersonPutsAMisledPartnerRight
+partner-another-root-is-the-same | partner.go | 	case over < 0 && root.N != h.N || over > 0 && root.N < h.N || root.Key != h.Root && root.N <= h.N: | 	case over < 0 && root.N != h.N || over > 0 && root.N < h.N: | TestAPersonPutsAMisledPartnerRight
+partner-pin-takes-the-place | partner.go | 		next.At, next.N, next.Since = h.At, h.N, h.Since // the same record, now pinned out of band | 		next.At = h.At | TestAPinKeepsTheCopyHeld
+partner-pin-takes-the-copy | partner.go | 			next.Record = h.Record |  | TestAPinKeepsTheCopyHeld
+partner-part-is-old | partner.go | 	case over < 0 && root.N != h.N || over > 0 && root.N < h.N || root.Key != h.Root && root.N <= h.N: | 	case over < 0 || over > 0 && root.N < h.N || root.Key != h.Root && root.N <= h.N: | TestARecordWithoutAnEarlierChange
+partner-cut-copy-is-a-fork | ../orglog/record.go | 		if !holdsLine(more, l) && !holdsChange(is, was[string(l)]) { // FIRST: what a machine took stands | 		if !holdsLine(more, l) && (true || holdsChange(is, was[string(l)])) { | TestARecordWithoutAnEarlierChangeAndTheOtherCopy
+partner-copy-in-another-place | ../orglog/record.go | 			out[string(l)] = before + "\n" + e.sameChange() | 			_, out[string(l)] = before, e.sameChange() | TestACopyPutsNoReplacedKeyBackAtAPartner
+partner-copy-at-any-place | ../orglog/record.go | 	if oneHistory(a, b) { | 	if oneHistory(a, b) || len(b) > len(a) { | TestACopyPutsNoReplacedKeyBackAtAPartner
+# An empty policy, and a revoked certificate in other bytes (the lists name serials).
+no-rules-admit-all | policy.go | 	_, ok := p.admitting(client, self, service) | 	_, ok := p.admitting(client, self, service); ok = ok || len(p.Rules) == 0 | TestAPolicyWithoutRulesAdmitsNobody
+recoded-leaf-escapes | verify.go | 	if crl.revoked[leaf.SerialNumber.String()] { | 	if false { | TestARecodedCertificateStaysRevoked
+recoded-issuer-escapes | verify.go | 	if ch := chains[0]; len(ch) >= 2 && v.issuers != nil && v.issuers.revoked[ch[len(ch)-2].SerialNumber.String()] { | 	if false { | TestARecodedCertificateStaysRevoked

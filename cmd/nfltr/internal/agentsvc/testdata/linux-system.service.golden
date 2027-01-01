@@ -1,0 +1,15 @@
+[Unit]
+Description=nfltr: this machine's relay certificate, organisation identity and services (nfltr daemon)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart="/usr/local/bin/nfltr" "up" "-c" "/Users/ann/.config/nfltr/daemon.yaml"
+Environment="NFLTR_CONFIG=/Users/ann/.config/nfltr/nfltr.json"
+WorkingDirectory=/Users/ann/.config/nfltr
+Restart=always
+RestartSec=10
+User=ann
+
+[Install]
+WantedBy=multi-user.target

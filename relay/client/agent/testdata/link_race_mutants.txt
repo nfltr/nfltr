@@ -1,0 +1,28 @@
+# Planted bugs of the agent link's race, QUIC against TCP
+# (scripts/go-mutants.sh client/agent/testdata/link_race_mutants.txt, make
+# test-go-mutants, in make ci): each line "<mutant> | <file> | <exact line
+# text> | <replacement> | <test>". Model: spec/RelayLeg.tla, mutant
+# loser-carries: a QUIC dial that came up after TCP won still sent its bind
+# hello; the relay put sessions on it, and they died when it was closed.
+loser-binds | agent_link.go | 	if won != nil && !won.take() { | 	if won != nil && !won.take() && false { | TestAgentLinkRaceLoserNeverBinds
+tcp-does-not-take | agent_link.go | 			if !won.take() { | 			if false { | TestAgentLinkRaceLoserNeverBinds
+# The agent link on the UDP port a share relay shares with the share carriers
+# (spec/SharePort.tla in relay-core).
+shared-taken-by-all | agent_link.go | 	quicOK = t != TransportTCP && t != "" && offer.QUIC && d.QUIC != nil && (!offer.Shared || d.share) | 	quicOK = t != TransportTCP && t != "" && offer.QUIC && d.QUIC != nil | TestAgentLinkSharedPort
+shared-carriers-alpn | agent_link.go | 	tc.NextProtos = agentLinkALPNs(l.offer.Shared) | 	tc.NextProtos = agentLinkALPNs(false) | TestAgentLinkSharedPort
+shared-refusal-redialled | agent_link.go | 		if err == nil || !relayRefused(err) || l.offer.Shared || attempt == quicRefusedAttempts || time.Now().After(deadline) { | 		if err == nil || !relayRefused(err) || attempt == quicRefusedAttempts || time.Now().After(deadline) { | TestAgentLinkSharedPort
+full-pool-is-udp-failure | agent_link.go | 	return relayRefused(err) || errors.As(err, &te) && te.Remote | 	return relayRefused(err) || errors.As(err, &te) && te.Remote && false | TestAgentLinkSharedPort
+# QUIC again beside a share's link on TCP (spec/RelayLeg.tla BDial, Back).
+again-never | link_again.go | 		err := l.beside(ctx, accept) | 		err := errBesideOnce | TestShareLinkGoesBackToQUIC
+again-uncounted | link_again.go | 		p.quic.Add(1) | 		p.quic.Add(0) | TestShareLinkGoesBackToQUIC
+again-for-ever | link_again.go | 		pace.Failed() | 		_ = 0 | TestShareLinkTriesAreBounded
+again-for-every-agent | agent_link.go | 	} else if quicOK, _ := l.dial.linkPlan(l.offer); quicOK && l.dial.share { | 	} else if quicOK, _ := l.dial.linkPlan(l.offer); quicOK { | TestShareLinkTriesAreBounded
+left-data-sent | tcp.go | 	return left && isSessionData(f) | 	return left && false | TestLeftSessionsQueuedDataIsNotSent
+every-cut-drops-data | tcp_session_conn.go | 	if a == leftLegAbort && !c.closed.Load() { | 	if !c.closed.Load() { | TestLeftSessionsQueuedDataIsNotSent
+left-mark-stays | tcp.go | 		t.left.Delete(f.GetSessionId()) | 		_ = 0 | TestLeftSessionsQueuedDataIsNotSent
+# A link's QUIC connection sends at once when the host's network changed
+# (linkPark.touch): the relay learned its new address with the next keepalive.
+net-link-silent | agent_link.go | 		if st, err := q.OpenStream(); err == nil { | 		if st, err := q.OpenStream(); false && err == nil { | TestLinkSendsAtANetworkChange
+# The close of the TCP connections whose address went wakes the redial: it
+# asked before the close was noted, and the relay kept the dead connections.
+gone-noted-after-the-close | agent_link.go | 	if closed, kept = closeConns(); closed > 0 { | 	p.mu.Unlock(); closed, kept = closeConns(); p.mu.Lock(); if closed > 0 { | TestRedialAtTheCloseSaysItsConnectionsAreGone

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<title>End-to-End Encryption — TLS Passthrough &amp; Organisation Sessions | NFLTR</title>
+<meta name="description" content="Two E2EE tracks: TLS passthrough (--e2ee flag) and organisation sessions between your machines (nfltr pipe, cp, forward, ssh), where the relay never decrypts.">
+<meta name="keywords" content="end-to-end encryption, E2EE, TLS passthrough, AES-256, organisation certificates, secure tunnel, zero knowledge, private transfer, SNI routing">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://nfltr.xyz/docs/features/end-to-end-encryption">
+<meta property="og:type" content="article">
+<meta property="og:title" content="End-to-End Encryption — TLS Passthrough & Organisation Sessions | NFLTR">
+<meta property="og:description" content="Two E2EE tracks: TLS passthrough and organisation sessions between your machines, where the server never decrypts.">
+<meta property="og:url" content="https://nfltr.xyz/docs/features/end-to-end-encryption">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0d1117">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","headline":"End-to-End Encryption — TLS Passthrough & Organisation Sessions","description":"Two E2EE tracks: TLS passthrough with SNI routing and organisation sessions with mutual TLS between your machines.","url":"https://nfltr.xyz/docs/features/end-to-end-encryption","publisher":{"@type":"Organization","name":"NFLTR","url":"https://nfltr.xyz"}}
+</script>
+    <link rel="stylesheet" href="/docs/doc.css">
+<script src="/docs/components.js"></script>
+</head>
+<body>
+
+<nfltr-header></nfltr-header>
+
+<div class="page-layout">
+  <nfltr-sidebar></nfltr-sidebar>
+
+  <main id="main" class="content">
+    <div class="breadcrumb"><a href="/">NFLTR</a><span>›</span><a href="/docs/">Docs</a><span>›</span>End-to-End Encryption</div>
+
+    <h1>End-to-End Encryption <span class="tag">Security</span></h1>
+    <p>NFLTR has two tracks that keep TLS off the relay: TLS passthrough, where the relay routes a TLS connection by its SNI host name to a machine that holds the certificate for that name, and organisation sessions between your machines. The <code>/browse/</code> address and share links of <code>nfltr http</code> are relay-terminated unless the agent holds a certificate for the share's name; the agent's banner says which.</p>
+    <p>Tutorials: <a href="/docs/guides/private-lan">Reach hosts on a private LAN</a></p>
+    <hr>
+
+    <h2>Encrypted Tracks</h2>
+    <div class="feature-grid">
+      <div class="feature-card">
+        <h3>🔐 TLS Passthrough</h3>
+        <p>With a certificate for the share's host name (<code>--e2ee-cert</code>, <code>--acme-domain</code>), or with <code>--mode passthrough</code> to your own HTTPS service, TLS ends on your machine. The server routes by SNI hostname without decrypting and sees only the TLS ClientHello. A browser cannot tell that certificate from one a lying relay presents for the same name, so against such a relay this is not end to end.</p>
+        <p><strong>Protocols:</strong> HTTPS, gRPCS, any TLS-wrapped protocol<br>
+        <strong>Cert options:</strong> user-provided cert/key, or ACME/Let's Encrypt</p>
+      </div>
+      <div class="feature-card">
+        <h3>✦ Organisation sessions (<code>nfltr pipe</code>, <code>cp</code>, <code>forward</code>, <code>ssh</code>)</h3>
+        <p>A service served with <code>--e2ee</code> takes only end-to-end TLS sessions between two machines of your organisation, each proving its name with a certificate from your organisation root. The relay forwards TLS records it cannot read and can issue no certificate.</p>
+        <p><strong>Features:</strong> Messages (<code>pipe</code>), file transfer (<code>cp</code>), fixed commands (<code>serve --exec</code>), TCP forwarding, SSH<br>
+        <strong>Access:</strong> by group, machine or person. Revocation takes effect in seconds when the update is delivered, within 10 minutes if a relay withholds it, and within 1 hour if a relay replays an older status (clients from v2.1.104; earlier clients up to 24 hours). Delivered by the relay's push it measured about 11 s on a 20-machine fleet, publication included.</p>
+      </div>
+    </div>
+
+    <h2>TLS Passthrough for Tunnel Commands</h2>
+    <p>Without a certificate for the host name a visitor uses, the relay ends the visitor's TLS. <code>--mode inspectable</code> (or <code>--e2ee=false</code>) also lets the agent read each request, which <code>--route</code>, <code>--record</code> and <code>--intercept</code> need.</p>
+
+    <div class="diagram-box">
+      <svg viewBox="0 0 800 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TLS Passthrough E2EE flow">
+        <rect x="10" y="20" width="180" height="160" rx="12" fill="#161b22" stroke="#58a6ff"/>
+        <text x="100" y="48" text-anchor="middle" fill="#58a6ff" font-size="11" font-weight="600">CLIENT (Browser)</text>
+        <rect x="25" y="65" width="150" height="28" rx="5" fill="#1a2233" stroke="#388bfd44"/>
+        <text x="100" y="84" text-anchor="middle" fill="#c9d1d9" font-size="10">TLS ClientHello</text>
+        <rect x="25" y="105" width="150" height="28" rx="5" fill="#1a2233" stroke="#388bfd44"/>
+        <text x="100" y="124" text-anchor="middle" fill="#c9d1d9" font-size="10">SNI: your host name</text>
+        <rect x="25" y="142" width="150" height="28" rx="5" fill="#1c2d1c" stroke="#3fb950"/>
+        <text x="100" y="161" text-anchor="middle" fill="#3fb950" font-size="10" font-weight="600">Encrypted HTTPS</text>
+
+        <rect x="300" y="40" width="200" height="120" rx="12" fill="#1a2233" stroke="#388bfd44"/>
+        <text x="400" y="68" text-anchor="middle" fill="#58a6ff" font-size="11" font-weight="600">NFLTR SERVER</text>
+        <rect x="320" y="85" width="160" height="28" rx="5" fill="#21262d" stroke="#30363d"/>
+        <text x="400" y="104" text-anchor="middle" fill="#c9d1d9" font-size="10">Read SNI → route to agent</text>
+        <rect x="320" y="120" width="160" height="28" rx="5" fill="#21262d" stroke="#f8514966"/>
+        <text x="400" y="139" text-anchor="middle" fill="#f85149" font-size="10">Cannot decrypt (no key)</text>
+
+        <rect x="610" y="20" width="180" height="160" rx="12" fill="#161b22" stroke="#238636"/>
+        <text x="700" y="48" text-anchor="middle" fill="#3fb950" font-size="11" font-weight="600">AGENT (--e2ee)</text>
+        <rect x="625" y="65" width="150" height="28" rx="5" fill="#1c2d1c" stroke="#238636"/>
+        <text x="700" y="84" text-anchor="middle" fill="#3fb950" font-size="10">TLS termination</text>
+        <rect x="625" y="105" width="150" height="28" rx="5" fill="#1c2d1c" stroke="#238636"/>
+        <text x="700" y="124" text-anchor="middle" fill="#3fb950" font-size="10">Your cert / ACME cert</text>
+        <rect x="625" y="142" width="150" height="28" rx="5" fill="#1c2d1c" stroke="#238636"/>
+        <text x="700" y="161" text-anchor="middle" fill="#8b949e" font-size="10">→ localhost:port</text>
+
+        <line x1="190" y1="100" x2="298" y2="100" stroke="#58a6ff" stroke-width="1.5" marker-end="url(#e2ea)"/>
+        <path d="M502,100 L608,100" fill="none" stroke="#3fb950" stroke-width="2" marker-end="url(#e2eb)"/>
+        <text x="400" y="185" text-anchor="middle" fill="#484f58" font-size="9">Opaque TLS bytes — server cannot read payload</text>
+
+        <defs>
+          <marker id="e2ea" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5" fill="#58a6ff"/></marker>
+          <marker id="e2eb" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5" fill="#3fb950"/></marker>
+        </defs>
+      </svg>
+    </div>
+
+    <h3>Supported Commands</h3>
+    <table class="doc-table">
+      <thead><tr><th>Command</th><th>Default behavior</th></tr></thead>
+      <tbody>
+        <tr><td><code>nfltr http</code></td><td><code>/browse/</code> and a share URL are relay-terminated; a share URL's TLS ends on the agent when it holds a certificate for the share's host name (<code>--e2ee-cert</code>, <code>--acme-domain</code>) or with <code>--mode passthrough</code></td></tr>
+        <tr><td><code>nfltr serve --forward</code></td><td>TCP tunnel; with <code>--e2ee</code>, end-to-end TLS in organisation mode</td></tr>
+        <tr><td><code>nfltr serve ssh --ssh</code></td><td>Embedded SSH in organisation mode: the access rules admit the client, SSH runs inside; ssh checks the organisation's host certificate</td></tr>
+        <tr><td><code>nfltr pipe</code>, <code>cp</code></td><td>With <code>--e2ee</code> on the service, end-to-end TLS in organisation mode; <code>cp</code> and <code>serve --exec</code> take no other</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Certificate Options</h3>
+    <pre class="code-pre"><code># Default: the relay ends the TLS of /browse/ and the share URL
+nfltr http 3000
+
+# User-provided certificate and key
+nfltr http 3000 --e2ee-cert server.crt --e2ee-key server.key
+
+# A share URL: nfltr.xyz issues agents no certificate for its host name,
+# so the relay ends its TLS and can read it
+nfltr http 3000 --share
+
+# Explicit inspectable mode for debugging
+nfltr http 3000 --e2ee=false</code></pre>
+
+    <h2>Organisation Sessions</h2>
+    <p>Each machine of your organisation holds a short-lived certificate for its name and groups, issued under a root you hold. A client opens TLS straight to the serving machine through the relay; the service admits the clients your organisation's access rules let use it (<code>nfltr access allow</code>, signed by your root) and the client checks the service's machine name. The relay sees which machines connect, the service, and sizes and timing, never the bytes. More in <a href="/docs/guides/organisations">Organisations</a>.</p>
+
+    <h2>Cryptography Summary</h2>
+    <div class="feature-grid">
+      <div class="feature-card">
+        <h3>🔐 TLS</h3>
+        <p>TLS passthrough and organisation sessions use TLS, which provides confidentiality and integrity.</p>
+      </div>
+      <div class="feature-card">
+        <h3>🔑 Per-Session Keys</h3>
+        <p>Fresh keys from the TLS key exchange for every session. Compromising one session doesn't affect others.</p>
+      </div>
+      <div class="feature-card">
+        <h3>🤝 Mutual Certificates</h3>
+        <p>Organisation sessions authenticate both machines with certificates from your organisation root before any data flows. The relay holds no such certificate, so it cannot sit in the middle.</p>
+      </div>
+      <div class="feature-card">
+        <h3>🌐 Direct Paths</h3>
+        <p>An organisation session can leave the relay and run straight between the two machines over UDP, under the same end-to-end TLS, when both ends ask for it, and falls back to the relay when that path dies.</p>
+      </div>
+      <div class="feature-card">
+        <h3>🚫 No Server Session Keys</h3>
+        <p>On TLS passthrough and organisation sessions, the server never possesses session keys or plaintext data. TLS passthrough reads only SNI; organisation sessions reach it as TLS records.</p>
+      </div>
+    </div>
+
+    <h2>What's Encrypted</h2>
+    <table class="doc-table">
+      <thead><tr><th>Track</th><th>What's E2EE</th><th>What the server sees</th></tr></thead>
+      <tbody>
+        <tr><td>TLS Passthrough</td><td>Traffic on a host name the agent holds the certificate for (agent terminates TLS)</td><td>SNI hostname only — opaque TLS bytes</td></tr>
+        <tr><td>Organisation sessions</td><td>Every byte of the session: messages, files, command input and output</td><td>Which machines connect, the service, timing and sizes</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Trust Model</h2>
+    <p>NFLTR uses a <strong>trust-the-server-for-routing-only</strong> model:</p>
+    <ol>
+      <li>Agents authenticate to the server with their machine certificate</li>
+      <li>The server performs routing: SNI-based for TLS passthrough, service routing for organisation sessions</li>
+      <li>Subsequent data is encrypted end-to-end — the server relays opaque bytes it cannot decrypt</li>
+    </ol>
+
+    <div class="callout">
+      <div class="callout-title">💡 What the relay can read</div>
+      <p><code>nfltr http</code> prints it per path. The relay can read <code>/browse/</code> and share links unless the agent holds the share's certificate; then, against a relay that lies, only a client that compares the agent's fingerprint out of band keeps the relay out. Organisation sessions (<code>nfltr pipe</code>, <code>cp</code>, <code>forward</code> with <code>--e2ee</code>) are end to end against any relay. If a CDN or reverse proxy terminates TLS in front of the relay, that edge is outside this guarantee.</p>
+    </div>
+
+    <div class="cta-box">
+      <h3>Private by design</h3>
+      <p>Two tracks - TLS passthrough on a host name your machine holds the certificate for, and organisation sessions end to end.</p>
+      <a href="/docs/cli#installation" class="btn btn-primary">Install the CLI</a>
+      <a href="/docs/features/agent-to-agent" class="btn btn-secondary" style="margin-left:.5rem">Agent-to-Agent →</a>
+    </div>
+  </main>
+</div>
+
+<nfltr-footer></nfltr-footer>
+</body>
+</html>

@@ -1,0 +1,142 @@
+package quic
+
+import (
+	"cmp"
+	"io"
+	"net"
+	"syscall"
+	"time"
+
+	"github.com/nfltr/quic-go/internal/monotime"
+	"github.com/nfltr/quic-go/internal/protocol"
+	"github.com/nfltr/quic-go/internal/utils"
+)
+
+type connCapabilities struct {
+	// This connection has the Don't Fragment (DF) bit set.
+	// This means it makes to run DPLPMTUD.
+	DF bool
+	// GSO (Generic Segmentation Offload) supported
+	GSO bool
+	// ECN (Explicit Congestion Notifications) supported
+	ECN bool
+	// GRO (UDP Generic Receive Offload, Linux): a message read may hold
+	// several datagrams of one size, split before the connection sees them.
+	GRO bool
+}
+
+// rawConn is a connection that allow reading of a receivedPackeh.
+type rawConn interface {
+	ReadPacket() (receivedPacket, error)
+	// WritePacket writes a packet on the wire.
+	// gsoSize is the size of a single packet, or 0 to disable GSO.
+	// It is invalid to set gsoSize if capabilities.GSO is not set.
+	WritePacket(b []byte, addr net.Addr, packetInfoOOB []byte, gsoSize uint16, ecn protocol.ECN) (int, error)
+	LocalAddr() net.Addr
+	SetReadDeadline(time.Time) error
+	io.Closer
+
+	capabilities() connCapabilities
+}
+
+// OOBCapablePacketConn is a connection that allows the reading of ECN bits from the IP header.
+// If the PacketConn passed to the [Transport] satisfies this interface, quic-go will use it.
+// In this case, packets will be read in batches, and [OOBCapablePacketConn.WriteMsgUDP]
+// will be used instead of [net.PacketConn.WriteTo] to write packets.
+type OOBCapablePacketConn interface {
+	net.PacketConn
+	SyscallConn() (syscall.RawConn, error)
+	SetReadBuffer(int) error
+	ReadMsgUDP(b, oob []byte) (n, oobn, flags int, addr *net.UDPAddr, err error)
+	WriteMsgUDP(b, oob []byte, addr *net.UDPAddr) (n, oobn int, err error)
+}
+
+var _ OOBCapablePacketConn = &net.UDPConn{}
+
+// sockOpts are a Transport's socket settings (Transport.sockOpts).
+type sockOpts struct {
+	rcvBuf, sndBuf      int                // the buffer sizes to ask for, at least (0: SocketBufferWanted, SocketSendBufferWanted)
+	noGSO, noGRO, noECN bool               // GSO, GRO, ECN off
+	readSize            protocol.ByteCount // the largest packet read (0: MaxPacketBufferSize)
+}
+
+// packetSize is o.readSize, 0: MaxPacketBufferSize.
+func (o sockOpts) packetSize() protocol.ByteCount {
+	return max(o.readSize, protocol.MaxPacketBufferSize)
+}
+
+func wrapConn(pc net.PacketConn, o sockOpts) (rawConn, error) {
+	// A host giving less than asked is no error: SocketBuffers reports
+	// what it gave.
+	_ = setReceiveBuffer(pc, cmp.Or(o.rcvBuf, desiredBufferSize))
+	_ = setSendBuffer(pc, cmp.Or(o.sndBuf, SocketSendBufferWanted))
+
+	conn, ok := pc.(interface {
+		SyscallConn() (syscall.RawConn, error)
+	})
+	var supportsDF bool
+	if ok {
+		rawConn, err := conn.SyscallConn()
+		if err != nil {
+			return nil, err
+		}
+
+		// only set DF on UDP sockets
+		if _, ok := pc.LocalAddr().(*net.UDPAddr); ok {
+			var err error
+			supportsDF, err = setDF(rawConn)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	c, ok := pc.(OOBCapablePacketConn)
+	if !ok {
+		utils.DefaultLogger.Infof("PacketConn is not a net.UDPConn. Disabling optimizations possible on UDP connections.")
+		return &basicConn{PacketConn: pc, supportsDF: supportsDF, size: o.packetSize()}, nil
+	}
+	return newConn(c, supportsDF, o)
+}
+
+// The basicConn is the most trivial implementation of a rawConn.
+// It reads a single packet from the underlying net.PacketConn.
+// It is used when
+// * the net.PacketConn is not a OOBCapablePacketConn, and
+// * when the OS doesn't support OOB.
+type basicConn struct {
+	net.PacketConn
+	supportsDF bool
+	size       protocol.ByteCount // the largest packet read (0: MaxPacketBufferSize)
+}
+
+var _ rawConn = &basicConn{}
+
+func (c *basicConn) ReadPacket() (receivedPacket, error) {
+	size := max(c.size, protocol.MaxPacketBufferSize)
+	buffer := getPacketBufferFor(size)
+	// The packet size should not exceed size bytes
+	// If it does, we only read a truncated packet, which will then end up undecryptable
+	buffer.Data = buffer.Data[:size]
+	n, addr, err := c.ReadFrom(buffer.Data)
+	if err != nil {
+		return receivedPacket{}, err
+	}
+	return receivedPacket{
+		remoteAddr: addr,
+		rcvTime:    monotime.Now(),
+		data:       buffer.Data[:n],
+		buffer:     buffer,
+	}, nil
+}
+
+func (c *basicConn) WritePacket(b []byte, addr net.Addr, _ []byte, gsoSize uint16, ecn protocol.ECN) (n int, err error) {
+	if gsoSize != 0 {
+		panic("cannot use GSO with a basicConn")
+	}
+	if ecn != protocol.ECNUnsupported {
+		panic("cannot use ECN with a basicConn")
+	}
+	return c.WriteTo(b, addr)
+}
+
+func (c *basicConn) capabilities() connCapabilities { return connCapabilities{DF: c.supportsDF} }

@@ -1,0 +1,3 @@
+NAME   INSTANCE  STATE
+db/pg  web-1     up
+db/pg  web-2     down

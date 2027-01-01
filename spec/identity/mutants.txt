@@ -1,0 +1,25 @@
+# <mutant> <property> [Name=Value]: TLC on Identity.cfg's constants (Name set
+# to Value) with that Mutant must report <property> violated
+# (scripts/spec-identity.sh mutants). Each is a
+# real incident or finding.
+# v2.1.68: a running process's renewal wrote its pair over the config's.
+renew-overwrites ConfigChangesOnlyByTheUser
+# 2026-11-17: login over the operator Mac's working certificate.
+login-replaces-working OperatorRemains
+revoke-last-operator OperatorRemains
+# N12: logout of the last operator machine, not asked first.
+logout-last-operator OperatorRemains
+# "machine \"\": HTTP 401": a certificate for another relay shown as a raw 401.
+no-relay-check RefusalNamesTheFix
+# fleetcli: a revoked machine's 401 printed as "HTTP 401: ..." with no fix.
+raw-401 RefusalNamesTheFix
+# finding 5: a second process on the same identity ends the first silently.
+silent-replace ReplaceIsAnnounced
+# a command reports success as an identity its relay never enrolled.
+ok-other-relay OkIsTheConfigsIdentity
+# finding 16: a copied config works on the copy with no word.
+silent-copy CopyIsNoticed
+# W3: logout on a copy of an operator revoked the shared id,
+# cutting the original. It needs a third host: the other operator the logout's
+# last-operator check counts.
+logout-copy-revokes LogoutLeavesTheOriginal Hosts={h1,h2,h3}

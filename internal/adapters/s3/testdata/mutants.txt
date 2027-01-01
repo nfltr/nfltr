@@ -1,0 +1,55 @@
+# Planted bugs of the S3 client (MUTANTS_PKG=internal/adapters/s3
+# scripts/orgpki-mutants.sh, make test-orgpki-mutants), in the format of
+# orgpki's testdata/mutants.txt.
+fault-is-final | bucket.go | 		if !passes(err) || time.Now().Add(again).After(end) { | 		if true || time.Now().After(end) { | TestRequestsAreMadeAgain
+refusal-is-asked-again | errors.go | 		return e.Status >= 500 && e.Status != http.StatusNotImplemented || e.Status == http.StatusTooManyRequests || | 		return e.Status >= 400 && e.Status != http.StatusNotImplemented || | TestRequestsAreMadeAgain
+body-from-where-it-was | bucket.go | 		if _, err := q.body.Seek(0, io.SeekStart); err != nil { | 		if _, err := q.body.Seek(0, io.SeekCurrent); err != nil { | TestRequestsAreMadeAgain
+silent-store-waits | bucket.go | 		m.t.Reset(m.quiet) | 		m.t.Reset(time.Hour) | TestEachFailureNamesTheNextStep
+silent-store-waits | bucket.go | 	t := time.AfterFunc(b.quiet, func() { cancel(errStuck) }) | 	t := time.AfterFunc(time.Hour, func() { cancel(errStuck) }) | TestEachFailureNamesTheNextStep
+complete-body-unread | bucket.go | 		if err == nil && x.XMLName.Local == "Error" { | 		if false { | TestCompleteThatFailsInItsBody
+any-object-is-read | bucket.go | 		"Range": fmt.Sprintf("bytes=%d-%d", at, end-1), "If-Match": o.tag}}) | 		"Range": fmt.Sprintf("bytes=%d-%d", at, end-1)}}) | TestReader
+region-unlearned | bucket.go | 			if e.Region != "" && e.Region != region && !moved { // the bucket's own: once | 			if false && !moved { | TestRegionIsLearned
+new-keys-unseen | bucket.go | 				if now, ferr := b.find(ctx); ferr == nil && now.Credentials != k.Credentials { | 				if now, ferr := b.find(ctx); ferr == nil && false { | TestKeysFromTheStandardPlaces
+store-message-told | bucket.go | 	if len(s) > 64 || strings.ContainsFunc(s, func(r rune) bool { | 	if false && strings.ContainsFunc(s, func(r rune) bool { | TestEachFailureNamesTheNextStep
+token-to-any-address | creds.go | 	case u.Scheme == "https", u.Hostname() == "localhost", ip.IsLoopback(), | 	case u.Scheme != "", u.Hostname() == "localhost", ip.IsLoopback(), | TestKeysFromTheStandardPlaces
+key-in-the-endpoint | location.go | 	case u.User != nil: | 	case false: | TestLocation
+test-file-stays | bucket.go | 	if derr := b.Delete(context.WithoutCancel(ctx), name); err == nil { | 	if derr := error(nil); err == nil { | TestTestLeavesNothing
+bucket-dot-in-the-host | bucket.go | 		if !strings.Contains(b.l.Bucket, ".") { | 		if true { | TestAddress
+full-is-asked-again | errors.go | 		if e.full() { // whoever sends would wait for minutes, to hear the same | 		if e.full() && false { | TestRequestsAreMadeAgain
+right-to-give-up-untested | bucket.go | 		err = b.Abort(ctx, name, id) | 		_ = b.Abort(ctx, name, id) | TestTestLeavesNothing
+# A signed URL.
+signed-for-longer | signed.go | 	signed, ends, err := b.sign(ctx, at, k, region, SignedLife) | 	signed, ends, err := b.sign(ctx, at, k, region, SignedLife); ends = ends.Add(time.Hour) | TestSignedURLInProcess
+signed-by-the-local-hour | signed.go | 	now := b.now().UTC().Truncate(time.Second) | 	now := b.now().Add(-time.Hour).UTC().Truncate(time.Second) | TestSignedURLInProcess
+signed-any-object | signed.go | 	case tag: | 	case tag, have: | TestSignedURLInProcess
+signed-with-a-role | signed.go | 	if k.CanExpire || k.SessionToken != "" { | 	if k.CanExpire { | TestSignedURLAndTheKeys
+signed-shown-as-a-page | signed.go | 	return fmt.Sprintf(`attachment; filename="%s"; filename*=UTF-8''%s`, plain, strings.ReplaceAll(escape(file), "/", "%2F")) | 	return fmt.Sprintf(`inline; filename="%s"; filename*=UTF-8''%s`, plain, strings.ReplaceAll(escape(file), "/", "%2F")) | TestSignedURLInProcess
+signed-type-of-the-object | signed.go | 		"response-content-type":        {"application/octet-stream"}, |  | TestSignedURLInProcess
+signed-name-in-ascii-alone | signed.go | 	return fmt.Sprintf(`attachment; filename="%s"; filename*=UTF-8''%s`, plain, strings.ReplaceAll(escape(file), "/", "%2F")) | 	return fmt.Sprintf(`attachment; filename="%s"; filename*=UTF-8''%s`, plain, strings.ReplaceAll(plain, "/", "%2F")) | TestSignedURLInProcess
+signed-over-unknown | signed.go | 			if e.Code == "ExpiredToken" { // Google's 400 for a URL that is over | 			if false { | TestSignedURLWithoutConditionalCopies
+signed-untried | signed.go | 	return signed, ends, b.Try(ctx, signed, tag, file) | 	return signed, ends, nil | TestSignedURLInProcess
+signed-nameless | signed.go | 		case res.Header.Get("Content-Disposition") != disposition(file): | 		case false: | TestSignedURLInProcess
+signed-url-in-an-error | signed.go | 				err = u.Err // u says the URL, a secret | 				_ = u | TestSignedURLInProcess
+signed-region-assumed | signed.go | 	if err := b.List(ctx, name, func(o Object) error { | 	if err := Open(b.l).List(ctx, name, func(o Object) error { | TestSignedURLAndTheKeys
+signed-cut-is-an-end | signed.go | 		case res.StatusCode/100 != 2 && !empty: | 		case res.StatusCode == http.StatusServiceUnavailable: return ErrSignedRefused; case res.StatusCode/100 != 2 && !empty: | TestSignedURLInProcess
+copy-of-any-object | signed.go | 		h["X-Amz-Copy-Source-If-Match"] = tag | 		h["X-Amz-Meta-Tag"] = tag | TestSignedURLInProcess
+copy-condition-refused | signed.go | 	if e, ok := errors.AsType[*Error](err); !ok || e.Status != http.StatusBadRequest || e.Code != "InvalidArgument" { | 	if e, ok := errors.AsType[*Error](err); !ok || e != nil { | TestSignedURLWithoutConditionalCopies
+copy-uncompared-before | signed.go | 	} else if now != tag { | 	} else if now == "" { | TestCopyWhereTheConditionIsRefused
+copy-uncompared-after | signed.go | 	if now != tag { | 	if now != tag && false { | TestCopyWhereTheConditionIsRefused
+copy-of-another-stays | signed.go | 		return errors.Join(ErrOther, b.Delete(ctx, to)) | 		return ErrOther | TestCopyWhereTheConditionIsRefused
+near-is-far | signed.go | 		return !ip.IsGlobalUnicast() || ip.IsPrivate() || carrierNet.Contains(ip) | 		return !ip.IsGlobalUnicast() | TestNear
+# reading ahead (ahead.go)
+ahead-not | ahead.go | 		for w.end() < w.o.size && w.ask(w.end(), e.at-piece) { | 		for false { | TestReaderReadsAhead
+ahead-each-session-its-own | ahead.go | 		windows[o] = w | 		_ = o | TestSessionsReadAheadTogether
+ahead-once-it-is-whole | ahead.go | 		if n >= off+len(p) { | 		if n >= len(e.buf) { | TestReaderReadsAhead
+ahead-without-bound | ahead.go | 	piecesMax = 4               // and how many, in the process | 	piecesMax = 40 | TestReadersShareTheBuffers
+ahead-of-one-read | ahead.go | 	if w.reads++; w.reads > 1 || at == 0 { | 	if w.reads++; true { | TestWindowMovesAndEnds
+ahead-goes-on-when-all-left | ahead.go | 	w.clear() | 	_ = w.clear | TestWindowMovesAndEnds
+ahead-ends-with-the-first | ahead.go | 	if w.refs--; w.refs > 0 { | 	if w.refs--; false { | TestWindowMovesAndEnds
+ahead-never-moves | ahead.go | 			if time.Since(w.last) < idle || slices.ContainsFunc(w.held, func(e *early) bool { return e.readers > 0 }) { | 			if true { | TestWindowMovesAndEnds
+ahead-moves-from-under-a-reader | ahead.go | 			if time.Since(w.last) < idle || slices.ContainsFunc(w.held, func(e *early) bool { return e.readers > 0 }) { | 			if false { | TestWindowMovesAndEnds
+ahead-left-over-stays | ahead.go | 			if len(w.held) == 0 || w.held[0].end > past || w.held[0].readers > 0 || time.Since(w.held[0].last) < behind { | 			if len(w.held) == 0 || w.held[0].end > past || w.held[0].readers > 0 || time.Since(w.held[0].last) < 30*behind { | TestWindowMovesAndEnds
+ahead-drops-who-is-behind | ahead.go | 			if len(w.held) == 0 || w.held[0].end > past || w.held[0].readers > 0 || time.Since(w.held[0].last) < behind { | 			if len(w.held) == 0 || w.held[0].end > past || w.held[0].readers > 0 { | TestSessionsReadAheadTogether
+ahead-old-failure-told | ahead.go | 			return 0, waited, err | 			return 0, waited || true, err | TestWindowAfterAFailure
+ahead-deaf-to-its-context | ahead.go | 			return 0, true, ctx.Err() | 			ctx = context.WithoutCancel(ctx) | TestWindowAfterAFailure
+ahead-cut-is-the-end | ahead.go | 			if fails++; fails == 5 || ctx.Err() != nil { | 			if fails++; true { | TestReaderAsksForOneRangeAgain
+ahead-cut-from-its-start | ahead.go | 			body, err := w.b.span(ctx, w.o, at+int64(n), end) | 			n = 0; body, err := w.b.span(ctx, w.o, at+int64(n), end) | TestReaderAsksForOneRangeAgain

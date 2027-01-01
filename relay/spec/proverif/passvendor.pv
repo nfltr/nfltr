@@ -1,0 +1,206 @@
+(* Copyright 2026 nfltr
+   SPDX-License-Identifier: Apache-2.0
+
+   passvendor.pv: a pass to a key of another organisation, and that key's
+   step to a colleague's (
+   client/orgid passvendor.go). passon.pv is the chain inside one
+   organisation; here are the names of a second one. Ends, revokes over
+   time, a removed engineer and a replaced root are state:
+   spec/passon/PassVendor.tla. spec/proverif/README.md.
+
+   The attacker owns the relay and every mail: it carries, drops, changes and
+   replays, and sees every chain. It owns an organisation (kW: its root), a
+   member of the vendor's (kY), a member of the customer's with no rule (kX)
+   and a serving machine (kM2), and is everybody whom dan is asked to let in.
+   Honest: the customer's root kr and the vendor's kv; ana (kA), whom a rule
+   lets pass sv1 on to outsiders; dan (kD), whom a rule lets pass sv1 on to
+   colleagues alone; the vendor's eve (kE) and fay (kF); the customer's
+   machine m1 (kM1) and issuer.
+
+   - An organisation is named by h of its root's key (its genesis). m1 holds
+     the customer's root. Anybody hands it another organisation's: it takes
+     the one the step names.
+   - A member: (lMember, key), signed by the organisation's root (its log).
+   - The key line: (who's key, organisation), which eve's nfltr prints. It
+     comes by mail; eve reads ana its code, h of the whole line, on the
+     phone. Ana signs a step for the line whose code she heard.
+   - A step: (lStep, customer, machine, service, key, organisation, end, steps
+     that may follow, up), signed by the key before; up as in passon.pv.
+   - A revoke: (lRevoke, customer, the step), signed by who revokes; a
+     foreign one comes to the issuer through the relay's drop box.
+   - The issuer lists a pass for the relay by the step itself. *)
+
+free c: channel.
+free phone: channel [private].
+
+type skey.
+fun pk(skey): bitstring.
+fun sign(bitstring, skey): bitstring.
+reduc forall m: bitstring, s: skey; checksign(sign(m, s), pk(s)) = m.
+reduc forall m: bitstring, s: skey; getmsg(sign(m, s)) = m.
+fun aenc(bitstring, bitstring): bitstring.
+reduc forall m: bitstring, s: skey; adec(aenc(m, pk(s)), s) = m.
+fun h(bitstring): bitstring.
+const zero, one, two, yes, no: bitstring.
+reduc less(one) = zero; less(two) = one.
+const lMember, lRule, lStep, lRevoke, lSess, nostep: bitstring.
+const sv1, sv2: bitstring.
+
+free kr, kv, kA, kD, kE, kF, kM1: skey [private].
+free kW, kX, kY, kM2: skey.
+
+(* signer, customer, machine, service, key, organisation, end, steps, under
+   which step of whom *)
+event Signed(bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring).
+event Allowed(bitstring, bitstring, bitstring, bitstring, bitstring).  (* giver, machine, service, steps, outsiders *)
+event Asked(bitstring, bitstring, bitstring).
+event VMember(bitstring).
+event Admitted1(bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring). (* giver, machine, service, key, organisation, end, more *)
+event Admitted2(bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring). (* giver, machine, service, middle, its organisation, end, more, key, its organisation, end, more *)
+event SessKey(bitstring, bitstring).
+event Revokes(bitstring, bitstring).
+event RevokeTaken(bitstring, bitstring).
+event Listed(bitstring, bitstring, bitstring, bitstring).              (* giver, machine, service, organisation *)
+
+let Client(k: skey) =
+  !(in(c, (pm: bitstring, ch: bitstring, s: bitstring));
+    event Asked(pk(k), pm, s);
+    let to = pm in                                                        (* NOT:proof-names-no-machine *)
+    (* ONLY:proof-names-no-machine *) let to = lSess in
+    out(c, sign((lSess, to, ch, s), k));
+    in(c, x: bitstring); let sk = adec(x, k) in 0).
+
+(* eve prints her line and reads its code out. *)
+let Engineer(k: skey, org: bitstring) =
+  out(c, (pk(k), org));
+  !out(phone, h((pk(k), org))).                                           (* NOT:code-names-no-organisation *)
+  (* ONLY:code-names-no-organisation *) !out(phone, h(pk(k))).
+
+(* ana signs for the line whose code eve read to her. *)
+let GiverByPhone(k: skey, cust: bitstring) =
+  !(in(c, (to: bitstring, org: bitstring, m: bitstring, s: bitstring, u: bitstring, n: bitstring));
+    in(phone, code: bitstring);
+    (* ONLY:no-phone *) let code = h((to, org)) in
+    if code = h((to, org)) then                                           (* NOT:code-names-no-organisation *)
+    (* ONLY:code-names-no-organisation *) if code = h(to) then
+    event Signed(pk(k), cust, m, s, to, org, u, n, nostep);
+    out(c, sign((lStep, cust, m, s, to, org, u, n, nostep), k))).
+(* dan signs for whoever asks. *)
+let Giver(k: skey, cust: bitstring) =
+  !(in(c, (to: bitstring, org: bitstring, m: bitstring, s: bitstring, u: bitstring, n: bitstring));
+    event Signed(pk(k), cust, m, s, to, org, u, n, nostep);
+    out(c, sign((lStep, cust, m, s, to, org, u, n, nostep), k))).
+
+(* eve passes on what names her key, to a key of her own organisation, for
+   whatever machine, service, end and steps she is asked. *)
+let Holder(k: skey, org: bitstring) =
+  !(in(c, (g: bitstring, st: bitstring, m: bitstring, s: bitstring, to: bitstring, u: bitstring, n: bitstring));
+    let (=lStep, cust: bitstring, m0: bitstring, s0: bitstring, =pk(k), =org, u0: bitstring, n0: bitstring, =nostep) = checksign(st, g) in
+    event Signed(pk(k), cust, m, s, to, org, u, n, (g, getmsg(st)));
+    out(c, sign((lStep, cust, m, s, to, org, u, n, h((g, getmsg(st)))), k))).
+(* ... and ends one that she signed or was given. *)
+let Revoker(k: skey) =
+  !(in(c, (cust: bitstring, st: bitstring));
+    event Revokes(pk(k), st);
+    out(c, sign((lRevoke, cust, st), k))).
+
+let Machine(km: skey) =
+  !(new ch: bitstring; out(c, ch);
+    in(c, (s: bitstring, pkp: bitstring, pf: bitstring, vroot: bitstring, mb: bitstring));
+    let to = pk(km) in                                                    (* NOT:proof-names-no-machine *)
+    (* ONLY:proof-names-no-machine *) let to = lSess in
+    if checksign(pf, pkp) = (lSess, to, ch, s) then                       (* NOT:no-session-proof *)
+    let cust = h(pk(kr)) in
+    in(c, (a: bitstring, rule: bitstring, s1: bitstring));
+    let root = pk(kr) in                                                  (* NOT:relay-decides *)
+    (* ONLY:relay-decides *) let root = pk(kW) in
+    let (=lRule, =a, =pk(km), =s, r: bitstring, o: bitstring) = checksign(rule, root) in
+    if o = yes then                                                       (* NOT:outside-by-colleagues-rule *)
+    let r1 = less(r) in
+    let (=lStep, =cust, =pk(km), =s, k1: bitstring, org: bitstring, u1: bitstring, n1: bitstring, =nostep) = checksign(s1, a) in
+    if h(vroot) = org then                                                (* NOT:any-organisation *)
+    let (=lMember, =pkp) = checksign(mb, vroot) in                        (* NOT:claim-unchecked *)
+    new sk: bitstring;
+    ( (if k1 = pkp then
+       event Admitted1(a, pk(km), s, pkp, org, u1, n1);
+       event SessKey(pkp, sk);
+       out(c, aenc(sk, pkp)))
+    | (let r2 = less(r1) in
+       let n0 = less(n1) in
+       in(c, (s2: bitstring, mb1: bitstring));
+       let (=lMember, =k1) = checksign(mb1, vroot) in                     (* NOT:middle-unchecked *)
+       let step2 = checksign(s2, k1) in                                   (* NOT:link-unchecked *)
+       (* ONLY:link-unchecked *) let step2 = getmsg(s2) in
+       let (=lStep, =cust, =pk(km), =s, =pkp, org2: bitstring, u2: bitstring, n2: bitstring, up2: bitstring) = step2 in
+       if org2 = org then                                                 (* NOT:leaves-again *)
+       if up2 = h((a, getmsg(s1))) then                                   (* NOT:up-unchecked *)
+       event Admitted2(a, pk(km), s, k1, org, u1, n1, pkp, org2, u2, n2);
+       event SessKey(pkp, sk);
+       out(c, aenc(sk, pkp)))
+    )).
+
+(* The customer's issuer: a revoke by who signed the step, or signed what it
+   stands under; and what it lists. *)
+let Issuer =
+  !(in(c, (a: bitstring, s1: bitstring, b: bitstring, s2: bitstring, rv: bitstring));
+    let (=lStep, =h(pk(kr)), m: bitstring, s: bitstring, =b, org: bitstring, u1: bitstring, n1: bitstring, =nostep) = checksign(s1, a) in
+    let st2 = checksign(s2, b) in
+    let (=lRevoke, =h(pk(kr)), =st2) = checksign(rv, b) in                (* NOT:revoke-unsigned *)
+    event RevokeTaken(b, st2))
+| !(in(c, (a: bitstring, rule: bitstring, s1: bitstring));
+    let (=lRule, =a, m: bitstring, s: bitstring, r: bitstring, =yes) = checksign(rule, pk(kr)) in
+    let (=lStep, =h(pk(kr)), =m, =s, b: bitstring, org: bitstring, u1: bitstring, n1: bitstring, =nostep) = checksign(s1, a) in (* NOT:lists-unsigned *)
+    (* ONLY:lists-unsigned *) let (=lStep, =h(pk(kr)), =m, =s, b: bitstring, org: bitstring, u1: bitstring, n1: bitstring, =nostep) = getmsg(s1) in
+    event Listed(a, m, s, org)).
+
+(* 1. an outsider on one step: what a giver signed for that key and
+   organisation, by a rule that lets outsiders in *)
+query a: bitstring, m: bitstring, s: bitstring, k: bitstring, o: bitstring, u: bitstring, n: bitstring, r: bitstring;
+  event(Admitted1(a, m, s, k, o, u, n)) ==> event(Signed(a, h(pk(kr)), m, s, k, o, u, n, nostep)) && event(Allowed(a, m, s, r, yes)).
+(* 2. ... on two *)
+query a: bitstring, m: bitstring, s: bitstring, b: bitstring, o: bitstring, u1: bitstring, n1: bitstring, k: bitstring, o2: bitstring, u2: bitstring, n2: bitstring;
+  event(Admitted2(a, m, s, b, o, u1, n1, k, o2, u2, n2)) ==> event(Signed(a, h(pk(kr)), m, s, b, o, u1, n1, nostep)) && event(Allowed(a, m, s, two, yes)).
+(* 3. ... where eve's step is one she signed under exactly that first one *)
+query a: bitstring, m: bitstring, s: bitstring, o: bitstring, u1: bitstring, n1: bitstring, k: bitstring, o2: bitstring, u2: bitstring, n2: bitstring;
+  event(Admitted2(a, m, s, pk(kE), o, u1, n1, k, o2, u2, n2)) ==> event(Signed(pk(kE), h(pk(kr)), m, s, k, o2, u2, n2, (a, (lStep, h(pk(kr)), m, s, pk(kE), o, u1, n1, nostep)))).
+(* 4. a chain that left the customer stays in one organisation *)
+query a: bitstring, m: bitstring, s: bitstring, b: bitstring, o: bitstring, u1: bitstring, n1: bitstring, k: bitstring, o2: bitstring, u2: bitstring, n2: bitstring;
+  event(Admitted2(a, m, s, b, o, u1, n1, k, o2, u2, n2)) ==> o2 = o.
+(* 5-6. whoever a step calls the vendor's is one its own root named *)
+query a: bitstring, m: bitstring, s: bitstring, k: bitstring, u: bitstring, n: bitstring;
+  event(Admitted1(a, m, s, k, h(pk(kv)), u, n)) ==> event(VMember(k)).
+query a: bitstring, m: bitstring, s: bitstring, b: bitstring, u1: bitstring, n1: bitstring, k: bitstring, o2: bitstring, u2: bitstring, n2: bitstring;
+  event(Admitted2(a, m, s, b, h(pk(kv)), u1, n1, k, o2, u2, n2)) ==> event(VMember(b)) && event(VMember(k)).
+(* 7. what ana signed lets in eve, of the vendor, whom she had on the phone *)
+query m: bitstring, s: bitstring, k: bitstring, o: bitstring, u: bitstring, n: bitstring;
+  event(Admitted1(pk(kA), m, s, k, o, u, n)) ==> k = pk(kE) && o = h(pk(kv)).
+(* 8-9. the session is the key's own, for that machine and service *)
+query a: bitstring, m: bitstring, s: bitstring, o: bitstring, u: bitstring, n: bitstring;
+  event(Admitted1(a, m, s, pk(kE), o, u, n)) ==> event(Asked(pk(kE), m, s)).
+query a: bitstring, m: bitstring, s: bitstring, b: bitstring, o: bitstring, u1: bitstring, n1: bitstring, o2: bitstring, u2: bitstring, n2: bitstring;
+  event(Admitted2(a, m, s, b, o, u1, n1, pk(kF), o2, u2, n2)) ==> event(Asked(pk(kF), m, s)).
+(* 10-11. the session's secret stays theirs *)
+query x: bitstring; event(SessKey(pk(kE), x)) && attacker(x).
+query x: bitstring; event(SessKey(pk(kF), x)) && attacker(x).
+(* 12. a revoke counts for eve's step when eve signed it *)
+query st: bitstring; event(RevokeTaken(pk(kE), st)) ==> event(Revokes(pk(kE), st)).
+(* 13. the relay is told of ana's passes to the vendor alone *)
+query m: bitstring, s: bitstring, o: bitstring; event(Listed(pk(kA), m, s, o)) ==> o = h(pk(kv)).
+(* 14-17. witnesses (read false): eve, fay under eve, a revoke, a listing *)
+query s: bitstring, u: bitstring, n: bitstring; event(Admitted1(pk(kA), pk(kM1), s, pk(kE), h(pk(kv)), u, n)).
+query s: bitstring, u1: bitstring, n1: bitstring, u2: bitstring, n2: bitstring; event(Admitted2(pk(kA), pk(kM1), s, pk(kE), h(pk(kv)), u1, n1, pk(kF), h(pk(kv)), u2, n2)).
+query st: bitstring; event(RevokeTaken(pk(kE), st)).
+query m: bitstring, s: bitstring; event(Listed(pk(kA), m, s, h(pk(kv)))).
+
+process
+  let cust = h(pk(kr)) in let vend = h(pk(kv)) in
+  out(c, pk(kr)); out(c, pk(kv)); out(c, pk(kA)); out(c, pk(kD)); out(c, pk(kE)); out(c, pk(kF)); out(c, pk(kM1));
+  out(c, sign((lMember, pk(kA)), kr)); out(c, sign((lMember, pk(kD)), kr)); out(c, sign((lMember, pk(kX)), kr));
+  event VMember(pk(kE)); out(c, sign((lMember, pk(kE)), kv));
+  event VMember(pk(kF)); out(c, sign((lMember, pk(kF)), kv));
+  event VMember(pk(kY)); out(c, sign((lMember, pk(kY)), kv));
+  event Allowed(pk(kA), pk(kM1), sv1, two, yes); out(c, sign((lRule, pk(kA), pk(kM1), sv1, two, yes), kr));
+  event Allowed(pk(kD), pk(kM1), sv1, two, no); out(c, sign((lRule, pk(kD), pk(kM1), sv1, two, no), kr));
+  (* ... and sv2 to outsiders: whoever asks him *)
+  event Allowed(pk(kD), pk(kM1), sv2, two, yes); out(c, sign((lRule, pk(kD), pk(kM1), sv2, two, yes), kr));
+  (Client(kE) | Client(kF) | Engineer(kE, vend) | GiverByPhone(kA, cust) | Giver(kD, cust) | Holder(kE, vend) | Revoker(kE) | Machine(kM1) | Issuer)

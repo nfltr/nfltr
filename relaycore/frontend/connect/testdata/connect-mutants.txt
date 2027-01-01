@@ -1,0 +1,4 @@
+# frontend/connect: each bug one source address's limits prevent, put back (scripts/go-mutants.sh, make test-go-mutants).
+# A transfer's extra connections (dataplane.ExtraHeader) take the places of first ones.
+extra-counts-as-first | nf1.go | 		conns = f.nf1Limits().extraConns | 		_ = conns | TestExtraConnectionsLeaveTheFirstOnesRoom
+extra-header-unread | nf1.go | func isExtra(r *http.Request) bool { return r.Header.Get(dataplane.ExtraHeader) == "1" } | func isExtra(*http.Request) bool { return false } | TestExtraHeaderReachesTheRelay

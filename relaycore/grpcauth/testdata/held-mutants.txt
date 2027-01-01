@@ -1,0 +1,4 @@
+# a stream held under a credential, or under an address with no account (scripts/go-mutants.sh)
+deaf-credential-never-ended | credential_interceptor.go | 	defer context.AfterFunc(held, func() { endStream(ss.Context(), held, answer) })() | 	defer context.AfterFunc(held, func() {})() | TestAStreamThatStopsReadingEndsWithItsCredential
+deaf-address-never-ended | credential_interceptor.go | 	defer context.AfterFunc(held, func() { endStream(ss.Context(), held, answer) })() | 	defer context.AfterFunc(held, func() {})() | TestADeafStreamOfAnAddressEndsWithAReport
+deaf-client-told-nothing | credential_interceptor.go | 		if err := answer(cause); err != nil { | 		if err := answer(cause); false { | TestAStreamThatStopsReadingEndsWithItsCredential

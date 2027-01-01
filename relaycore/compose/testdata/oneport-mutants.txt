@@ -1,0 +1,8 @@
+# one port: the agent side by ALPN, share-code SNI and plaintext magic; the web side read ahead (scripts/go-mutants.sh)
+web-no-readahead | oneport.go | 	side, inner := s.web, net.Conn(readahead.New(c)) | 	side, inner := s.web, net.Conn(c); _ = readahead.New | TestSplitAgentsRoutesByALPN
+no-alpn | oneport.go | 	if slices.Contains(hello.SupportedProtos, dataplane.AgentALPN) { | 	if false && slices.Contains(hello.SupportedProtos, dataplane.AgentALPN) { | TestSplitAgentsRoutesByALPN
+no-e2ee-sni | oneport.go | 	return s.e2ee != nil && hello.ServerName != "" && s.e2ee(hello.ServerName), rec.buf.Bytes() | 	return false, rec.buf.Bytes() | TestSplitAgentsRoutesByALPN
+no-plain-h2 | oneport.go | 		return h == dataplane.AgentLinkMagic || h == "PRI ", rec.buf.Bytes() | 		return h == dataplane.AgentLinkMagic, rec.buf.Bytes() | TestSplitAgentsRoutesByALPN
+drain-drops-taken | oneport.go | 		t := time.NewTimer(session.SNIPeekTimeout) | 		t := time.NewTimer(0) | TestSplitAgentsDrainAnswersTakenConnections
+serve-before-agent-port | composition.go | 		<-ready | 		_ = ready | TestCompositionServesOnceTheAgentPortIsSetUp
+own-requests-hop-headers-kept | compose.go | 	return httpingress.WithoutHopByHop(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { | 	return http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { | TestOwnRequestsTakeTheVisitorsHopByHopHeadersFirst

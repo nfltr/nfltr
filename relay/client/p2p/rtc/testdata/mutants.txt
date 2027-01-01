@@ -1,0 +1,8 @@
+# Planted bugs of the data channel stream (scripts/go-mutants.sh
+# client/p2p/rtc/testdata/mutants.txt, make test-go-mutants, in make ci):
+# each line "<mutant> | <file> | <exact line text> | <replacement> | <test>".
+stall-never | stream.go | 			} else if w.Stall > 0 && time.Since(w.since) >= w.Stall { | 			} else if w.Stall > 0 && time.Since(w.since) >= w.Stall && false { | TestStallHandsOffToAnotherStream
+stall-reset | stream.go | 			if drained := w.sent - q; w.since.IsZero() || drained-w.mark >= chunk { | 			if drained := w.sent - q; w.since.IsZero() || drained-w.mark >= chunk || q > 0 { | TestStallHandsOffToAnotherStream
+stall-silent | stream.go | 				return n, ErrStalled | 				return n, nil | TestStallHandsOffToAnotherStream
+watch-never | stream.go | 		} else if time.Since(since) >= stall { | 		} else if time.Since(since) >= stall && false { | TestChunkWriterWatchCutsAStuckQueueBelowHigh
+watch-empty-cuts | stream.go | 		if q == 0 || q != last { | 		if q != last { | TestChunkWriterWatchCutsAStuckQueueBelowHigh

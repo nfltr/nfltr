@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<title>CLI Reference — NFLTR Command Paths</title>
+<link rel="canonical" href="https://nfltr.xyz/docs/cli">
+    <link rel="stylesheet" href="/docs/doc.css">
+<script src="/docs/components.js"></script>
+</head>
+<body>
+
+<nfltr-header></nfltr-header>
+
+<div class="page-layout">
+  <nav class="sidebar" aria-label="Documentation navigation">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Getting Started</div>
+      <ul>
+        <li><a href="#quick-start">Quick Start</a></li>
+        <li><a href="#installation">Installation</a></li>
+      </ul>
+    </div>
+    <!-- BEGIN GENERATED SIDEBAR: nfltr docs generate. Do not edit; run `make docs-generate`. -->
+    <div class="sidebar-section">
+      <div class="sidebar-label">Tunnel Commands</div>
+      <ul>
+        <li><a href="#nfltr-http">nfltr http</a></li>
+        <li><a href="#nfltr-pipe">nfltr pipe</a></li>
+        <li><a href="#nfltr-forward">nfltr forward</a></li>
+        <li><a href="#nfltr-ssh">nfltr ssh</a></li>
+        <li><a href="#nfltr-cp">nfltr cp</a></li>
+        <li><a href="#nfltr-perf">nfltr perf</a></li>
+        <li><a href="#nfltr-serve">nfltr serve</a></li>
+        <li><a href="#nfltr-inbox">nfltr inbox</a></li>
+        <li><a href="#nfltr-send">nfltr send</a></li>
+        <li><a href="#nfltr-receive">nfltr receive</a></li>
+        <li><a href="#nfltr-services">nfltr services</a></li>
+        <li><a href="#nfltr-daemon">nfltr daemon</a></li>
+        <li><a href="#nfltr-up">nfltr up</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">Management Commands</div>
+      <ul>
+        <li><a href="#nfltr-login">nfltr login</a></li>
+        <li><a href="#nfltr-logout">nfltr logout</a></li>
+        <li><a href="#nfltr-machines">nfltr machines</a></li>
+        <li><a href="#nfltr-org">nfltr org</a></li>
+        <li><a href="#nfltr-people">nfltr people</a></li>
+        <li><a href="#nfltr-join">nfltr join</a></li>
+        <li><a href="#nfltr-access">nfltr access</a></li>
+        <li><a href="#nfltr-status">nfltr status</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">Other</div>
+      <ul>
+        <li><a href="#nfltr-update">nfltr update</a></li>
+        <li><a href="#nfltr-completion">nfltr completion</a></li>
+        <li><a href="#nfltr-version">nfltr version</a></li>
+        <li><a href="#nfltr-help">nfltr help</a></li>
+        <li><a href="#nfltr-exec-guard">nfltr exec-guard</a></li>
+      </ul>
+    </div>
+    <!-- END GENERATED SIDEBAR -->
+    <div class="sidebar-section">
+      <div class="sidebar-label">Topics</div>
+      <ul>
+        <li><a href="#authentication">Authentication</a></li>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#environment-variables">Environment Variables</a></li>
+        <li><a href="#quick-command-map">Quick Command Map</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">Reference</div>
+      <ul>
+        <li><a href="/docs/guides/api-examples">Postman + nfltr</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main id="main" class="content">
+    <div class="breadcrumb"><a href="/">NFLTR</a><span>&rsaquo;</span>Docs<span>&rsaquo;</span>CLI Reference</div>
+
+    <h1 class="page-title">CLI Reference <span class="badge badge-cli">nfltr</span></h1>
+    <p class="page-desc">Reference for <strong>nfltr.xyz</strong> users. Use this page for client-side <code>nfltr</code> commands that connect to the hosted relay: tunnels, sharing, messages and files between machines, and your account.</p>
+    <p class="page-desc">New to NFLTR? Start with <a href="/docs/guides/00-getting-started">Getting Started</a>, then return here for command-level detail.</p>
+    <hr>
+
+    <!-- ── Quick Start ──────────────────────────────────────── -->
+    <h2 id="quick-start">Start From The Right Command Path</h2>
+    <table>
+      <tr><th>Goal</th><th>Start here</th><th>Next step</th></tr>
+      <tr><td>Secure transport or sharing</td><td><code>nfltr http 8080</code></td><td><a href="/docs/guides/00-getting-started">Getting started</a></td></tr>
+    </table>
+    <p>After you choose a path, use the sections below as the deep command reference for flags, environment variables, examples, and operational details.</p>
+    <hr>
+
+    <!-- ── Installation ─────────────────────────────────────── -->
+    <h2 id="installation">Installation</h2>
+    <p><code>curl -fsSL https://nfltr.xyz/install.sh | sh</code> installs <code>nfltr</code>; <code>--with relay</code> adds <code>nfltr-relay</code> (your own relay) and <code>--with browser</code> <code>nfltr-browser</code>. <code>nfltr update --apply</code> keeps every installed binary current. Or download the binary for your platform from the <a href="/">landing page</a>:</p>
+    <table>
+      <tr><th>Platform</th><th>Binary</th></tr>
+      <tr><td>macOS (Apple Silicon)</td><td><code>nfltr-darwin-arm64</code></td></tr>
+      <tr><td>macOS (Intel)</td><td><code>nfltr-darwin-amd64</code></td></tr>
+      <tr><td>Linux (x86_64)</td><td><code>nfltr-linux-amd64</code></td></tr>
+      <tr><td>Linux (ARM64)</td><td><code>nfltr-linux-arm64</code></td></tr>
+      <tr><td>Windows (x86_64)</td><td><code>nfltr-windows-amd64.exe</code></td></tr>
+      <tr><td>Windows (ARM64)</td><td><code>nfltr-windows-arm64.exe</code></td></tr>
+    </table>
+    <pre><code># Example: macOS Apple Silicon
+chmod +x nfltr-darwin-arm64
+sudo mv nfltr-darwin-arm64 /usr/local/bin/nfltr</code></pre>
+    <hr>
+
+    <!-- BEGIN GENERATED: nfltr docs generate. Do not edit; run `make docs-generate`. -->
+    <h2 id="commands">Commands</h2>
+    <p>Generated from the <code>nfltr</code> binary: every public command, its flags as <code>--help</code> prints them, and an example. Run <code>nfltr &lt;command&gt; --help</code> for the same text in your terminal.</p>
+
+    <h3 id="nfltr-http">nfltr http</h3>
+    <p>Expose a local HTTP service</p>
+    <pre><code>nfltr http &lt;port&gt; [flags]</code></pre>
+    <p>Tutorials: <a href="/docs/guides/share-local-app">Share a local app</a></p>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--acme-domain domain</code></td><td>&mdash;</td><td>obtain Let&#39;s Encrypt certificate for domain (implies --e2ee; requires port 443 reachable)</td></tr>
+      <tr><td><code>--agent string</code></td><td><code>this machine&#39;s name, then -http</code></td><td>agent identity</td></tr>
+      <tr><td><code>--allow-path /prefix</code></td><td>&mdash;</td><td>forward only requests under this path /prefix (repeatable; e.g. a single webhook endpoint); any other path gets 404 without reaching the local service. Every path by default. Turns off end-to-end TLS, since the agent must see each request</td></tr>
+      <tr><td><code>--basic-auth user:password</code></td><td><code>$NFLTR_BASIC_AUTH</code></td><td>require HTTP Basic Auth user:password for all incoming requests (optional)</td></tr>
+      <tr><td><code>--dotfiles</code></td><td>&mdash;</td><td>with a directory: serve names starting with a dot too (.well-known, but also .env and .git)</td></tr>
+      <tr><td><code>--duration seconds</code></td><td>&mdash;</td><td>maximum runtime in seconds (0=unlimited)</td></tr>
+      <tr><td><code>--e2ee</code></td><td><code>true</code></td><td>end TLS on this machine, not on the relay, where this machine has a certificate: --e2ee-cert/--e2ee-key or --acme-domain for a share link&#39;s host name, or a generated self-signed one for clients that pin it when there is no share link (--share=false); a share link without such a certificate has its TLS ended by the relay, which can read its traffic</td></tr>
+      <tr><td><code>--e2ee-cert file</code></td><td>&mdash;</td><td>TLS certificate file for E2EE termination (implies --e2ee)</td></tr>
+      <tr><td><code>--e2ee-key file</code></td><td>&mdash;</td><td>TLS key file for E2EE termination (implies --e2ee)</td></tr>
+      <tr><td><code>--health-addr address</code></td><td><code>127.0.0.1:0</code></td><td>health check HTTP endpoint address</td></tr>
+      <tr><td><code>--host-header Host</code></td><td><code>preserve</code></td><td>Host your service gets: preserve (the public host the visitor asked for) or rewrite (your service&#39;s own host, for dev servers and virtual hosts that accept only that); X-Forwarded-Host carries the public host either way</td></tr>
+      <tr><td><code>--http-addr address</code></td><td>&mdash;</td><td>HTTP address of the relay for share and control-plane APIs</td></tr>
+      <tr><td><code>--insecure-skip-verify</code></td><td>&mdash;</td><td>skip TLS verification for local service</td></tr>
+      <tr><td><code>--intercept</code></td><td>&mdash;</td><td>live-print request/response summaries to stderr (traffic inspector); needs --mode inspectable</td></tr>
+      <tr><td><code>--keepalive preset</code></td><td>&mdash;</td><td>how the agent notices a relay gone silent: preset default, fast, nat, datacenter, mobile, or interval=&lt;duration&gt;,timeout=&lt;duration&gt; (default: default, dead within 15s; NFLTR_KEEPALIVE)</td></tr>
+      <tr><td><code>--labels key=value</code></td><td>&mdash;</td><td>comma-separated key=value labels for fleet matching (e.g. fleet=web,zone=us-east)</td></tr>
+      <tr><td><code>--mode verified</code></td><td>&mdash;</td><td>tunnel mode: verified, `inspectable` or `passthrough` (preferred over --e2ee). passthrough: the relay and the agent pass the client&#39;s TLS on to your HTTPS service, which holds the certificate for the share host name</td></tr>
+      <tr><td><code>--no-share</code></td><td>&mdash;</td><td>disable automatic share URL</td></tr>
+      <tr><td><code>--record</code></td><td>&mdash;</td><td>capture request/response traffic to a file for later replay; needs --mode inspectable</td></tr>
+      <tr><td><code>--record-file file</code></td><td>&mdash;</td><td>output file for captured traffic (default: nfltr-capture-&lt;timestamp&gt;.json)</td></tr>
+      <tr><td><code>--replace</code></td><td>&mdash;</td><td>take the agent over from another nfltr process serving it on this machine (that one exits 13); without it a second one is refused (exit 14)</td></tr>
+      <tr><td><code>--retries attempts</code></td><td><code>12</code></td><td>connection retry attempts</td></tr>
+      <tr><td><code>--retry-wait seconds</code></td><td><code>5</code></td><td>seconds between connection attempts once an outage passes a minute, doubling on repeated failures (a second at most before that)</td></tr>
+      <tr><td><code>--route /prefix=port</code></td><td>&mdash;</td><td>path route: /prefix=port or `/prefix=url` (repeatable); the prefix is stripped and the rest appended to the URL&#39;s path (/hook=http://localhost:9000/github sends /hook/x to /github/x); needs --mode inspectable</td></tr>
+      <tr><td><code>--server address</code></td><td><code>$NFLTR_SERVER, else nfltr.xyz:443</code></td><td>relay gRPC address (host:port)</td></tr>
+      <tr><td><code>--share</code></td><td><code>true</code></td><td>request a public share URL after connecting (default: true)</td></tr>
+      <tr><td><code>--share-auth user:password</code></td><td><code>$NFLTR_SHARE_AUTH</code></td><td>HTTP Basic Auth user:password for share URL visitors</td></tr>
+      <tr><td><code>--share-bearer token</code></td><td>&mdash;</td><td>require Bearer token for share URL visitors</td></tr>
+      <tr><td><code>--share-header Header=Value</code></td><td>&mdash;</td><td>require HTTP Header=Value for share URL visitors (repeatable)</td></tr>
+      <tr><td><code>--share-ip-allowlist IP/CIDR</code></td><td>&mdash;</td><td>comma-separated IP/CIDR allowlist for share URL visitors</td></tr>
+      <tr><td><code>--share-login</code></td><td>&mdash;</td><td>share URL visitors must sign in to the relay&#39;s accounts as this machine&#39;s owner (or a --share-login-allow email); not with an agent certificate (--e2ee-cert, --acme-domain) or --mode passthrough</td></tr>
+      <tr><td><code>--share-login-allow emails</code></td><td>&mdash;</td><td>comma-separated emails a --share-login share also admits</td></tr>
+      <tr><td><code>--share-preset public</code></td><td>&mdash;</td><td>share workflow preset: public, `review`, or `webhook`</td></tr>
+      <tr><td><code>--share-ttl duration</code></td><td>&mdash;</td><td>how long the share URL lives without a visit, duration (for example 30m or 2h; default and cap: the relay&#39;s, 24h on nfltr.xyz); each visit starts it again</td></tr>
+      <tr><td><code>--timeout seconds</code></td><td><code>60</code></td><td>local service request timeout in seconds</td></tr>
+      <tr><td><code>--tls</code></td><td><code>true</code></td><td>enable TLS for the gRPC connection</td></tr>
+      <tr><td><code>--tls-ca file</code></td><td>&mdash;</td><td>CA bundle file</td></tr>
+      <tr><td><code>--tls-cert file</code></td><td>&mdash;</td><td>client certificate file for mTLS</td></tr>
+      <tr><td><code>--tls-key file</code></td><td>&mdash;</td><td>client key file for mTLS</td></tr>
+      <tr><td><code>--token-file file</code></td><td>&mdash;</td><td>read an identity provider&#39;s token (the relay&#39;s OIDC identity provider), never an nfltr key, from this file (mode 0600 on Unix; read again at each connection, so a token helper may rewrite it; default $NFLTR_TOKEN_FILE); it is the credential instead of this machine&#39;s certificate</td></tr>
+      <tr><td><code>--transport transport</code></td><td>&mdash;</td><td>how the agent&#39;s sessions reach the relay: transport tcp, quic, auto (tcp: link over TLS/TCP; quic: QUIC over UDP, TCP when it fails; auto: both raced, QUIC first); the gRPC stream when neither connects (default: tcp; NFLTR_TRANSPORT)</td></tr>
+      <tr><td><code>--verbose</code></td><td>&mdash;</td><td>enable verbose per-request logging</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr http 8080</code></pre>
+    <hr>
+
+    <h3 id="nfltr-pipe">nfltr pipe</h3>
+    <p>One session to a remote service on stdin/stdout, with JSON events and exit codes</p>
+    <pre><code>nfltr pipe &lt;target&gt;</code></pre>
+    <p>Tutorials: <a href="/docs/guides/ssh-behind-nat">SSH to a machine behind NAT</a> · <a href="/docs/guides/send-files-and-messages">Send files and messages</a></p>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--address-file file</code></td><td>&mdash;</td><td>read the target, an nf1... address, from this file (mode 0600 on Unix), or from stdin with - (not pipe&#39;s: its stdin is the session); an address is a secret, refused on the command line</td></tr>
+      <tr><td><code>--cert-sha256 fingerprint</code></td><td>&mdash;</td><td>accept only the relay certificate with this SHA-256 fingerprint; without it a pin saved by nfltr login --relay --cert-sha256 applies</td></tr>
+      <tr><td><code>--direct</code></td><td>&mdash;</td><td>move sessions to a direct path to the agent&#39;s machine when one can be punched, relayed when none works (organisation mode or an nf1... address; not when the agent&#39;s service is off): the agent learns this machine&#39;s public and LAN addresses and this one the agent&#39;s; --direct=off relayed only; without it the machine&#39;s org_direct (its config file), on when unset; an nf1... address served with no account runs on a direct path only, so with --direct=off, or when no direct path works, it exits 12 direct_required</td></tr>
+      <tr><td><code>--exit-with-parent</code></td><td>&mdash;</td><td>end the session and exit 8 when the process that started pipe exits</td></tr>
+      <tr><td><code>--open-timeout duration</code></td><td><code>10s</code></td><td>give up opening the session after this duration; an offline agent is waited for until then (exit 3, else 5); an nf1 address defaults to 60s unless --direct=off, the direct-path bound of an address served with no account (exit 12 at 55s)</td></tr>
+      <tr><td><code>--org id</code></td><td>&mdash;</td><td>the target is a machine of the organisation with this id (o-...), which granted this machine access (nfltr access grants names it); without it a target is always your own organisation&#39;s</td></tr>
+      <tr><td><code>--plain</code></td><td>&mdash;</td><td>open this session plain on purpose (the relay can read it), to a service that is not in organisation mode; without it an enrolled machine&#39;s session is end to end encrypted in organisation mode</td></tr>
+      <tr><td><code>--server address</code></td><td><code>$NFLTR_SERVER, else nfltr.xyz:443</code></td><td>relay address (host:port)</td></tr>
+      <tr><td><code>--tls</code></td><td><code>true</code></td><td>use TLS for the relay connection</td></tr>
+      <tr><td><code>--tls-cert file</code></td><td>&mdash;</td><td>client certificate file the relay&#39;s mTLS identity provider authenticates (with --tls-key), instead of this machine&#39;s certificate</td></tr>
+      <tr><td><code>--tls-key file</code></td><td>&mdash;</td><td>client key file for --tls-cert</td></tr>
+      <tr><td><code>--token-file file</code></td><td>&mdash;</td><td>read an identity provider&#39;s token (the relay&#39;s OIDC identity provider), never an nfltr key, from this file (mode 0600 on Unix; read again at each connection, so a token helper may rewrite it; default $NFLTR_TOKEN_FILE); it is the credential instead of this machine&#39;s certificate</td></tr>
+      <tr><td><code>--udp</code></td><td>&mdash;</td><td>refused: stdio has no datagram boundaries (nfltr forward --udp)</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr pipe home/db &lt; query.bin &gt; answer.bin</code></pre>
+    <hr>
+
+    <h3 id="nfltr-forward">nfltr forward</h3>
+    <p>A local endpoint whose every connection is one session to the remote service; --udp: a datagram listener for a udp service</p>
+    <pre><code>nfltr forward [--udp] &lt;target&gt; --listen &lt;endpoint&gt;</code></pre>
+    <p>Tutorials: <a href="/docs/guides/ssh-behind-nat">SSH to a machine behind NAT</a></p>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--address-file file</code></td><td>&mdash;</td><td>read the target, an nf1... address, from this file (mode 0600 on Unix), or from stdin with - (not pipe&#39;s: its stdin is the session); an address is a secret, refused on the command line</td></tr>
+      <tr><td><code>--allow-sources CIDRs</code></td><td>&mdash;</td><td>udp: listen: the source CIDRs it answers (comma separated); required on a non-loopback listen, which then also caps each source&#39;s replies at 10x what it sent plus 64 KiB per 10 s</td></tr>
+      <tr><td><code>--cert-sha256 fingerprint</code></td><td>&mdash;</td><td>accept only the relay certificate with this SHA-256 fingerprint; without it a pin saved by nfltr login --relay --cert-sha256 applies</td></tr>
+      <tr><td><code>--direct</code></td><td>&mdash;</td><td>move sessions to a direct path to the agent&#39;s machine when one can be punched, relayed when none works (organisation mode or an nf1... address; not when the agent&#39;s service is off): the agent learns this machine&#39;s public and LAN addresses and this one the agent&#39;s; --direct=off relayed only; without it the machine&#39;s org_direct (its config file), on when unset; an nf1... address served with no account runs on a direct path only, so with --direct=off, or when no direct path works, it exits 12 direct_required</td></tr>
+      <tr><td><code>--exit-with-parent</code></td><td>&mdash;</td><td>stop and exit 8 when the process that started forward exits</td></tr>
+      <tr><td><code>--listen endpoint</code></td><td>&mdash;</td><td>local endpoint: host:port (a host-less :PORT binds 127.0.0.1; name a host such as 0.0.0.0 to serve other machines), unix:&lt;path&gt; (a 0600 socket in a directory only you can write to) or pipe:&lt;name&gt; (Windows named pipe, current user only)</td></tr>
+      <tr><td><code>--log-format string</code></td><td><code>text</code></td><td>events on stderr: text or json</td></tr>
+      <tr><td><code>--max-datagram bytes</code></td><td>&mdash;</td><td>udp: listen: the largest datagram in bytes (default and at most 65535); a larger one is dropped</td></tr>
+      <tr><td><code>--open-timeout duration</code></td><td><code>10s</code></td><td>give up opening the session after this duration; an offline agent is waited for until then (exit 3, else 5); an nf1 address defaults to 60s unless --direct=off, the direct-path bound of an address served with no account (exit 12 at 55s)</td></tr>
+      <tr><td><code>--org id</code></td><td>&mdash;</td><td>the target is a machine of the organisation with this id (o-...), which granted this machine access (nfltr access grants names it); without it a target is always your own organisation&#39;s</td></tr>
+      <tr><td><code>--plain</code></td><td>&mdash;</td><td>open this session plain on purpose (the relay can read it), to a service that is not in organisation mode; without it an enrolled machine&#39;s session is end to end encrypted in organisation mode</td></tr>
+      <tr><td><code>--server address</code></td><td><code>$NFLTR_SERVER, else nfltr.xyz:443</code></td><td>relay address (host:port)</td></tr>
+      <tr><td><code>--status endpoint</code></td><td>&mdash;</td><td>serve GET /status (JSON: this mapping as nfltr up&#39;s mappings row, with a udp listen&#39;s flows and drops by reason) and GET /metrics on a local endpoint: 127.0.0.1:&lt;port&gt;, unix:&lt;path&gt; or pipe:&lt;name&gt;</td></tr>
+      <tr><td><code>--tls</code></td><td><code>true</code></td><td>use TLS for the relay connection</td></tr>
+      <tr><td><code>--tls-cert file</code></td><td>&mdash;</td><td>client certificate file the relay&#39;s mTLS identity provider authenticates (with --tls-key), instead of this machine&#39;s certificate</td></tr>
+      <tr><td><code>--tls-key file</code></td><td>&mdash;</td><td>client key file for --tls-cert</td></tr>
+      <tr><td><code>--token-file file</code></td><td>&mdash;</td><td>read an identity provider&#39;s token (the relay&#39;s OIDC identity provider), never an nfltr key, from this file (mode 0600 on Unix; read again at each connection, so a token helper may rewrite it; default $NFLTR_TOKEN_FILE); it is the credential instead of this machine&#39;s certificate</td></tr>
+      <tr><td><code>--udp</code></td><td>&mdash;</td><td>the target is a udp service; --listen is udp:host:port</td></tr>
+      <tr><td><code>--udp-idle duration</code></td><td><code>60s</code></td><td>udp: listen: close a flow (one source address) with no datagram either way for this duration</td></tr>
+      <tr><td><code>--udp-max-flows flows</code></td><td>&mdash;</td><td>udp: listen: at most this many open flows (default 256); a new source past it is dropped</td></tr>
+      <tr><td><code>--udp-queue int</code></td><td>&mdash;</td><td>udp: listen: datagrams queued per flow toward the remote (default 64); past it a datagram is dropped</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr forward home/db --listen 127.0.0.1:5432</code></pre>
+    <hr>
+
+    <h3 id="nfltr-ssh">nfltr ssh</h3>
+    <p>Run ssh to a service nfltr serve --ssh serves</p>
+    <pre><code>nfltr ssh [user@]&lt;target&gt; [-- ssh args]</code></pre>
+    <p>Tutorials: <a href="/docs/guides/ssh-behind-nat">SSH to a machine behind NAT</a></p>
+    <table>
+      <tr><th>Command</th><th>Description</th></tr>
+      <tr><td><a href="#nfltr-ssh-add"><code>nfltr ssh add</code></a></td><td>Save a machine to your SSH settings: plain ssh &lt;name&gt;, scp and rsync then reach it</td></tr>
+      <tr><td><a href="#nfltr-ssh-ls"><code>nfltr ssh ls</code></a></td><td>List the saved names and the machine each one is for</td></tr>
+      <tr><td><a href="#nfltr-ssh-rm"><code>nfltr ssh rm</code></a></td><td>Remove one saved name (and its address), and nothing else</td></tr>
+    </table>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--address-file file</code></td><td>&mdash;</td><td>read the target, an nf1... address, from this file (mode 0600 on Unix), or from stdin with - (not pipe&#39;s: its stdin is the session); an address is a secret, refused on the command line</td></tr>
+      <tr><td><code>--cert-sha256 fingerprint</code></td><td>&mdash;</td><td>accept only the relay certificate with this SHA-256 fingerprint; without it a pin saved by nfltr login --relay --cert-sha256 applies</td></tr>
+      <tr><td><code>--direct</code></td><td>&mdash;</td><td>move sessions to a direct path to the agent&#39;s machine when one can be punched, relayed when none works (organisation mode or an nf1... address; not when the agent&#39;s service is off): the agent learns this machine&#39;s public and LAN addresses and this one the agent&#39;s; --direct=off relayed only; without it the machine&#39;s org_direct (its config file), on when unset; an nf1... address served with no account runs on a direct path only, so with --direct=off, or when no direct path works, it exits 12 direct_required</td></tr>
+      <tr><td><code>--exit-with-parent</code></td><td>&mdash;</td><td>end the session and exit 8 when the process that started pipe exits</td></tr>
+      <tr><td><code>--open-timeout duration</code></td><td><code>10s</code></td><td>give up opening the session after this duration; an offline agent is waited for until then (exit 3, else 5); an nf1 address defaults to 60s unless --direct=off, the direct-path bound of an address served with no account (exit 12 at 55s)</td></tr>
+      <tr><td><code>--org id</code></td><td>&mdash;</td><td>the target is a machine of the organisation with this id (o-...), which granted this machine access (nfltr access grants names it); without it a target is always your own organisation&#39;s</td></tr>
+      <tr><td><code>--plain</code></td><td>&mdash;</td><td>open this session plain on purpose (the relay can read it), to a service that is not in organisation mode; without it an enrolled machine&#39;s session is end to end encrypted in organisation mode</td></tr>
+      <tr><td><code>--server address</code></td><td><code>$NFLTR_SERVER, else nfltr.xyz:443</code></td><td>relay address (host:port)</td></tr>
+      <tr><td><code>--tls</code></td><td><code>true</code></td><td>use TLS for the relay connection</td></tr>
+      <tr><td><code>--tls-cert file</code></td><td>&mdash;</td><td>client certificate file the relay&#39;s mTLS identity provider authenticates (with --tls-key), instead of this machine&#39;s certificate</td></tr>
+      <tr><td><code>--tls-key file</code></td><td>&mdash;</td><td>client key file for --tls-cert</td></tr>
+      <tr><td><code>--token-file file</code></td><td>&mdash;</td><td>read an identity provider&#39;s token (the relay&#39;s OIDC identity provider), never an nfltr key, from this file (mode 0600 on Unix; read again at each connection, so a token helper may rewrite it; default $NFLTR_TOKEN_FILE); it is the credential instead of this machine&#39;s certificate</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr ssh admin@home/ssh</code></pre>
+
+    <h4 id="nfltr-ssh-add">nfltr ssh add</h4>
+    <p>Save a machine to your SSH settings: plain ssh &lt;name&gt;, scp and rsync then reach it</p>
+    <pre><code>nfltr ssh add &lt;name&gt; [user@]&lt;machine&gt;/&lt;service&gt; | nfltr ssh add &lt;name&gt; --address-file &lt;file&gt;|-</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--address-file file</code></td><td>&mdash;</td><td>save the nf1... address in this file (mode 0600), or the one given on stdin with -; an address is a secret, refused on the command line</td></tr>
+      <tr><td><code>--org id</code></td><td>&mdash;</td><td>the target is a machine of the organisation with this id (o-...), which granted this machine access (nfltr access grants names it); without it a target is always your own organisation&#39;s</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr ssh add build-box build-box/ssh</code></pre>
+
+    <h4 id="nfltr-ssh-ls">nfltr ssh ls</h4>
+    <p>List the saved names and the machine each one is for</p>
+    <pre><code>nfltr ssh ls</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr ssh ls</code></pre>
+
+    <h4 id="nfltr-ssh-rm">nfltr ssh rm</h4>
+    <p>Remove one saved name (and its address), and nothing else</p>
+    <pre><code>nfltr ssh rm &lt;name&gt;</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr ssh rm build-box</code></pre>
+    <hr>
+
+    <h3 id="nfltr-cp">nfltr cp</h3>
+    <p>Copy files and directories to a service nfltr serve --recv serves (organisation mode or an nf1... address; never plain)</p>
+    <pre><code>nfltr cp &lt;file|dir&gt;... &lt;target&gt;</code></pre>
+    <p>Tutorials: <a href="/docs/guides/send-files-and-messages">Send files and messages</a></p>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--address</code></td><td>&mdash;</td><td>with --link: print the link as its plain nf1... address, for a script</td></tr>
+      <tr><td><code>--address-file file</code></td><td>&mdash;</td><td>read the target, an nf1... address, from this file (mode 0600 on Unix), or from stdin with - (not pipe&#39;s: its stdin is the session); an address is a secret, refused on the command line</td></tr>
+      <tr><td><code>--cert-sha256 fingerprint</code></td><td>&mdash;</td><td>accept only the relay certificate with this SHA-256 fingerprint; without it a pin saved by nfltr login --relay --cert-sha256 applies</td></tr>
+      <tr><td><code>--code</code></td><td>&mdash;</td><td>end with a code for one device, good for 10 minutes, and the same as a link: the receiving machine shares what was sent (its inbox: nfltr inbox on --links)</td></tr>
+      <tr><td><code>--direct</code></td><td>&mdash;</td><td>move sessions to a direct path to the agent&#39;s machine when one can be punched, relayed when none works (organisation mode or an nf1... address; not when the agent&#39;s service is off): the agent learns this machine&#39;s public and LAN addresses and this one the agent&#39;s; --direct=off relayed only; without it the machine&#39;s org_direct (its config file), on when unset; an nf1... address served with no account runs on a direct path only, so with --direct=off, or when no direct path works, it exits 12 direct_required</td></tr>
+      <tr><td><code>--exit-with-parent</code></td><td>&mdash;</td><td>end the transfer and exit 8 when the process that started cp exits</td></tr>
+      <tr><td><code>--link</code></td><td>&mdash;</td><td>end with a link to what was sent, on stdout, that the receiving machine serves (its inbox: nfltr inbox on --links)</td></tr>
+      <tr><td><code>--once</code></td><td>&mdash;</td><td>with --link: a link for one device, the first that accepts it</td></tr>
+      <tr><td><code>--open-timeout duration</code></td><td><code>10s</code></td><td>give up opening the session after this duration; an offline agent is waited for until then (exit 3, else 5); an nf1 address defaults to 60s unless --direct=off, the direct-path bound of an address served with no account (exit 12 at 55s)</td></tr>
+      <tr><td><code>--org id</code></td><td>&mdash;</td><td>the target is a machine of the organisation with this id (o-...), which granted this machine access (nfltr access grants names it); without it a target is always your own organisation&#39;s</td></tr>
+      <tr><td><code>--plain</code></td><td>&mdash;</td><td>refused: what lands on disk must not be alterable by the relay</td></tr>
+      <tr><td><code>--server address</code></td><td><code>$NFLTR_SERVER, else nfltr.xyz:443</code></td><td>relay address (host:port)</td></tr>
+      <tr><td><code>--tls</code></td><td><code>true</code></td><td>use TLS for the relay connection</td></tr>
+      <tr><td><code>--tls-cert file</code></td><td>&mdash;</td><td>client certificate file the relay&#39;s mTLS identity provider authenticates (with --tls-key), instead of this machine&#39;s certificate</td></tr>
+      <tr><td><code>--tls-key file</code></td><td>&mdash;</td><td>client key file for --tls-cert</td></tr>
+      <tr><td><code>--token-file file</code></td><td>&mdash;</td><td>read an identity provider&#39;s token (the relay&#39;s OIDC identity provider), never an nfltr key, from this file (mode 0600 on Unix; read again at each connection, so a token helper may rewrite it; default $NFLTR_TOKEN_FILE); it is the credential instead of this machine&#39;s certificate</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr cp report.pdf laptop/inbox</code></pre>
+    <hr>
+
+    <h3 id="nfltr-perf">nfltr perf</h3>
+    <p>Measure the path to a perf service: direct or relayed, throughput, RTT, CPU per MB, relay bytes; --udp: datagram loss and RTT</p>
+    <pre><code>nfltr perf [--udp] &lt;target&gt; [--time 10s] [--parallel N]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--address-file file</code></td><td>&mdash;</td><td>read the target, an nf1... address, from this file (mode 0600 on Unix), or from stdin with - (not pipe&#39;s: its stdin is the session); an address is a secret, refused on the command line</td></tr>
+      <tr><td><code>--cert-sha256 fingerprint</code></td><td>&mdash;</td><td>accept only the relay certificate with this SHA-256 fingerprint; without it a pin saved by nfltr login --relay --cert-sha256 applies</td></tr>
+      <tr><td><code>--direct</code></td><td>&mdash;</td><td>move sessions to a direct path to the agent&#39;s machine when one can be punched, relayed when none works (organisation mode or an nf1... address; not when the agent&#39;s service is off): the agent learns this machine&#39;s public and LAN addresses and this one the agent&#39;s; --direct=off relayed only; without it the machine&#39;s org_direct (its config file), on when unset; an nf1... address served with no account runs on a direct path only, so with --direct=off, or when no direct path works, it exits 12 direct_required</td></tr>
+      <tr><td><code>--json</code></td><td>&mdash;</td><td>print the report as one JSON object</td></tr>
+      <tr><td><code>--open-timeout duration</code></td><td><code>10s</code></td><td>give up opening the session after this duration; an offline agent is waited for until then (exit 3, else 5); an nf1 address defaults to 60s unless --direct=off, the direct-path bound of an address served with no account (exit 12 at 55s)</td></tr>
+      <tr><td><code>--org id</code></td><td>&mdash;</td><td>the target is a machine of the organisation with this id (o-...), which granted this machine access (nfltr access grants names it); without it a target is always your own organisation&#39;s</td></tr>
+      <tr><td><code>--parallel int</code></td><td><code>1</code></td><td>upload on this many sessions at once (1-15)</td></tr>
+      <tr><td><code>--plain</code></td><td>&mdash;</td><td>open this session plain on purpose (the relay can read it), to a service that is not in organisation mode; without it an enrolled machine&#39;s session is end to end encrypted in organisation mode</td></tr>
+      <tr><td><code>--rate int</code></td><td><code>50</code></td><td>--udp: datagrams per second (1-10000)</td></tr>
+      <tr><td><code>--relayed</code></td><td>&mdash;</td><td>keep every session on the relay (--direct=off)</td></tr>
+      <tr><td><code>--server address</code></td><td><code>$NFLTR_SERVER, else nfltr.xyz:443</code></td><td>relay address (host:port)</td></tr>
+      <tr><td><code>--size int</code></td><td><code>160</code></td><td>--udp: bytes per datagram (16-65535)</td></tr>
+      <tr><td><code>--time duration</code></td><td><code>10s</code></td><td>upload for this duration (at most 60s)</td></tr>
+      <tr><td><code>--tls</code></td><td><code>true</code></td><td>use TLS for the relay connection</td></tr>
+      <tr><td><code>--udp</code></td><td>&mdash;</td><td>a udp perf sink: send datagrams for --time and report loss, reordering and the round trip</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr perf web-1/perf</code></pre>
+    <hr>
+
+    <h3 id="nfltr-serve">nfltr serve</h3>
+    <p>Serve a service of this machine: stdio (one session), a TCP or UDP target, the embedded SSH server, a command, a receiving directory or a perf sink</p>
+    <pre><code>nfltr serve &lt;service&gt; [--forward host:port | --udp (--forward host:port | --perf) | --ssh | --exec -- argv | --recv DIR | --perf]</code></pre>
+    <p>Tutorials: <a href="/docs/guides/ssh-behind-nat">SSH to a machine behind NAT</a> · <a href="/docs/guides/send-files-and-messages">Send files and messages</a></p>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--address</code></td><td>&mdash;</td><td>serve it under a capability address (nf1...): reached with no account, end to end; printed once, kept for restarts</td></tr>
+      <tr><td><code>--address-file file</code></td><td>&mdash;</td><td>with --address or --show-address: write the address to this file (created or replaced mode 0600 at every start) instead of printing it; the client reads it with --address-file</td></tr>
+      <tr><td><code>--agent name</code></td><td><code>this machine&#39;s name in its account, else one derived from the hostname</code></td><td>agent name the service is under</td></tr>
+      <tr><td><code>--authorized-keys file</code></td><td><code>~/.ssh/authorized_keys</code></td><td>authorized_keys file of --ssh</td></tr>
+      <tr><td><code>--browser-direct</code></td><td>&mdash;</td><td>with --address: let browser visitors (the nfltr extension) open streams on WebRTC data channels to this machine, which shows them its addresses (off: the relay path only)</td></tr>
+      <tr><td><code>--browser-stun host:port</code></td><td>&mdash;</td><td>with --browser-direct: the STUN server host:port its answers name, so visitors behind NAT can reach this machine (default: the relay, which answers STUN on its own port)</td></tr>
+      <tr><td><code>--direct mode</code></td><td>&mdash;</td><td>direct paths for its organisation or --address sessions: mode on or off (unset: organisation mode takes the machine&#39;s org_direct, on unless its config file sets org_direct off; --address with an account: off; off hides this machine&#39;s addresses from its peers; --address with no account: off refused, its sessions are direct only)</td></tr>
+      <tr><td><code>--e2ee</code></td><td>&mdash;</td><td>organisation mode, end to end: admit the organisation&#39;s clients its access rules let use the service (nfltr access allow; needs this machine enrolled: nfltr join); default on where this machine is enrolled, --e2ee=false serves it plain</td></tr>
+      <tr><td><code>--exec</code></td><td>&mdash;</td><td>run the command after -- for each session (needs --e2ee or --address)</td></tr>
+      <tr><td><code>--exit-with-parent</code></td><td>&mdash;</td><td>stop and exit 8 when the process that started serve exits</td></tr>
+      <tr><td><code>--forward host:port</code></td><td>&mdash;</td><td>serve every session to this TCP host:port</td></tr>
+      <tr><td><code>--max-sessions sessions</code></td><td>&mdash;</td><td>refuse a session beyond this many open sessions (0: no limit; --exec: default 1)</td></tr>
+      <tr><td><code>--new-address</code></td><td>&mdash;</td><td>with --address: replace the service&#39;s address (the old one stops working); with --show-address: replace the stored one without serving (an nfltr up service&#39;s: restart nfltr up after)</td></tr>
+      <tr><td><code>--once</code></td><td>&mdash;</td><td>exit after the first session (--recv: the first transfer, on however many sessions)</td></tr>
+      <tr><td><code>--perf</code></td><td>&mdash;</td><td>serve a perf sink for nfltr perf</td></tr>
+      <tr><td><code>--publish group</code></td><td>&mdash;</td><td>also serve it by name as &lt;group&gt;/&lt;service&gt; under this organisation group (organisation mode; this machine&#39;s certificate must hold the group)</td></tr>
+      <tr><td><code>--recv directory</code></td><td>&mdash;</td><td>receive nfltr cp transfers into this directory (needs --e2ee or --address)</td></tr>
+      <tr><td><code>--relay-cap size</code></td><td>&mdash;</td><td>with --address: what the relay may carry a UTC day for this address&#39;s sessions (but those opened with your own account), a size (4GiB, 500MB; 0 refuses every one: a session starts relayed); past it they are refused (exit 4) until 00:00 UTC (default: the relay&#39;s, 4GiB unless its operator sets nf1.relay_cap)</td></tr>
+      <tr><td><code>--replace</code></td><td>&mdash;</td><td>take the agent over from the process serving it (that one exits 13); without it a second process of the agent is refused (exit 14)</td></tr>
+      <tr><td><code>--server address</code></td><td><code>$NFLTR_SERVER, else nfltr.xyz:443</code></td><td>relay gRPC address (host:port)</td></tr>
+      <tr><td><code>--session-timeout duration</code></td><td>&mdash;</td><td>close a session after this duration (0: none; --exec: default 60s, then the command is killed)</td></tr>
+      <tr><td><code>--show-address</code></td><td>&mdash;</td><td>print the service&#39;s address (--address) to stdout and exit (a shell&#39;s &gt; file is readable by others under the usual umask: --address-file writes it owner-only)</td></tr>
+      <tr><td><code>--ssh</code></td><td>&mdash;</td><td>serve the embedded SSH server in organisation mode: a shell for a machine a rule names for this service (nfltr access allow &lt;client&gt; &lt;machine&gt;/&lt;service&gt;) or a key of --authorized-keys (needs this machine enrolled: nfltr join)</td></tr>
+      <tr><td><code>--status endpoint</code></td><td>&mdash;</td><td>serve GET /status (JSON: nfltr up&#39;s status document, with a udp service&#39;s flows and drops by reason) and GET /metrics on a local endpoint: 127.0.0.1:&lt;port&gt;, unix:&lt;path&gt; or pipe:&lt;name&gt;</td></tr>
+      <tr><td><code>--tls</code></td><td><code>true</code></td><td>use TLS for the relay connection</td></tr>
+      <tr><td><code>--tls-cert file</code></td><td>&mdash;</td><td>client certificate file the relay&#39;s mTLS identity provider authenticates (with --tls-key, instead of the machine certificate; the relay&#39;s CA from $NFLTR_TLS_CA_FILE)</td></tr>
+      <tr><td><code>--tls-key file</code></td><td>&mdash;</td><td>client key file for --tls-cert</td></tr>
+      <tr><td><code>--token-file file</code></td><td>&mdash;</td><td>read an identity provider&#39;s token (the relay&#39;s OIDC identity provider), never an nfltr key, from this file (mode 0600 on Unix; read again at each connection, so a token helper may rewrite it; default $NFLTR_TOKEN_FILE); it is the credential instead of this machine&#39;s certificate</td></tr>
+      <tr><td><code>--udp</code></td><td>&mdash;</td><td>a datagram service: --forward is a UDP host:port (clients: nfltr forward --udp)</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr serve db --forward localhost:5432 --e2ee</code></pre>
+    <hr>
+
+    <h3 id="nfltr-inbox">nfltr inbox</h3>
+    <p>Receive files from your organisation&#39;s machines while nfltr up runs (off until nfltr inbox on), and list what arrived</p>
+    <pre><code>nfltr inbox [on [--dir DIR | --store s3://BUCKET/PREFIX [--endpoint URL]] [--links] [--link-from bucket|machine] [--for-phones delete|copy|off [--phone-days N]] | off | send &lt;item&gt;... [&lt;machine&gt; | --once | --code | --link-from bucket|machine] | send --to &lt;grant or name&gt; &lt;file&gt;... | link [&lt;name&gt;] | pair [&lt;name&gt;] | grants | revoke &lt;item or grant&gt; [--rename]] [--json]</code></pre>
+    <p>Tutorials: <a href="/docs/guides/send-files-and-messages">Send files and messages</a></p>
+    <table>
+      <tr><th>Command</th><th>Description</th></tr>
+      <tr><td><a href="#nfltr-inbox-on"><code>nfltr inbox on</code></a></td><td>Receive nfltr cp transfers into DIR (default ~/Downloads/nfltr), or into a bucket of S3 storage, as &lt;machine&gt;/inbox while nfltr up runs, end to end, from those the access rules allow; --links lets them ask for a link or a code to what they just sent; --link-from says whether a link to a file in the bucket comes straight from there or through this machine; --for-phones keeps what others send to your paired phone, locked, while Ferryit is closed there</td></tr>
+      <tr><td><a href="#nfltr-inbox-off"><code>nfltr inbox off</code></a></td><td>Stop receiving; what arrived stays, and so do links</td></tr>
+      <tr><td><a href="#nfltr-inbox-send"><code>nfltr inbox send</code></a></td><td>Send what arrived on to &lt;machine&gt;/inbox, as nfltr cp does: one item, several, or a file inside one (3/photo.jpg 5 7); with no machine, make one link to it all: through this machine (7 days, 20 downloads; --once: for one device), or for an item that is a file in a bucket straight from there (7 days, also with this machine off; --link-from chooses), or with --code a share code (10 minutes, one device: a phone, a browser); --to sends files of this machine to a paired device that lets it, and waits until Ferryit is open there</td></tr>
+      <tr><td><a href="#nfltr-inbox-link"><code>nfltr inbox link</code></a></td><td>Make a link that lets whoever has it send files here, with no account (in a browser, or nfltr-send send &#39;&lt;link&gt;&#39; &lt;file&gt;), and nothing else</td></tr>
+      <tr><td><a href="#nfltr-inbox-pair"><code>nfltr inbox pair</code></a></td><td>Show a QR that lets the one device that reads it send files here, and nothing else; a phone with Ferryit asks its person whether this machine may send to it too</td></tr>
+      <tr><td><a href="#nfltr-inbox-grants"><code>nfltr inbox grants</code></a></td><td>List who outside the organisation can send here: links and paired devices, their end, what they hold, and whether this machine can send to them too</td></tr>
+      <tr><td><a href="#nfltr-inbox-revoke"><code>nfltr inbox revoke</code></a></td><td>End the link and the code to an item (downloads under way are cut; a link straight from the bucket ends only with --rename, which renames the file there), or a grant to send here (a transfer under way ends, and nothing more is put in place; for a paired device this ends both directions)</td></tr>
+    </table>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--json</code></td><td>&mdash;</td><td>print the list as JSON</td></tr>
+    </table>
+
+    <h4 id="nfltr-inbox-on">nfltr inbox on</h4>
+    <p>Receive nfltr cp transfers into DIR (default ~/Downloads/nfltr), or into a bucket of S3 storage, as &lt;machine&gt;/inbox while nfltr up runs, end to end, from those the access rules allow; --links lets them ask for a link or a code to what they just sent; --link-from says whether a link to a file in the bucket comes straight from there or through this machine; --for-phones keeps what others send to your paired phone, locked, while Ferryit is closed there</p>
+    <pre><code>nfltr inbox on [--dir DIR | --store s3://BUCKET/PREFIX [--endpoint URL]] [--links] [--link-from bucket|machine] [--for-phones delete|copy|off [--phone-days N]]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--dir directory</code></td><td>&mdash;</td><td>the directory received files land in (default: the one it has or had last, else ~/Downloads/nfltr)</td></tr>
+      <tr><td><code>--endpoint address</code></td><td>&mdash;</td><td>with --store: the store&#39;s address, as https://s3.example.com (default: Amazon S3)</td></tr>
+      <tr><td><code>--for-phones delete, copy or off</code></td><td>&mdash;</td><td>while Ferryit is closed on a phone paired with this inbox, take what others send to it and keep it locked until the phone fetches it: delete, copy or off. delete: then it is deleted here; copy: then a copy that this computer can open stays, and senders are told; off: take nothing for phones (default: off; not given: as it was)</td></tr>
+      <tr><td><code>--link-from bucket or machine</code></td><td>&mdash;</td><td>where links to what is in a bucket come from: bucket or machine. bucket: straight from the bucket, also with this machine off; machine: through this machine, end to end encrypted, counted, and you can end them (default: the bucket, when others can reach it; not given: as it was)</td></tr>
+      <tr><td><code>--links</code></td><td>&mdash;</td><td>let who may send to the inbox ask for a link or a code to what they just sent (nfltr cp --link, --code); --links=false stops it; not given: as it was</td></tr>
+      <tr><td><code>--phone-days days</code></td><td>&mdash;</td><td>with --for-phones: delete what no phone fetched after this many days, 1 to 90 (default: as it was, else 30)</td></tr>
+      <tr><td><code>--store s3://BUCKET/PREFIX</code></td><td>&mdash;</td><td>keep received files in this bucket, s3://BUCKET/PREFIX, in place of a directory (its keys: the environment, ~/.aws/credentials, or this machine&#39;s role)</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr inbox on</code></pre>
+
+    <h4 id="nfltr-inbox-off">nfltr inbox off</h4>
+    <p>Stop receiving; what arrived stays, and so do links</p>
+    <pre><code>nfltr inbox off</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr inbox off</code></pre>
+
+    <h4 id="nfltr-inbox-send">nfltr inbox send</h4>
+    <p>Send what arrived on to &lt;machine&gt;/inbox, as nfltr cp does: one item, several, or a file inside one (3/photo.jpg 5 7); with no machine, make one link to it all: through this machine (7 days, 20 downloads; --once: for one device), or for an item that is a file in a bucket straight from there (7 days, also with this machine off; --link-from chooses), or with --code a share code (10 minutes, one device: a phone, a browser); --to sends files of this machine to a paired device that lets it, and waits until Ferryit is open there</p>
+    <pre><code>nfltr inbox send &lt;item&gt;... [&lt;machine&gt; | --once | --code | --link-from bucket|machine] | --to &lt;grant or name&gt; &lt;file&gt;...</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr inbox send 3 laptop</code></pre>
+
+    <h4 id="nfltr-inbox-link">nfltr inbox link</h4>
+    <p>Make a link that lets whoever has it send files here, with no account (in a browser, or nfltr-send send &#39;&lt;link&gt;&#39; &lt;file&gt;), and nothing else</p>
+    <pre><code>nfltr inbox link [&lt;name&gt;] [--address] [--days N] [--max-transfer SIZE] [--space SIZE] [--senders N] [--relay-day SIZE]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--address</code></td><td>&mdash;</td><td>print the bare address (nf1...) instead of the https link, for scripts</td></tr>
+      <tr><td><code>--days days</code></td><td><code>30</code></td><td>how many days it is good for</td></tr>
+      <tr><td><code>--max-transfer size</code></td><td><code>50 GiB</code></td><td>the most one transfer brings, a size</td></tr>
+      <tr><td><code>--relay-day size</code></td><td><code>4.0 GiB</code></td><td>the most that comes through the relay in a day (UTC), a size; 0: direct paths only</td></tr>
+      <tr><td><code>--senders number</code></td><td><code>2</code></td><td>the most transfers at once, a number</td></tr>
+      <tr><td><code>--space size</code></td><td><code>100 GiB</code></td><td>the most that lies in the inbox from it at once, a size; taking files out makes room</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr inbox link Support</code></pre>
+
+    <h4 id="nfltr-inbox-pair">nfltr inbox pair</h4>
+    <p>Show a QR that lets the one device that reads it send files here, and nothing else; a phone with Ferryit asks its person whether this machine may send to it too</p>
+    <pre><code>nfltr inbox pair [&lt;name&gt;] [--days N] [--max-transfer SIZE] [--space SIZE] [--senders N] [--relay-day SIZE]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--days days</code></td><td><code>365</code></td><td>how many days it is good for</td></tr>
+      <tr><td><code>--max-transfer size</code></td><td><code>50 GiB</code></td><td>the most one transfer brings, a size</td></tr>
+      <tr><td><code>--relay-day size</code></td><td><code>4.0 GiB</code></td><td>the most that comes through the relay in a day (UTC), a size; 0: direct paths only</td></tr>
+      <tr><td><code>--senders number</code></td><td><code>2</code></td><td>the most transfers at once, a number</td></tr>
+      <tr><td><code>--space size</code></td><td><code>100 GiB</code></td><td>the most that lies in the inbox from it at once, a size; taking files out makes room</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr inbox pair</code></pre>
+
+    <h4 id="nfltr-inbox-grants">nfltr inbox grants</h4>
+    <p>List who outside the organisation can send here: links and paired devices, their end, what they hold, and whether this machine can send to them too</p>
+    <pre><code>nfltr inbox grants [--json]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--json</code></td><td>&mdash;</td><td>print the grants as JSON</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr inbox grants</code></pre>
+
+    <h4 id="nfltr-inbox-revoke">nfltr inbox revoke</h4>
+    <p>End the link and the code to an item (downloads under way are cut; a link straight from the bucket ends only with --rename, which renames the file there), or a grant to send here (a transfer under way ends, and nothing more is put in place; for a paired device this ends both directions)</p>
+    <pre><code>nfltr inbox revoke &lt;item or grant&gt; [--rename]</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr inbox revoke 3</code></pre>
+    <hr>
+
+    <h3 id="nfltr-send">nfltr send</h3>
+    <p>Share files with one device that has no account: it runs nfltr receive with the code, or scans the QR</p>
+    <pre><code>nfltr send &lt;file|dir&gt;... [--qr] [--relay HOST] [--relay-only]</code></pre>
+    <p>Tutorials: <a href="/docs/guides/send-files-and-messages">Send files and messages</a></p>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--qr</code></td><td>&mdash;</td><td>draw the QR of the share link also when stdout is not a terminal</td></tr>
+      <tr><td><code>--relay host</code></td><td>&mdash;</td><td>the relay host whose share mailbox carries the session (default: one from the signed relay list; a relay on no list makes a code ending in 99, received with --relay)</td></tr>
+      <tr><td><code>--relay-only</code></td><td>&mdash;</td><td>keep the share on the relay: no direct connection, so the other side never sees this machine&#39;s IP address</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr send report.pdf</code></pre>
+    <hr>
+
+    <h3 id="nfltr-receive">nfltr receive</h3>
+    <p>Receive what nfltr send on another device shares, by its code or link, after Accept</p>
+    <pre><code>nfltr receive [&lt;code|link&gt;] [--to DIR] [--yes] [--relay HOST] [--relay-only]</code></pre>
+    <p>Tutorials: <a href="/docs/guides/send-files-and-messages">Send files and messages</a></p>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--relay host</code></td><td>&mdash;</td><td>claim at this relay host; a listed relay claims a code of another listed relay through itself (it carries the share there; a relay that does not: claimed at the code&#39;s relay). A code ending in 99 (the sender&#39;s relay on no list) needs it. Default: the relay the code names in the signed relay list</td></tr>
+      <tr><td><code>--relay-only</code></td><td>&mdash;</td><td>keep the share on the relay: no direct connection, so the other side never sees this machine&#39;s IP address</td></tr>
+      <tr><td><code>--to directory</code></td><td><code>.</code></td><td>the directory the files land in</td></tr>
+      <tr><td><code>--yes</code></td><td>&mdash;</td><td>accept the offer without asking (needed without a terminal)</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr receive 22503-memory-toast-beyond --to ~/Downloads</code></pre>
+    <hr>
+
+    <h3 id="nfltr-services">nfltr services</h3>
+    <p>The services this machine may reach, by the name a client dials (&lt;where&gt;/&lt;service&gt;) and its local name, with their instances and health</p>
+    <pre><code>nfltr services [--watch] [--json] [&lt;name&gt;]</code></pre>
+    <p>Tutorials: <a href="/docs/guides/organisations">Organisations</a></p>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--json</code></td><td>&mdash;</td><td>JSON: the listing as an array; with --watch, one change per line</td></tr>
+      <tr><td><code>--server address</code></td><td><code>$NFLTR_SERVER, else nfltr.xyz:443</code></td><td>relay address (host:port)</td></tr>
+      <tr><td><code>--tls</code></td><td><code>true</code></td><td>use TLS for the relay connection</td></tr>
+      <tr><td><code>--watch</code></td><td>&mdash;</td><td>after the listing, print each change until interrupted</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr services db/pg</code></pre>
+    <hr>
+
+    <h3 id="nfltr-daemon">nfltr daemon</h3>
+    <p>Run nfltr up in the background (launchd or systemd), now and at every boot, so the machine keeps its certificates with no terminal open</p>
+    <pre><code>nfltr daemon install|uninstall|status [--system] [-c FILE]</code></pre>
+    <p>Tutorials: <a href="/docs/guides/00-getting-started">Getting started</a> · <a href="/docs/guides/organisations">Organisations</a></p>
+    <table>
+      <tr><th>Command</th><th>Description</th></tr>
+      <tr><td><a href="#nfltr-daemon-install"><code>nfltr daemon install</code></a></td><td>Run nfltr up -c FILE (default: an empty daemon.yaml) as this machine&#39;s service, now and at every boot</td></tr>
+      <tr><td><a href="#nfltr-daemon-uninstall"><code>nfltr daemon uninstall</code></a></td><td>Stop the service and remove its job file</td></tr>
+      <tr><td><a href="#nfltr-daemon-status"><code>nfltr daemon status</code></a></td><td>Whether the service is installed and running (exit 0 running, 3 not running, 4 not installed)</td></tr>
+    </table>
+
+    <h4 id="nfltr-daemon-install">nfltr daemon install</h4>
+    <p>Run nfltr up -c FILE (default: an empty daemon.yaml) as this machine&#39;s service, now and at every boot</p>
+    <pre><code>nfltr daemon install [--system] [-c FILE]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--c file</code></td><td>&mdash;</td><td>the up file the service runs (default: daemon.yaml in nfltr&#39;s config directory, written empty)</td></tr>
+      <tr><td><code>--system</code></td><td>&mdash;</td><td>the machine&#39;s system job (root, run as the sudo user), not this user&#39;s</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr daemon install</code></pre>
+
+    <h4 id="nfltr-daemon-uninstall">nfltr daemon uninstall</h4>
+    <p>Stop the service and remove its job file</p>
+    <pre><code>nfltr daemon uninstall [--system]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--system</code></td><td>&mdash;</td><td>the machine&#39;s system job (root, run as the sudo user), not this user&#39;s</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr daemon uninstall</code></pre>
+
+    <h4 id="nfltr-daemon-status">nfltr daemon status</h4>
+    <p>Whether the service is installed and running (exit 0 running, 3 not running, 4 not installed)</p>
+    <pre><code>nfltr daemon status [--system]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--system</code></td><td>&mdash;</td><td>the machine&#39;s system job (root, run as the sudo user), not this user&#39;s</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr daemon status</code></pre>
+    <hr>
+
+    <h3 id="nfltr-up">nfltr up</h3>
+    <p>Run several http and tcp services from one config file in one process</p>
+    <pre><code>nfltr up [-c nfltr.yaml] [flags]</code></pre>
+    <p>Tutorials: <a href="/docs/guides/share-local-app">Share a local app</a></p>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--c file</code></td><td><code>nfltr.yaml</code></td><td>services config file</td></tr>
+      <tr><td><code>--config file</code></td><td><code>nfltr.yaml</code></td><td>services config file (same as -c)</td></tr>
+      <tr><td><code>--drain long</code></td><td><code>5s</code></td><td>at shutdown, let open connect: sessions and the open sessions of published services run this long before closing them (services leave the relay at once)</td></tr>
+      <tr><td><code>--exit-with-parent</code></td><td>&mdash;</td><td>stop everything and exit 8 when the process that started nfltr up exits</td></tr>
+      <tr><td><code>--http-addr address</code></td><td>&mdash;</td><td>HTTP address of the relay for share URLs and connect: sessions</td></tr>
+      <tr><td><code>--log-format string</code></td><td><code>text</code></td><td>connect: events on stderr: text or json (one JSON object per line, as nfltr pipe)</td></tr>
+      <tr><td><code>--open-timeout long</code></td><td><code>10s</code></td><td>a connect: session that has not opened after this long fails (code unreachable); an offline agent is waited for until then (code not_found); an nf1 mapping defaults to 60s unless direct: off, the direct-path bound of an address served with no account (direct_required at 55s)</td></tr>
+      <tr><td><code>--replace</code></td><td>&mdash;</td><td>take the agents over from the process serving them on this machine (that one exits 13); without it a second process of an agent is refused (exit 14)</td></tr>
+      <tr><td><code>--server address</code></td><td><code>$NFLTR_SERVER, else nfltr.xyz:443</code></td><td>relay gRPC address (host:port) for every service</td></tr>
+      <tr><td><code>--token-file file</code></td><td>&mdash;</td><td>read an identity provider&#39;s token (the relay&#39;s OIDC identity provider), never an nfltr key, from this file (mode 0600 on Unix; read again at each connection, so a token helper may rewrite it; default $NFLTR_TOKEN_FILE); it is the credential instead of this machine&#39;s certificate</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr up</code></pre>
+    <hr>
+
+    <h3 id="nfltr-login">nfltr login</h3>
+    <p>Sign this machine in with your browser, or with a code or an OIDC token (once: it stays signed in by itself); --relay: use your own relay (beta)</p>
+    <pre><code>nfltr login [--no-browser] [--machine name] [--no-org] | --code-file F | --oidc-token F | --relay host:port|hosted ...</code></pre>
+    <p>Tutorials: <a href="/docs/guides/00-getting-started">Getting started</a></p>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--cert-sha256 fingerprint</code></td><td>&mdash;</td><td>with --relay: SHA-256 fingerprint of the relay&#39;s self-signed certificate (nfltr relay serve prints it); omit for a CA-issued certificate</td></tr>
+      <tr><td><code>--code-file file</code></td><td>&mdash;</td><td>enrol this machine instead, with the enrolment code the dashboard&#39;s Add machine shows, from file (- reads stdin; never the command line, which other users of this machine can read)</td></tr>
+      <tr><td><code>--join file</code></td><td>&mdash;</td><td>sign in and join the organisation of the code (nfltr machines add) or invite you were sent, from file (- reads stdin): this login makes no organisation of one; an invite naming a relay you run without a code takes that relay&#39;s code with --code-file</td></tr>
+      <tr><td><code>--json</code></td><td>&mdash;</td><td>for a program: each step of the browser sign-in as a JSON object a line on stdout, until stdin ends; makes no organisation (nfltr org init --json does)</td></tr>
+      <tr><td><code>--machine string</code></td><td>&mdash;</td><td>this machine&#39;s name in the account (lower-case letters, digits, &#39;-&#39;; default: one the relay makes, renamed with nfltr machines rename; with --relay and a relay&#39;s --code-file: asked at a terminal, the host name offered, else the code&#39;s); dial its services as &lt;machine&gt;/&lt;service&gt;</td></tr>
+      <tr><td><code>--no-browser</code></td><td>&mdash;</td><td>print the sign-in URL instead of opening a browser (headless or remote shells)</td></tr>
+      <tr><td><code>--no-org</code></td><td>&mdash;</td><td>make no organisation on this machine&#39;s first login (CI, automation; nfltr org init makes one later)</td></tr>
+      <tr><td><code>--oidc-token file</code></td><td>&mdash;</td><td>enrol this machine (a CI job, a cloud VM) with its OIDC token from file (- reads stdin)</td></tr>
+      <tr><td><code>--proxy-url url</code></td><td>&mdash;</td><td>with --relay: the relay&#39;s HTTPS url (nfltr relay serve prints it)</td></tr>
+      <tr><td><code>--relay host:port</code></td><td>&mdash;</td><td>use your own relay (beta): its gRPC host:port, with --proxy-url and, for a self-signed certificate, --cert-sha256; with --code-file this machine enrols there; hosted goes back to nfltr.xyz</td></tr>
+      <tr><td><code>--replace</code></td><td>&mdash;</td><td>enrol although this machine holds a good certificate: a new machine replaces it here (revoke the old one with nfltr machines revoke)</td></tr>
+      <tr><td><code>--timeout duration</code></td><td><code>10m0s</code></td><td>how long to wait for the browser sign-in</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr login --no-browser</code></pre>
+    <hr>
+
+    <h3 id="nfltr-logout">nfltr logout</h3>
+    <p>Leave the account: an admin machine revokes itself (not the account&#39;s last admin machine), then this machine&#39;s nfltr service is stopped and its certificate, key and organisation membership are removed, each path named; any other machine stays enrolled until an admin revokes it. On the computer that runs your organisation it asks first (--yes: answered), stops the organisation and keeps it and its keys here; nfltr login goes on with it</p>
+    <pre><code>nfltr logout [--yes]</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr logout</code></pre>
+    <hr>
+
+    <h3 id="nfltr-machines">nfltr machines</h3>
+    <p>Add, list, rename and revoke the account&#39;s machines</p>
+    <pre><code>nfltr machines [add|codes|cancel|list|move|rename|revoke] ...</code></pre>
+    <table>
+      <tr><th>Command</th><th>Description</th></tr>
+      <tr><td><a href="#nfltr-machines-add"><code>nfltr machines add</code></a></td><td>On a machine of the organisation: one code for a new machine (nfltr join there): that one name, one machine, 15 minutes, and no power unless --may names one (a laptop or phone of yours: --may manage-own lets it revoke your other machines)</td></tr>
+      <tr><td><a href="#nfltr-machines-codes"><code>nfltr machines codes</code></a></td><td>List the organisation&#39;s open codes: id, maker, what each gives, machines left, end</td></tr>
+      <tr><td><a href="#nfltr-machines-cancel"><code>nfltr machines cancel</code></a></td><td>End a code by its id (machines codes shows it) so no further machine joins with it</td></tr>
+      <tr><td><a href="#nfltr-machines-joined"><code>nfltr machines joined</code></a></td><td>Whether a machine of that name joined the organisation (exit 0), not yet (3) or was removed (4)</td></tr>
+      <tr><td><a href="#nfltr-machines-list"><code>nfltr machines list</code></a></td><td>List the account&#39;s machines: name, id, group</td></tr>
+      <tr><td><a href="#nfltr-machines-move"><code>nfltr machines move</code></a></td><td>On the root&#39;s machine: put a machine of the organisation into these groups and no others; it renews into them by itself</td></tr>
+      <tr><td><a href="#nfltr-machines-rename"><code>nfltr machines rename</code></a></td><td>Give a machine a new name (its id, agents and open sessions stay)</td></tr>
+      <tr><td><a href="#nfltr-machines-revoke"><code>nfltr machines revoke</code></a></td><td>Revoke a machine: its sessions are cut and its key refused</td></tr>
+    </table>
+
+    <h4 id="nfltr-machines-add">nfltr machines add</h4>
+    <p>On a machine of the organisation: one code for a new machine (nfltr join there): that one name, one machine, 15 minutes, and no power unless --may names one (a laptop or phone of yours: --may manage-own lets it revoke your other machines)</p>
+    <pre><code>nfltr machines add &lt;name&gt; [--group &lt;groups&gt;] [--may &lt;powers&gt;] [--uses &lt;n&gt;] [--ttl &lt;time&gt;] [--yes]</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr machines add work-laptop</code></pre>
+
+    <h4 id="nfltr-machines-codes">nfltr machines codes</h4>
+    <p>List the organisation&#39;s open codes: id, maker, what each gives, machines left, end</p>
+    <pre><code>nfltr machines codes [--json]</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr machines codes</code></pre>
+
+    <h4 id="nfltr-machines-cancel">nfltr machines cancel</h4>
+    <p>End a code by its id (machines codes shows it) so no further machine joins with it</p>
+    <pre><code>nfltr machines cancel &lt;code id&gt;</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr machines cancel 0123abcd4567</code></pre>
+
+    <h4 id="nfltr-machines-joined">nfltr machines joined</h4>
+    <p>Whether a machine of that name joined the organisation (exit 0), not yet (3) or was removed (4)</p>
+    <pre><code>nfltr machines joined &lt;name&gt;</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr machines joined work-laptop</code></pre>
+
+    <h4 id="nfltr-machines-list">nfltr machines list</h4>
+    <p>List the account&#39;s machines: name, id, group</p>
+    <pre><code>nfltr machines list [--json]</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr machines list</code></pre>
+
+    <h4 id="nfltr-machines-move">nfltr machines move</h4>
+    <p>On the root&#39;s machine: put a machine of the organisation into these groups and no others; it renews into them by itself</p>
+    <pre><code>nfltr machines move &lt;name&gt; --group &lt;groups&gt;</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr machines move build-01 --group ci</code></pre>
+
+    <h4 id="nfltr-machines-rename">nfltr machines rename</h4>
+    <p>Give a machine a new name (its id, agents and open sessions stay)</p>
+    <pre><code>nfltr machines rename &lt;machine&gt; &lt;new name&gt;</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr machines rename box1 build-01</code></pre>
+
+    <h4 id="nfltr-machines-revoke">nfltr machines revoke</h4>
+    <p>Revoke a machine: its sessions are cut and its key refused</p>
+    <pre><code>nfltr machines revoke &lt;machine&gt;</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr machines revoke build-01</code></pre>
+    <hr>
+
+    <h3 id="nfltr-org">nfltr org</h3>
+    <p>Your organisation&#39;s root of trust: make it, keep its issuer alive, move it, see it, and wire it to your IdP and audit sink</p>
+    <pre><code>nfltr org init|issuer renew|issuer sign|rotate|recovery-key|partner|status|move|sso|audit-sink|export|diff|apply ...</code></pre>
+    <p>Tutorials: <a href="/docs/guides/organisations">Organisations</a></p>
+    <table>
+      <tr><th>Command</th><th>Description</th></tr>
+      <tr><td><a href="#nfltr-org-init"><code>nfltr org init</code></a></td><td>Make the organisation: its root (on a Mac with a Secure Enclave a key in it, approved with Touch ID; elsewhere a passphrase-encrypted file), the recovery key (~/nfltr-recovery/nfltr-recovery.key, 0600) and the group all</td></tr>
+      <tr><td><a href="#nfltr-org-issuer"><code>nfltr org issuer</code></a></td><td>Certify the issuer for 30 more days and checkpoint its log (the passphrase)</td></tr>
+      <tr><td><a href="#nfltr-org-rotate"><code>nfltr org rotate</code></a></td><td>Move to a new root, certified by both recovery keys (one, in an organisation made before v2.1.146)</td></tr>
+      <tr><td><a href="#nfltr-org-recovery-key"><code>nfltr org recovery-key</code></a></td><td>Replace a lost or stolen recovery key: the root and the recovery key in --keep sign it</td></tr>
+      <tr><td><a href="#nfltr-org-partner"><code>nfltr org partner</code></a></td><td>On a machine that works with another organisation: take the record of that organisation&#39;s root rotation from the file its owner sent (nfltr org rotate writes it), with no relay</td></tr>
+      <tr><td><a href="#nfltr-org-audit-sink"><code>nfltr org audit-sink</code></a></td><td>Where the issuer exports the sessions&#39; audit records, as JSON lines</td></tr>
+      <tr><td><a href="#nfltr-org-status"><code>nfltr org status</code></a></td><td>The issuer&#39;s certificate, its log verified, the CRL&#39;s next update and whether a process serves it (exit 1 when not, or when the log does not verify)</td></tr>
+      <tr><td><a href="#nfltr-org-move"><code>nfltr org move</code></a></td><td>Move the issuer to another machine: receive there, send here, finish here once it serves</td></tr>
+      <tr><td><a href="#nfltr-org-export"><code>nfltr org export</code></a></td><td>The organisation as one YAML file, to keep in git: people, groups, access rules, approvers and the machine limit, as signed now</td></tr>
+      <tr><td><a href="#nfltr-org-diff"><code>nfltr org diff</code></a></td><td>How a file differs from the organisation, in words (exit 0: the same, 1: different, 2: not read); --check reads the file alone, for CI</td></tr>
+      <tr><td><a href="#nfltr-org-apply"><code>nfltr org apply</code></a></td><td>Make the organisation what a file says: shows the changes, asks once at the terminal, signs them under one approval</td></tr>
+      <tr><td><a href="#nfltr-org-sso"><code>nfltr org sso</code></a></td><td>On the issuer&#39;s machine: the IdP people you invite sign in at (nfltr people invite)</td></tr>
+    </table>
+
+    <h4 id="nfltr-org-init">nfltr org init</h4>
+    <p>Make the organisation: its root (on a Mac with a Secure Enclave a key in it, approved with Touch ID; elsewhere a passphrase-encrypted file), the recovery key (~/nfltr-recovery/nfltr-recovery.key, 0600) and the group all</p>
+    <pre><code>nfltr org init [--groups &lt;g,g&gt;] [--recovery-out &lt;file&gt;] [--root file|secure-enclave]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--groups groups</code></td><td><code>all</code></td><td>the groups the organisation&#39;s machines may be in, comma separated</td></tr>
+      <tr><td><code>--json</code></td><td>&mdash;</td><td>for a program: each step and question as a JSON object a line on stdout, the answers so on stdin</td></tr>
+      <tr><td><code>--key-label label</code></td><td><code>org</code></td><td>the root&#39;s label: the file root-&lt;label&gt;.enclave (the Secure Enclave key&#39;s reference) or root-&lt;label&gt;.key</td></tr>
+      <tr><td><code>--recovery-out FILE</code></td><td><code>~/nfltr-recovery/nfltr-recovery.key</code></td><td>write the recovery key to FILE (0600; move it offline: with FILE.2 it replaces the root)</td></tr>
+      <tr><td><code>--root kind</code></td><td>&mdash;</td><td>the root primary&#39;s kind: secure-enclave (a Mac&#39;s Secure Enclave, Touch ID per signature: the default where there is one) or file (a passphrase-encrypted file: the default elsewhere)</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr org init</code></pre>
+
+    <h4 id="nfltr-org-issuer">nfltr org issuer</h4>
+    <p>Certify the issuer for 30 more days and checkpoint its log (the passphrase)</p>
+    <pre><code>nfltr org issuer renew [--groups &lt;g,g&gt;]</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr org issuer renew</code></pre>
+
+    <h4 id="nfltr-org-rotate">nfltr org rotate</h4>
+    <p>Move to a new root, certified by both recovery keys (one, in an organisation made before v2.1.146)</p>
+    <pre><code>nfltr org rotate --recovery-key-file &lt;file|-&gt; [--recovery-key-file &lt;file&gt;] [--root file|secure-enclave]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--key-label label</code></td><td>&mdash;</td><td>the new root&#39;s label (default: the current one with the date)</td></tr>
+      <tr><td><code>--recovery-key-file FILE</code></td><td>&mdash;</td><td>a recovery key&#39;s FILE, - for stdin (required; give it twice, for both recovery keys: FILE&#39;s other half, FILE.2, is found by itself)</td></tr>
+      <tr><td><code>--root kind</code></td><td>&mdash;</td><td>the root primary&#39;s kind: secure-enclave (a Mac&#39;s Secure Enclave, Touch ID per signature: the default where there is one) or file (a passphrase-encrypted file: the default elsewhere)</td></tr>
+      <tr><td><code>--yes</code></td><td>&mdash;</td><td>with both keys in an organisation made before v2.1.146: do not ask whether two keys replace its root from now on (scripts)</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr org rotate --recovery-key-file recovery.key --recovery-key-file recovery.key.2</code></pre>
+
+    <h4 id="nfltr-org-recovery-key">nfltr org recovery-key</h4>
+    <p>Replace a lost or stolen recovery key: the root and the recovery key in --keep sign it</p>
+    <pre><code>nfltr org recovery-key --keep &lt;file|-&gt; [--recovery-out &lt;file&gt;] [--yes]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--keep FILE</code></td><td>&mdash;</td><td>the recovery key FILE you still trust, - for stdin (required): the other one is replaced</td></tr>
+      <tr><td><code>--recovery-out FILE</code></td><td>&mdash;</td><td>write the new recovery key to FILE (0600; default: where nfltr org init writes it, ~/nfltr-recovery/nfltr-recovery.key, or ~/nfltr-recovery/nfltr-recovery.key.2 for the second)</td></tr>
+      <tr><td><code>--yes</code></td><td>&mdash;</td><td>do not ask on the terminal (scripts)</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr org recovery-key --keep /Volumes/USB/recovery.key</code></pre>
+
+    <h4 id="nfltr-org-partner">nfltr org partner</h4>
+    <p>On a machine that works with another organisation: take the record of that organisation&#39;s root rotation from the file its owner sent (nfltr org rotate writes it), with no relay</p>
+    <pre><code>nfltr org partner &lt;file|-&gt; [--yes]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--yes</code></td><td>&mdash;</td><td>replace the member log this machine follows for the organisation without asking on the terminal (scripts)</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr org partner rotation.json</code></pre>
+
+    <h4 id="nfltr-org-audit-sink">nfltr org audit-sink</h4>
+    <p>Where the issuer exports the sessions&#39; audit records, as JSON lines</p>
+    <pre><code>nfltr org audit-sink [set &lt;file|https-url&gt; | off]</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr org audit-sink set /var/log/nfltr-sessions.ndjson</code></pre>
+
+    <h4 id="nfltr-org-status">nfltr org status</h4>
+    <p>The issuer&#39;s certificate, its log verified, the CRL&#39;s next update and whether a process serves it (exit 1 when not, or when the log does not verify)</p>
+    <pre><code>nfltr org status</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--json</code></td><td>&mdash;</td><td>print the organisation&#39;s id as JSON ({&#34;id&#34;: ...}): what a vendor&#39;s engineer passes to nfltr access request --org; on a member machine also the organisation status the relay holds (rules_status_*)</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr org status</code></pre>
+
+    <h4 id="nfltr-org-move">nfltr org move</h4>
+    <p>Move the issuer to another machine: receive there, send here, finish here once it serves</p>
+    <pre><code>nfltr org move receive --root &lt;fp&gt; [--from &lt;file&gt;] | send --to &lt;receive key&gt; [--out &lt;file&gt;] [--restored [--crl &lt;file&gt;]...] | finish</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr org move receive --root sha256:...</code></pre>
+
+    <h4 id="nfltr-org-export">nfltr org export</h4>
+    <p>The organisation as one YAML file, to keep in git: people, groups, access rules, approvers and the machine limit, as signed now</p>
+    <pre><code>nfltr org export &gt; &lt;file&gt;</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr org export &gt; organisation.yaml</code></pre>
+
+    <h4 id="nfltr-org-diff">nfltr org diff</h4>
+    <p>How a file differs from the organisation, in words (exit 0: the same, 1: different, 2: not read); --check reads the file alone, for CI</p>
+    <pre><code>nfltr org diff [--check] &lt;file&gt;</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--check</code></td><td>&mdash;</td><td>read FILE alone, for CI: is it well formed (exit 0) or not (2); no organisation, no relay, no key</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr org diff organisation.yaml</code></pre>
+
+    <h4 id="nfltr-org-apply">nfltr org apply</h4>
+    <p>Make the organisation what a file says: shows the changes, asks once at the terminal, signs them under one approval</p>
+    <pre><code>nfltr org apply [--prune] [--sign-in &lt;rule&gt;] &lt;file&gt;</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--prune</code></td><td>&mdash;</td><td>also remove the people, invites, rules and approvers that FILE leaves out, once you type what goes</td></tr>
+      <tr><td><code>--sign-in rule</code></td><td>&mdash;</td><td>the sign-in rule that the people it invites sign in by (nfltr org sso list; default the only one)</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr org apply organisation.yaml</code></pre>
+
+    <h4 id="nfltr-org-sso">nfltr org sso</h4>
+    <p>On the issuer&#39;s machine: the IdP people you invite sign in at (nfltr people invite)</p>
+    <pre><code>nfltr org sso add --id &lt;id&gt; --issuer &lt;url&gt; --client-id &lt;id&gt; --groups &lt;g,g&gt; | list | pin &lt;id&gt; | remove &lt;id&gt;</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr org sso add --id google --issuer https://accounts.google.com --client-id 1234.apps.googleusercontent.com --groups staff</code></pre>
+    <hr>
+
+    <h3 id="nfltr-people">nfltr people</h3>
+    <p>Who is in your organisation: invite, list, change a role, limit machines, leave, remove (a person or an open invite)</p>
+    <pre><code>nfltr people invite|list|set|limit|leave|remove ...</code></pre>
+    <p>Tutorials: <a href="/docs/guides/organisations">Organisations</a></p>
+    <table>
+      <tr><th>Command</th><th>Description</th></tr>
+      <tr><td><a href="#nfltr-people-invite"><code>nfltr people invite</code></a></td><td>On the root&#39;s machine: a single-use invite for a new person, valid 7 days, with --allow their access rule too (one passphrase)</td></tr>
+      <tr><td><a href="#nfltr-people-list"><code>nfltr people list</code></a></td><td>People, their roles and machines, and open invites</td></tr>
+      <tr><td><a href="#nfltr-people-set"><code>nfltr people set</code></a></td><td>On the root&#39;s machine: change a person&#39;s role</td></tr>
+      <tr><td><a href="#nfltr-people-limit"><code>nfltr people limit</code></a></td><td>On the root&#39;s machine: how many machines each member may have (0: no limit)</td></tr>
+      <tr><td><a href="#nfltr-people-leave"><code>nfltr people leave</code></a></td><td>On your own machine: leave the organisation, with every machine of yours</td></tr>
+      <tr><td><a href="#nfltr-people-remove"><code>nfltr people remove</code></a></td><td>On the root&#39;s machine: remove a person and revoke every machine of theirs, or void their open invite</td></tr>
+    </table>
+
+    <h4 id="nfltr-people-invite">nfltr people invite</h4>
+    <p>On the root&#39;s machine: a single-use invite for a new person, valid 7 days, with --allow their access rule too (one passphrase)</p>
+    <pre><code>nfltr people invite &lt;email&gt; [--admin] [--sign-in &lt;rule&gt;|&lt;url&gt; [--client-id &lt;id&gt;] [--group &lt;g&gt;]] [--allow &lt;machine&gt;/&lt;service&gt;] [--out &lt;file&gt;]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--admin</code></td><td>&mdash;</td><td>invite an admin (who may invite and remove members); default a member</td></tr>
+      <tr><td><code>--allow MACHINE/SERVICE</code></td><td>&mdash;</td><td>also let the person use MACHINE/SERVICE (or GROUP/SERVICE): the rule nfltr access allow EMAIL MACHINE/SERVICE signs, signed with the invite under one passphrase</td></tr>
+      <tr><td><code>--client-id id</code></td><td>&mdash;</td><td>a new rule&#39;s nfltr app client id at the IdP (--sign-in URL)</td></tr>
+      <tr><td><code>--group groups</code></td><td><code>all</code></td><td>a new rule&#39;s groups, comma separated: the groups the person&#39;s machines join (--sign-in URL)</td></tr>
+      <tr><td><code>--out FILE</code></td><td>&mdash;</td><td>write the invite to FILE (0600) instead of printing it</td></tr>
+      <tr><td><code>--sign-in rule</code></td><td>&mdash;</td><td>the sign-in rule the person signs in by (nfltr org sso list; default the only one), or your IdP&#39;s issuer URL: its rule, added when there is none (with --client-id and --group)</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr people invite ana@example.com</code></pre>
+
+    <h4 id="nfltr-people-list">nfltr people list</h4>
+    <p>People, their roles and machines, and open invites</p>
+    <pre><code>nfltr people list [--json]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--json</code></td><td>&mdash;</td><td>print the roster as JSON</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr people list</code></pre>
+
+    <h4 id="nfltr-people-set">nfltr people set</h4>
+    <p>On the root&#39;s machine: change a person&#39;s role</p>
+    <pre><code>nfltr people set &lt;email&gt; admin|member</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr people set ana@example.com admin</code></pre>
+
+    <h4 id="nfltr-people-limit">nfltr people limit</h4>
+    <p>On the root&#39;s machine: how many machines each member may have (0: no limit)</p>
+    <pre><code>nfltr people limit &lt;machines&gt;</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr people limit 3</code></pre>
+
+    <h4 id="nfltr-people-leave">nfltr people leave</h4>
+    <p>On your own machine: leave the organisation, with every machine of yours</p>
+    <pre><code>nfltr people leave [--yes]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--yes</code></td><td>&mdash;</td><td>leave without asking (scripts)</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr people leave</code></pre>
+
+    <h4 id="nfltr-people-remove">nfltr people remove</h4>
+    <p>On the root&#39;s machine: remove a person and revoke every machine of theirs, or void their open invite</p>
+    <pre><code>nfltr people remove &lt;email&gt;</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr people remove ana@example.com</code></pre>
+    <hr>
+
+    <h3 id="nfltr-join">nfltr join</h3>
+    <p>Join your organisation with the code (nfltr machines add) or the invite you were sent</p>
+    <pre><code>nfltr join [--code-file FILE|-] | nfltr join &lt;relay link&gt;</code></pre>
+    <p>Tutorials: <a href="/docs/guides/organisations">Organisations</a></p>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--code-file FILE</code></td><td>&mdash;</td><td>read the code (nfltr machines add&#39;s) or the invite from FILE, - for stdin (default: a prompt on the terminal)</td></tr>
+      <tr><td><code>--invite-file string</code></td><td>&mdash;</td><td>the same as --code-file</td></tr>
+      <tr><td><code>--machine name</code></td><td>&mdash;</td><td>this machine&#39;s name: at the relay, for a relay&#39;s code (nfltr-relay machines code; default: asked at a terminal, the host name offered, else the code&#39;s name); in the organisation, for a code made for several names (nfltr machines add &#39;NAME*&#39;; default: its name at the relay)</td></tr>
+      <tr><td><code>--replace-org</code></td><td>&mdash;</td><td>replace this machine&#39;s organisation of one (nfltr login made it; no other member, code, invite or grant) without asking: for a join with no terminal</td></tr>
+      <tr><td><code>--wait duration</code></td><td><code>2m0s</code></td><td>how long to wait for the organisation&#39;s issuer to answer an invite</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr join</code></pre>
+    <hr>
+
+    <h3 id="nfltr-access">nfltr access</h3>
+    <p>Your organisation&#39;s access rules: who may use which service, signed by the root</p>
+    <pre><code>nfltr access list|allow|remove|approvers|pass|take|request|grants|approve|deny|revoke ...</code></pre>
+    <p>Tutorials: <a href="/docs/guides/organisations">Organisations</a></p>
+    <table>
+      <tr><th>Command</th><th>Description</th></tr>
+      <tr><td><a href="#nfltr-access-list"><code>nfltr access list</code></a></td><td>The access rules; on a member&#39;s machine, what it may use</td></tr>
+      <tr><td><a href="#nfltr-access-allow"><code>nfltr access allow</code></a></td><td>On the root&#39;s machine: let a group, machine or person use a service, and pass it on (one passphrase)</td></tr>
+      <tr><td><a href="#nfltr-access-remove"><code>nfltr access remove</code></a></td><td>On the root&#39;s machine: drop a rule</td></tr>
+      <tr><td><a href="#nfltr-access-approvers"><code>nfltr access approvers</code></a></td><td>On the root&#39;s machine: who approves grants of a service</td></tr>
+      <tr><td><a href="#nfltr-access-invite"><code>nfltr access invite</code></a></td><td>On the root&#39;s machine: a signed code a vendor&#39;s engineer requests a service with</td></tr>
+      <tr><td><a href="#nfltr-access-pass"><code>nfltr access pass</code></a></td><td>Let a colleague&#39;s machine, or one command, use for a while what you may use, where the rule lets you</td></tr>
+      <tr><td><a href="#nfltr-access-key"><code>nfltr access key</code></a></td><td>Print this machine&#39;s key for somebody of another organisation who lets you in, and the code they ask for by phone</td></tr>
+      <tr><td><a href="#nfltr-access-take"><code>nfltr access take</code></a></td><td>Use what a colleague passed on: the line nfltr access pass printed on their machine</td></tr>
+      <tr><td><a href="#nfltr-access-request"><code>nfltr access request</code></a></td><td>Ask for time-limited access to a service</td></tr>
+      <tr><td><a href="#nfltr-access-grants"><code>nfltr access grants</code></a></td><td>Open requests and grants in force; this machine presents its own</td></tr>
+      <tr><td><a href="#nfltr-access-approve"><code>nfltr access approve</code></a></td><td>On an approver&#39;s machine: grant a request; on the root&#39;s machine also the dashboard&#39;s wishes (revoke, renew, move, people), listed with no id</td></tr>
+      <tr><td><a href="#nfltr-access-deny"><code>nfltr access deny</code></a></td><td>On an approver&#39;s machine: refuse a request (final); on the root&#39;s machine, decline a dashboard wish</td></tr>
+      <tr><td><a href="#nfltr-access-revoke"><code>nfltr access revoke</code></a></td><td>End a pass you gave, or a grant: its sessions end too</td></tr>
+      <tr><td><a href="#nfltr-access-log"><code>nfltr access log</code></a></td><td>On the issuer&#39;s machine: every session&#39;s audit record, and what is lost or altered (exit 1)</td></tr>
+    </table>
+
+    <h4 id="nfltr-access-list">nfltr access list</h4>
+    <p>The access rules; on a member&#39;s machine, what it may use</p>
+    <pre><code>nfltr access list [--json]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--json</code></td><td>&mdash;</td><td>print the policy as JSON</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr access list</code></pre>
+
+    <h4 id="nfltr-access-allow">nfltr access allow</h4>
+    <p>On the root&#39;s machine: let a group, machine or person use a service, and pass it on (one passphrase)</p>
+    <pre><code>nfltr access allow &lt;who&gt; &lt;where&gt;/&lt;service&gt; [--pass-on &lt;times&gt; [--outside]]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--outside</code></td><td>&mdash;</td><td>with --pass-on: to people of other organisations too (a vendor&#39;s engineer); --outside=false ends that</td></tr>
+      <tr><td><code>--pass-on times</code></td><td>&mdash;</td><td>how many times the access may be passed on, one person to the next (nfltr access pass; 0 to 3): 1 lets WHO pass it on, and nobody after them; given again for a rule there is, it changes that</td></tr>
+      <tr><td><code>--wait duration</code></td><td><code>2m0s</code></td><td>how long to wait for the issuer (nfltr up) to take the rules</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr access allow ops db/pg</code></pre>
+
+    <h4 id="nfltr-access-remove">nfltr access remove</h4>
+    <p>On the root&#39;s machine: drop a rule</p>
+    <pre><code>nfltr access remove &lt;who&gt; &lt;where&gt;/&lt;service&gt;</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--wait duration</code></td><td><code>2m0s</code></td><td>how long to wait for the issuer (nfltr up) to take the rules</td></tr>
+      <tr><td><code>--yes</code></td><td>&mdash;</td><td>remove the rule that lets every machine use every service (all all/*) without asking on the terminal (scripts)</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr access remove ops db/pg</code></pre>
+
+    <h4 id="nfltr-access-approvers">nfltr access approvers</h4>
+    <p>On the root&#39;s machine: who approves grants of a service</p>
+    <pre><code>nfltr access approvers &lt;where&gt;/&lt;service&gt; [person...]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--enrol person</code></td><td>&mdash;</td><td>enrol a passkey of this person: prints the link they open on their phone</td></tr>
+      <tr><td><code>--lost</code></td><td>&mdash;</td><td>with --remove-key: the phone is lost; the computers only it paired lose access at once</td></tr>
+      <tr><td><code>--origin URL</code></td><td>&mdash;</td><td>with --enrol: the https URL of the approvals page your organisation serves</td></tr>
+      <tr><td><code>--remove-key KEYID</code></td><td>&mdash;</td><td>remove the passkey with this KEYID (with --lost or --replaced)</td></tr>
+      <tr><td><code>--replaced</code></td><td>&mdash;</td><td>with --remove-key: a new phone took over; refused while a computer only the old key paired is not re-signed</td></tr>
+      <tr><td><code>--scope WHERE/SERVICE</code></td><td>&mdash;</td><td>with --enrol: a WHERE/SERVICE the key may answer for (repeat for more; none: the one service the person approves)</td></tr>
+      <tr><td><code>--wait duration</code></td><td><code>2m0s</code></td><td>how long to wait for the issuer (nfltr up) to take the policy</td></tr>
+      <tr><td><code>--yes</code></td><td>&mdash;</td><td>with --remove-key --lost: end the computers it lists without asking on the terminal (scripts)</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr access approvers web-1/pg alice@example.com</code></pre>
+
+    <h4 id="nfltr-access-invite">nfltr access invite</h4>
+    <p>On the root&#39;s machine: a signed code a vendor&#39;s engineer requests a service with</p>
+    <pre><code>nfltr access invite &lt;machine&gt;/&lt;service&gt; [--for &lt;duration&gt;] [--approver &lt;person&gt;]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--approver person</code></td><td>&mdash;</td><td>the person who approves the vendor&#39;s requests (default: the owner)</td></tr>
+      <tr><td><code>--for duration</code></td><td><code>24h0m0s</code></td><td>how long the invite can be used, as 24h or 1w (at most 720h)</td></tr>
+      <tr><td><code>--wait duration</code></td><td><code>2m0s</code></td><td>how long to wait for the issuer (nfltr up) to take the rules</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr access invite web-1/pg --for 48h</code></pre>
+
+    <h4 id="nfltr-access-pass">nfltr access pass</h4>
+    <p>Let a colleague&#39;s machine, or one command, use for a while what you may use, where the rule lets you</p>
+    <pre><code>nfltr access pass &lt;machine&gt;/&lt;service&gt; &lt;to&gt; [--for &lt;duration&gt; | --until &lt;time&gt;] [--more &lt;times&gt;] | pass &lt;machine&gt;/&lt;service&gt; [--for &lt;duration&gt;] -- &lt;command&gt;...</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--code code</code></td><td>&mdash;</td><td>with another organisation&#39;s key: the code its person read to you by phone, in place of the question on the terminal</td></tr>
+      <tr><td><code>--for duration</code></td><td><code>2h, or less when your own access ends before; at most 168h, for a command 24h</code></td><td>how long it lasts, as 4h or 2d</td></tr>
+      <tr><td><code>--more times</code></td><td>&mdash;</td><td>how many more times its holder may pass it on</td></tr>
+      <tr><td><code>--name name</code></td><td>&mdash;</td><td>with a command: its name in the audit (default: the command&#39;s own)</td></tr>
+      <tr><td><code>--org ID</code></td><td>&mdash;</td><td>pass on access that another organisation, ID, passed to this machine: TO is a colleague of your own organisation</td></tr>
+      <tr><td><code>--until string</code></td><td>&mdash;</td><td>or until when, in this machine&#39;s time: 18:00, fri (18:00 that day), 2026-01-31, &#39;2026-01-31 09:00&#39; or RFC 3339</td></tr>
+      <tr><td><code>--wait duration</code></td><td><code>2m0s</code></td><td>with another organisation&#39;s key: how long to wait for your issuer (nfltr up) to list the pass</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr access pass db-1/pg ben-laptop --until fri</code></pre>
+
+    <h4 id="nfltr-access-key">nfltr access key</h4>
+    <p>Print this machine&#39;s key for somebody of another organisation who lets you in, and the code they ask for by phone</p>
+    <pre><code>nfltr access key</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr access key</code></pre>
+
+    <h4 id="nfltr-access-take">nfltr access take</h4>
+    <p>Use what a colleague passed on: the line nfltr access pass printed on their machine</p>
+    <pre><code>nfltr access take &lt;line&gt;</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr access take nfltr-pass1.eyJ...</code></pre>
+
+    <h4 id="nfltr-access-request">nfltr access request</h4>
+    <p>Ask for time-limited access to a service</p>
+    <pre><code>nfltr access request &lt;where&gt;/&lt;service&gt; --for &lt;duration&gt; [--reason &lt;text&gt;]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--for duration</code></td><td><code>1h0m0s</code></td><td>how long the access lasts once approved, as 4h or 2d (at most 168h; at most a day when approved on a machine, as another organisation&#39;s always is)</td></tr>
+      <tr><td><code>--group string</code></td><td>&mdash;</td><td>with --org: ask for this organisation&#39;s group GROUP, which this machine is in, instead of its person (its members then use the grant)</td></tr>
+      <tr><td><code>--org string</code></td><td>&mdash;</td><td>a customer&#39;s organisation id (its owner&#39;s nfltr org status --json): ask its approvers for its machine WHERE, as a vendor&#39;s engineer</td></tr>
+      <tr><td><code>--qr string</code></td><td>&mdash;</td><td>the text of the QR an approver&#39;s phone shows (connect by QR): ask that approver, in this organisation; a QR works once, 15 minutes</td></tr>
+      <tr><td><code>--reason string</code></td><td>&mdash;</td><td>why, for the approver (a ticket, an incident)</td></tr>
+      <tr><td><code>--wait duration</code></td><td><code>2m0s</code></td><td>how long to wait for the issuer (nfltr up) to answer</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr access request web-1/pg --for 4h --reason INC-1234</code></pre>
+
+    <h4 id="nfltr-access-grants">nfltr access grants</h4>
+    <p>Open requests and grants in force; this machine presents its own</p>
+    <pre><code>nfltr access grants [--json]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--json</code></td><td>&mdash;</td><td>print the open requests and the grants as JSON</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr access grants</code></pre>
+
+    <h4 id="nfltr-access-approve">nfltr access approve</h4>
+    <p>On an approver&#39;s machine: grant a request; on the root&#39;s machine also the dashboard&#39;s wishes (revoke, renew, move, people), listed with no id</p>
+    <pre><code>nfltr access approve [&lt;request&gt; | &lt;wish&gt;]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--vendor-name name</code></td><td>&mdash;</td><td>your name for the other organisation a request comes from: kept on this machine and shown first on its later requests and grants</td></tr>
+      <tr><td><code>--wait duration</code></td><td><code>2m0s</code></td><td>how long to wait for the issuer (nfltr up) to answer</td></tr>
+      <tr><td><code>--yes</code></td><td>&mdash;</td><td>approve without asking on the terminal (scripts)</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr access approve &lt;request id&gt;</code></pre>
+
+    <h4 id="nfltr-access-deny">nfltr access deny</h4>
+    <p>On an approver&#39;s machine: refuse a request (final); on the root&#39;s machine, decline a dashboard wish</p>
+    <pre><code>nfltr access deny &lt;request&gt; | &lt;wish&gt;</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--wait duration</code></td><td><code>2m0s</code></td><td>how long to wait for the issuer (nfltr up) to answer</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr access deny &lt;request id&gt;</code></pre>
+
+    <h4 id="nfltr-access-revoke">nfltr access revoke</h4>
+    <p>End a pass you gave, or a grant: its sessions end too</p>
+    <pre><code>nfltr access revoke &lt;pass&gt; | &lt;grant&gt;</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--wait duration</code></td><td><code>2m0s</code></td><td>how long to wait for the issuer (nfltr up) to answer</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr access revoke &lt;grant serial&gt;</code></pre>
+
+    <h4 id="nfltr-access-log">nfltr access log</h4>
+    <p>On the issuer&#39;s machine: every session&#39;s audit record, and what is lost or altered (exit 1)</p>
+    <pre><code>nfltr access log [--service &lt;s&gt;] [--person &lt;p&gt;] [--machine &lt;m&gt;] [--since &lt;t&gt;] [--until &lt;t&gt;] [--json]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--json</code></td><td>&mdash;</td><td>print the sessions and the findings as JSON</td></tr>
+      <tr><td><code>--machine string</code></td><td>&mdash;</td><td>only sessions served by, or opened from, this machine</td></tr>
+      <tr><td><code>--person string</code></td><td>&mdash;</td><td>only sessions of this person (an e-mail address)</td></tr>
+      <tr><td><code>--service string</code></td><td>&mdash;</td><td>only sessions of this service</td></tr>
+      <tr><td><code>--since string</code></td><td>&mdash;</td><td>only sessions open at or after this time (RFC 3339, or a duration back: 24h, 2d)</td></tr>
+      <tr><td><code>--until string</code></td><td>&mdash;</td><td>only sessions opened at or before this time (RFC 3339, or a duration back)</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr access log --service pg --since 24h</code></pre>
+    <hr>
+
+    <h3 id="nfltr-status">nfltr status</h3>
+    <p>Check the relay and this machine&#39;s sign-in; on failure, diagnose the path (DNS, TCP, TLS, gRPC)</p>
+    <pre><code>nfltr status [flags]</code></pre>
+    <p>Tutorials: <a href="/docs/guides/diagnostics">Diagnostics</a></p>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--json</code></td><td>&mdash;</td><td>output as JSON (for scripting/CI)</td></tr>
+      <tr><td><code>--quiet</code></td><td>&mdash;</td><td>suppress info lines; print only the status summary</td></tr>
+      <tr><td><code>--server address</code></td><td><code>$NFLTR_SERVER, else nfltr.xyz:443</code></td><td>relay gRPC address (host:port)</td></tr>
+      <tr><td><code>--tls</code></td><td><code>true</code></td><td>server uses TLS</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr status</code></pre>
+    <hr>
+
+    <h3 id="nfltr-update">nfltr update</h3>
+    <p>Self-update to the latest version</p>
+    <pre><code>nfltr update [flags]</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr update --check</code></pre>
+    <hr>
+
+    <h3 id="nfltr-completion">nfltr completion</h3>
+    <p>Generate shell completion script (bash, zsh)</p>
+    <pre><code>nfltr completion &lt;bash|zsh&gt;</code></pre>
+    <table>
+      <tr><th>Command</th><th>Description</th></tr>
+      <tr><td><a href="#nfltr-completion-bash"><code>nfltr completion bash</code></a></td><td>Generate bash completion</td></tr>
+      <tr><td><a href="#nfltr-completion-zsh"><code>nfltr completion zsh</code></a></td><td>Generate zsh completion</td></tr>
+    </table>
+
+    <h4 id="nfltr-completion-bash">nfltr completion bash</h4>
+    <p>Generate bash completion</p>
+    <pre><code>nfltr completion bash</code></pre>
+    <p>Example:</p>
+    <pre><code>eval &#34;$(nfltr completion bash)&#34;</code></pre>
+
+    <h4 id="nfltr-completion-zsh">nfltr completion zsh</h4>
+    <p>Generate zsh completion</p>
+    <pre><code>nfltr completion zsh</code></pre>
+    <p>Example:</p>
+    <pre><code>eval &#34;$(nfltr completion zsh)&#34;</code></pre>
+    <hr>
+
+    <h3 id="nfltr-version">nfltr version</h3>
+    <p>Print version information</p>
+    <pre><code>nfltr version [--json]</code></pre>
+    <table>
+      <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>--json</code></td><td>&mdash;</td><td>emit structured build metadata as JSON</td></tr>
+    </table>
+    <p>Example:</p>
+    <pre><code>nfltr version</code></pre>
+    <hr>
+
+    <h3 id="nfltr-help">nfltr help</h3>
+    <p>Show this help</p>
+    <pre><code>nfltr help</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr help</code></pre>
+    <hr>
+
+    <h3 id="nfltr-exec-guard">nfltr exec-guard</h3>
+    <p>Run an exec service&#39;s program as another user, ending that user&#39;s processes with the session</p>
+    <pre><code>nfltr exec-guard PROGRAM [ARG...] | --sweep</code></pre>
+    <p>Example:</p>
+    <pre><code>nfltr exec-guard /usr/local/bin/claude</code></pre>
+    <hr>
+    <!-- END GENERATED -->
+
+    <!-- ── Authentication ───────────────────────────────────── -->
+    <h2 id="authentication">Authentication</h2>
+    <p>Each machine authenticates with a machine certificate its relay signed; one <code>NFLTR_CONFIG</code> directory (default <code>~/.config/nfltr/</code>) is one machine.</p>
+    <pre><code># Sign in in a browser: the relay signs this machine's certificate
+nfltr login
+
+# Headless: a single-use code from the dashboard's Add machine (or nfltr machines add &lt;machine&gt; on an enrolled machine)
+nfltr login --code-file - &lt; code
+
+# Your own relay: its address, pin and the code its data dir holds
+nfltr login --relay relay.example:8443 --proxy-url https://relay.example:8443 --cert-sha256 &lt;pin&gt; --code-file - &lt; admin-enrol-code
+
+# All subsequent commands present the certificate automatically
+nfltr http 8080
+nfltr status</code></pre>
+
+    <h3>mTLS identity providers</h3>
+    <p>A relay with an mTLS identity provider also accepts certificates of its own CA:</p>
+    <pre><code>nfltr pipe home/db \
+  --tls-cert client.crt \
+  --tls-key client.key</code></pre>
+    <hr>
+
+    <!-- ── Features ─────────────────────────────────────────── -->
+    <h2 id="features">Features</h2>
+
+    <h3>Share URLs</h3>
+    <p>Share URLs are enabled by default. Every <code>nfltr http</code> session automatically gets a temporary public URL with a random code (e.g., <code>https://k3vq7mzt2xw4hn5rbsd6jyfa2e.nfltr.page/</code>). Share URLs:</p>
+    <ul>
+      <li>Are accessible without authentication</li>
+      <li>Use a random 26-character code as the subdomain</li>
+      <li>Expire when the agent disconnects</li>
+      <li>Are revoked automatically on disconnect</li>
+    </ul>
+    <pre><code>nfltr http 8080
+# → Share URL: https://k3vq7mzt2xw4hn5rbsd6jyfa2e.nfltr.page/
+
+# Disable with --no-share:
+nfltr http 8080 --no-share</code></pre>
+
+    <h3>Multi-Backend Routing</h3>
+    <p>Route different URL paths to different local services:</p>
+    <pre><code>nfltr http 8080 \
+  --route /api=3000 \
+  --route /ws=4000 \
+  --route /admin=https://localhost:9443</code></pre>
+    <table>
+      <tr><th>Path</th><th>Target</th></tr>
+      <tr><td><code>/api/*</code></td><td><code>http://localhost:3000</code></td></tr>
+      <tr><td><code>/ws/*</code></td><td><code>http://localhost:4000</code></td></tr>
+      <tr><td><code>/admin/*</code></td><td><code>https://localhost:9443</code></td></tr>
+      <tr><td>Everything else</td><td><code>http://localhost:8080</code></td></tr>
+    </table>
+    <p>The prefix is stripped and the rest of the path is appended to the target's own path: <code>/api/users</code> reaches <code>http://localhost:3000/users</code>, and with <code>--route /hook=http://localhost:9000/github</code>, <code>/hook/tasks</code> reaches <code>http://localhost:9000/github/tasks</code>.</p>
+    <p>To expose only part of a service (for example one webhook endpoint), list the path prefixes to forward: <code>nfltr http 8000 --allow-path /github</code>. Any other path gets 404 from the agent and never reaches the service. Paths with <code>..</code>, <code>//</code> or an encoded slash are refused too. <code>--allow-path</code> turns off end-to-end TLS, because the agent must see each request.</p>
+
+    <h3>Verbose Request Logging</h3>
+    <p>With <code>--verbose</code>, every proxied request is logged:</p>
+    <pre><code>[1] GET / &rarr; http://localhost:8080/ &rarr; 200 (4521 bytes, txn=abc123)
+[2] GET /style.css &rarr; http://localhost:8080/style.css &rarr; 200 (1200 bytes, txn=def456)
+[3] POST /api/login &rarr; http://localhost:3000/login &rarr; 200 (89 bytes, txn=ghi789)</code></pre>
+
+    <h3>Auto-Reconnect</h3>
+    <p>nfltr automatically reconnects when the connection drops:</p>
+    <ul>
+      <li>Default: 12 retry attempts with 5-second intervals</li>
+      <li>Configure: <code>--retries 30 --retry-wait 10</code></li>
+      <li>Total resilience window: <code>retries &times; retry-wait</code> seconds</li>
+    </ul>
+
+    <h3>Duration Limit</h3>
+    <p>Auto-stop after a fixed duration (useful for demos):</p>
+    <pre><code>nfltr http 8080 --duration 3600  # Stop after 1 hour</code></pre>
+
+    <h3>Health Endpoint</h3>
+    <p>nfltr exposes a local HTTP health endpoint (default <code>:29501</code>) for integration with monitoring tools:</p>
+    <pre><code>nfltr http 8080 --health-addr :9999
+# Health check: http://localhost:9999/health</code></pre>
+    <hr>
+
+    <!-- ── Environment Variables ────────────────────────────── -->
+    <h2 id="environment-variables">Environment Variables</h2>
+    <table>
+      <tr><th>Variable</th><th>Description</th><th>Used By</th></tr>
+      <tr><td><code>NFLTR_SERVER</code></td><td>Server gRPC address</td><td>all commands</td></tr>
+      <tr><td><code>NFLTR_PROXY_URL</code></td><td>Proxy API base URL</td><td>mcp</td></tr>
+      <tr><td><code>NFLTR_CONFIG</code></td><td>Config file path override: the machine (its certificate beside it)</td><td>all commands</td></tr>
+      <tr><td><code>AGENT_ID</code></td><td>Agent identity</td><td>http, tcp</td></tr>
+      <tr><td><code>RPC_TLS</code></td><td>Enable TLS (<code>true</code>/<code>false</code>)</td><td>all commands</td></tr>
+      <tr><td><code>NFLTR_TLS_CERT_FILE</code></td><td>mTLS client certificate</td><td>http, tcp</td></tr>
+      <tr><td><code>NFLTR_TLS_KEY_FILE</code></td><td>mTLS client key</td><td>http, tcp</td></tr>
+      <tr><td><code>NFLTR_TLS_CA_FILE</code></td><td>mTLS CA bundle</td><td>http, tcp</td></tr>
+      <tr><td><code>HEALTH_ADDR</code></td><td>Health endpoint address</td><td>http</td></tr>
+      <tr><td><code>REQUEST_TIMEOUT</code></td><td>Request timeout (seconds)</td><td>http</td></tr>
+      <tr><td><code>CONNECT_RETRIES</code></td><td>Retry attempts</td><td>http, tcp</td></tr>
+      <tr><td><code>RETRY_WAIT</code></td><td>Retry interval (seconds)</td><td>http, tcp</td></tr>
+      <tr><td><code>DURATION</code></td><td>Max runtime (seconds)</td><td>http</td></tr>
+      <tr><td><code>VERBOSE</code></td><td>Verbose logging</td><td>http, tcp</td></tr>
+      <tr><td><code>NFLTR_BASIC_AUTH</code></td><td>Basic auth credentials</td><td>http</td></tr>
+      <tr><td><code>NFLTR_SHARE_AUTH</code></td><td>Basic auth for share URL visitors</td><td>http</td></tr>
+      <tr><td><code>NFLTR_SHARE_BEARER</code></td><td>Bearer token for share URL visitors</td><td>http</td></tr>
+      <tr><td><code>NFLTR_SHARE_IP_ALLOWLIST</code></td><td>IP/CIDR allowlist for share URLs</td><td>http</td></tr>
+      <tr><td><code>NFLTR_LABELS</code></td><td>Comma-separated <code>key=value</code> labels</td><td>http, tcp</td></tr>
+      <tr><td><code>SHARE</code></td><td>Request a public share URL</td><td>http</td></tr>
+      <tr><td><code>STUN_SERVER</code></td><td>STUN server for NAT traversal</td><td>p2p</td></tr>
+      <tr><td><code>A2A_TIMEOUT</code></td><td>A2A request timeout (seconds)</td><td>a2a</td></tr>
+    </table>
+    <hr>
+
+    <!-- ── Quick Command Map ────────────────────────────────── -->
+    <h2 id="quick-command-map">Quick Command Map</h2>
+    <table>
+      <tr><th>Task</th><th>nfltr command</th></tr>
+      <tr><td>Expose HTTP</td><td><code>nfltr http 8080</code></td></tr>
+      <tr><td>Create a stable named endpoint</td><td><code>nfltr http 8080 --agent myapp</code></td></tr>
+      <tr><td>Create a public share URL</td><td><code>nfltr http 8080 --share</code></td></tr>
+      <tr><td>Serve a TCP service of this machine</td><td><code>nfltr serve db --forward localhost:5432 --e2ee</code></td></tr>
+      <tr><td>Expose a remote TCP service on localhost</td><td><code>nfltr forward home/db --listen 127.0.0.1:5432</code></td></tr>
+      <tr><td>Route a path to a second local service</td><td><code>nfltr http 8080 --route /api=3000</code></td></tr>
+      <tr><td>Run connectivity diagnostics</td><td><code>nfltr status</code></td></tr>
+      <tr><td>Enrol this machine</td><td><code>nfltr login</code></td></tr>
+      <tr><td>Manage machines</td><td><code>nfltr machines</code></td></tr>
+      <tr><td>Use nfltr as SSH ProxyCommand</td><td><code>nfltr pipe web-1/ssh</code></td></tr>
+      <tr><td>Send messages between machines</td><td><code>nfltr pipe</code> / <code>serve</code></td></tr>
+      <tr><td>Send files between machines</td><td><code>nfltr cp</code> / <code>serve --recv</code></td></tr>
+      <tr><td>Check server status</td><td><code>nfltr status</code></td></tr>
+      <tr><td>Connect with mTLS</td><td><code>nfltr http 8080 --tls-cert agent.crt --tls-key agent.key</code></td></tr>
+    </table>
+
+  </main>
+</div>
+
+<nfltr-footer></nfltr-footer>
+</body>
+</html>
