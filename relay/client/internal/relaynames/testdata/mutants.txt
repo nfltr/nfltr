@@ -1,0 +1,12 @@
+# The relay's addresses a start's connections share (relaynames.go): looked up
+# for each, a failed one given again, kept past the last one, a network change,
+# a minute or an error, or a shared lookup that ends with its first caller.
+names-asked-each-time | relaynames.go | 	if a == nil || n.stale(a, int(port)) { | 	if true { | TestNames
+names-failed-kept | relaynames.go | 	x.addrs = slices.DeleteFunc(x.addrs, func(y netip.Addr) bool { return y == a.Addr() }) | 	_ = was | TestNames
+names-none-left | relaynames.go | 	return a.err != nil || len(a.addrs) == 0 || time.Since(a.at) >= kept || n.routeTo(a.addrs[0], port) != a.from | 	return a.err != nil || len(a.addrs) > 0 && (time.Since(a.at) >= kept || n.routeTo(a.addrs[0], port) != a.from) | TestNames
+names-net-kept | relaynames.go | 	return a.err != nil || len(a.addrs) == 0 || time.Since(a.at) >= kept || n.routeTo(a.addrs[0], port) != a.from | 	return a.err != nil || len(a.addrs) == 0 || time.Since(a.at) >= kept | TestNames
+names-old-kept | relaynames.go | 	return a.err != nil || len(a.addrs) == 0 || time.Since(a.at) >= kept || n.routeTo(a.addrs[0], port) != a.from | 	return a.err != nil || len(a.addrs) == 0 || n.routeTo(a.addrs[0], port) != a.from | TestNames
+names-error-kept | relaynames.go | 	return a.err != nil || len(a.addrs) == 0 || time.Since(a.at) >= kept || n.routeTo(a.addrs[0], port) != a.from | 	return a.err == nil && (len(a.addrs) == 0 || time.Since(a.at) >= kept || n.routeTo(a.addrs[0], port) != a.from) | TestNames
+names-forget-not | relaynames.go | 	n.hosts = nil | 	_ = n.hosts | TestNames
+names-ends-with-its-caller | relaynames.go | 		go n.ask(context.WithoutCancel(ctx), a, host, int(port)) | 		go n.ask(ctx, a, host, int(port)) | TestNames
+names-ipv6-first | relaynames.go | 	slices.SortStableFunc(as, func(x, y netip.Addr) int { return x.BitLen() - y.BitLen() }) // IPv4 first | 	_ = slices.Max[[]int] | TestNames

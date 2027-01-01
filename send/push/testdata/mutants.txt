@@ -1,0 +1,50 @@
+# Planted bugs of a push's sessions (MUTANTS_PKG=send/push
+# scripts/orgpki-mutants.sh, make test-orgpki-mutants).
+# How a push ends without its answer (send/spec/CopyEnd.tla): a machine not
+# online is waited for once; cuts add up only while nothing moves; files that
+# may be there are not said to be missing.
+cp-waits-for-each-try | push.go | 				if Offline(r.Err) && live.Load() == 0 { | 				if false { | TestCpEndsOnceTheMachineIsNotOnline
+cp-cuts-add-up | push.go | 					at, tries = p, Tries | 					at = p | TestCpGoesOnAfterCutsThatMoved
+cp-cuts-for-ever | push.go | 				if p := progress.Load(); p > at { // the transfer moves on: only cuts in a row end it | 				if p := progress.Load(); p >= at && running < 1<<20 { | TestCpGoesOnAfterCutsThatMoved
+cp-lost-unsaid | push.go | 					said.lost.Store(true) | 					said.lost.Store(false) | TestCpKnowsWhenItsFilesMayHaveLanded
+cp-part-is-the-end | push.go | 				} else if running == 0 && tries > 0 && ctx.Err() == nil { | 				} else if false { | TestCpAsksAgainAfterAPartOfNothing
+# What a sender from outside takes for an inbox, and says to it;
+# the pairing's ends.
+link-the-other-way | grant.go | 	case kind != capaddr.LinkPut: | 	case kind == 0: | TestLinkIntoIsNoOtherLink
+transfer-anybodys | grant.go | 	h := hmac.New(sha256.New, g.Secret) | 	h := hmac.New(sha256.New, nil) | TestTransferIsItsSendersToName
+receipt-unchecked | grant.go | 	if want := m.Hash(); a.Receipt.Hash != want { | 	if want := m.Hash(); a.Receipt.Hash != want && false { | TestReceiptIsOfTheseFiles
+hello-unread | grant.go | 	if string(b) != RecvHello { | 	if len(b) == 0 { | TestBeginSaysNothingToAnotherService
+pair-device-gone | pair.go | 		_, _, err := s.Pair().Recv(ask) | 		<-ask.Done(); err := ask.Err() | TestPairingEndsWithEitherSide
+pair-last-word-unheld | pair.go | 	m, ok := mb.(interface{ CloseSend() error }) | 	m, ok := mb.(interface{ CloseNever() error; CloseSend() error }) | TestPairingLastWord
+pair-last-word-broke | pair.go | 		_, broke = r.Reconnects() | 		_, broke = r.Reconnects(); broke = nil | TestPairingLastWord
+pair-qr-twice | pair.go | 	if errors.Is(err, anonshare.ErrUsedOrWrong) { | 	if false { | TestPairingOverTheRelay
+code-taken-by-an-older-service | wire.go | const codeBit = 0x20 | const codeBit = 0x00 | TestTransferCode
+link-and-code-at-once | wire.go | 	if t.Link && t.Code { | 	if false { | TestTransferCode
+deliver-gives-up-at-once | deliver.go | 			wait = Outage | 			wait = time.Second | TestDeliver
+deliver-waits-for-a-machine-off | deliver.go | 			if !o.began.Load() { | 			if false { | TestDeliver
+deliver-off-is-a-cut | deliver.go | 		if !landed && (errors.Is(last, ErrAway) || Final(last)) { | 		if false { | TestDeliver
+deliver-repeats-a-refusal | deliver.go | 		if ctx.Err() != nil || Final(err) { | 		if ctx.Err() != nil { | TestDeliver
+deliver-receipt-unread | deliver.go | 		return Delivered{}, receiptError{err} | 		_ = receiptError{err} | TestDeliver
+# the look: an inbox says what it takes before any file is offered
+look-refusal-unread | look.go | 	if a.Refused != "" || a.Message != "" { | 	if false { | TestLook
+look-older-is-a-cut | look.go | 		return About{}, ErrNoLook | 		return About{}, err | TestLook
+look-cut-is-older | look.go | 	if n, err := io.ReadFull(rw, b); n == 0 && err == io.EOF { //nolint:errorlint // the bare value: a clean end, not a cut | 	if n, err := io.ReadFull(rw, b); err != nil && n >= 0 { | TestLook
+look-any-length | look.go | 	if string(b[:len(LookHello)]) != LookHello || n > maxAbout { | 	if string(b[:len(LookHello)]) != LookHello { | TestLook
+look-name-raw | look.go | 	a.From = xfer.Readable(a.From) | 	_ = xfer.Readable | TestLook
+look-with-a-link | wire.go | 	if (t.Look || t.Share) && (t.Link || t.Code) { | 	if false { | TestTransferLook
+cp-unread-is-asked-again | push.go | 	return errors.Is(err, xfer.ErrChanged) || errors.Is(err, xfer.ErrUnread) | 	return errors.Is(err, xfer.ErrChanged) | TestCpEndsWhenItsFilesCannotBeRead
+# the ask for a share
+share-is-a-look | wire.go | 	} else if t.Look && t.Sessions&onceBit != 0 { | 	} else if false { | TestTransferShare
+share-size-dropped | look.go | 	binary.BigEndian.PutUint64(t.Run[:], uint64(max(left, 0))) // #nosec G115 -- not negative | 	_ = binary.BigEndian | TestTransferShare
+share-size-overflows | wire.go | 	return int64(min(binary.BigEndian.Uint64(t.Run[:]), math.MaxInt64)) // #nosec G115 -- bounded | 	return int64(binary.BigEndian.Uint64(t.Run[:])) + 0*math.MaxInt8 | TestTransferShare
+# a paired device's own address
+back-is-a-look | wire.go | 		t.Look, t.Code, t.Back = false, false, true | 		_ = t.Back | TestTransferBack
+back-unbounded | look.go | 	if n > maxAbout { | 	if n > maxAbout && false { | TestReadBackTooLong
+# A session for files kept for a phone.
+buffer-as-send | wire.go | 		return Transfer{Sessions: n, Buffer: Buffer(what)}, ErrBuffer // #nosec G115 -- an index of bufferBits | 		return Transfer{Sessions: n}, nil | TestTransferBuffer
+buffer-known-count | wire.go | 	putBits   = onceBit | 	putBits   = 0 | TestAServiceFromBeforeRefusesABuffer
+buffer-old-unsaid | buffer.go | 		return ErrNoBuffer | 		return nil | TestAServiceFromBeforeRefusesABuffer
+# A service that asks for all of it after each Part is sent it for ever.
+cp-part-without-end | push.go | 				if parts += r.Sent; parts > 2*all { | 				if parts += r.Sent; parts > 2*all && parts < 0 { | TestCpEndsAPartWithoutEnd
+# A service that takes the offer and does nothing with it.
+want-for-ever | push.go | 			return nil, sent, errQuiet | 			quiet.Reset(limit) | TestAServiceThatAsksForNothingIsLeft

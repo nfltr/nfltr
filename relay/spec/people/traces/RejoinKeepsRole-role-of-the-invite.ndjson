@@ -1,0 +1,6 @@
+{"ev":"invite","o":"o-aaaaaaaaaaaaaaaaaaaaaaaaaa","by":"","ar":"owner","u":"dan@x","r":"admin","id":"i1","exp":1000,"t":10}
+{"ev":"join","o":"o-aaaaaaaaaaaaaaaaaaaaaaaaaa","u":"dan@x","r":"admin","id":"i1","n":"send-1","a":"send","x":900,"t":11}
+{"ev":"revoke","o":"o-aaaaaaaaaaaaaaaaaaaaaaaaaa","n":"send-1","a":"","t":12}
+{"ev":"invite","o":"o-aaaaaaaaaaaaaaaaaaaaaaaaaa","by":"","ar":"owner","u":"dan@x","r":"admin","id":"i2","exp":1000,"t":13}
+{"ev":"role","o":"o-aaaaaaaaaaaaaaaaaaaaaaaaaa","by":"","ar":"owner","u":"dan@x","r":"member","t":14}
+{"ev":"join","o":"o-aaaaaaaaaaaaaaaaaaaaaaaaaa","u":"dan@x","r":"admin","id":"i2","n":"send-2","a":"send","x":900,"t":15}

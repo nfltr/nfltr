@@ -1,0 +1,7 @@
+# Planted bugs of the one-process-per-agent lock (MUTANTS_PKG=
+# cmd/nfltr/internal/agenthold scripts/orgpki-mutants.sh, make
+# test-orgpki-mutants), in the format of catcli's testdata/mutants.txt
+# (relay-core spec/Takeover.tla mutant no-lock:
+# up, serve and http hold it).
+no-lock | hold.go | 	case !replace: | 	case false: | TestHoldRefusesASecondHolder
+every-holder-the-inbox | hold.go | 	return holder, strings.HasSuffix(holder, inboxNote), true | 	return holder, true, true | TestHolderTellsTheInboxFromAnotherProcess

@@ -1,0 +1,63 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: nfltr }
+data:
+  nfltr.yaml: |
+    agent: cluster # this machine's name: nfltr machines add cluster
+    services:
+      web: { tcp: 80, forward: "web.default.svc.cluster.local:80", e2ee: true }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: nfltr }
+spec:
+  serviceName: nfltr
+  replicas: 1 # one pod is one machine: never more
+  selector: { matchLabels: { app: nfltr } }
+  template:
+    metadata: { labels: { app: nfltr } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch # nfltr refuses a key its group can read
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        - name: join # joins once; with the Secret deleted it changes nothing
+          image: &image ghcr.io/nfltr/nfltr@sha256:c87b195027cb270b74f16fba285f4b133b1a6d9264e29b47e079c48c8660d9a6
+          args: [join, --code-file, /join/code]
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources: &small
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: join, mountPath: /join, readOnly: true }
+      containers:
+        - name: nfltr
+          image: *image
+          args: [up, -c, /config/nfltr.yaml]
+          securityContext: *locked
+          resources: *small
+          readinessProbe: # the relay answers and accepts this machine
+            exec: { command: [nfltr, status, --quiet] }
+            periodSeconds: 30
+            timeoutSeconds: 10
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: config, mountPath: /config, readOnly: true }
+      volumes:
+        - { name: config, configMap: { name: nfltr } }
+        - { name: join, secret: { secretName: nfltr-join, optional: true, defaultMode: 0440 } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 100Mi } }

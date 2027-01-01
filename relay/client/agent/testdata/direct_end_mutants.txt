@@ -1,0 +1,63 @@
+# Planted bugs of a direct-path session's end at the agent
+# (scripts/go-mutants.sh client/agent/testdata/direct_end_mutants.txt, make
+# test-go-mutants, in make ci): each line "<mutant> | <file> | <exact line
+# text> | <replacement> | <test>". Model: link spec/DirectPath.tla (a
+# server answers a re-attach: RLeftAnswer after its clean end, ABORT once
+# gone); both mutants are past bugs (a
+# client's Close waited 30 s).
+forget-at-done | direct_server.go | 		s.ended.Store(true) | 		d.mu.Lock(); delete(d.sessions, s); d.mu.Unlock(); s.ended.Store(true) | TestDirectEndedSessionStaysFindable
+reset-not-refuse | direct_server.go | 		pathswitch.Refuse(o) | 		_ = o.Epoch | TestDirectReattachOfForgottenSessionEndsIt
+# What a client believes of an agent that refuses a re-attach, and when an
+# agent refuses at all (relay spec/proverif direct_once.pv 37-40,
+# relaycore spec/Takeover.tla OnlyTheHolder).
+refusal-not-taken | direct_client.go | 			if t.refused != nil && err == io.ErrUnexpectedEOF && len(p) >= n && refusal(got[:n]) { | 			if false && t.refused != nil && err == io.ErrUnexpectedEOF && len(p) >= n && refusal(got[:n]) { | TestDirectRestartedAgentEndsTheSession
+refusal-of-a-cut | direct_client.go | 			if t.refused != nil && err == io.ErrUnexpectedEOF && len(p) >= n && refusal(got[:n]) { | 			if t.refused != nil && len(p) >= n && refusal(got[:n]) { | TestDirectOnceModelBindings
+refused-while-set-up | direct_server.go | 	if sess == nil && !sure { | 	if false && sess == nil && !sure { | TestDirectReattachWhileTheSessionIsSetUp
+refusal-lost-with-its-stream | direct_client.go | 	s.gone = !s.heard.Load() | 	_ = s.gone | TestDirectRefusalOfAReplacedStream
+refusal-waits-out-its-second | direct_client.go | 	for second := time.After(time.Second - time.Since(last)); second != nil && !s.isGone(); { | 	for second := time.After(time.Second - time.Since(last)); second != nil; { | TestDirectRefusalOfAReplacedStream
+refusal-in-its-second-unseen | direct_client.go | 		case <-s.refused: | 		case <-(chan struct{})(nil): | TestDirectRefusalOfAReplacedStream
+refusal-over-an-answer | direct_client.go | 	s.gone = s.gone && !s.heard.Load() | 	_ = s.gone | TestDirectRefusalOfAReplacedStream
+# What it does with the relay's word that the session's process is gone, and a
+# draining process's way back into reach (relaycore spec/Takeover.tla
+# gone-final, gone-stalls, redial-takes-name).
+gone-final | direct_client.go | 		} else if time.Since(gone) >= holderGrace { | 		} else { | TestRelaySaysTheHolderIsGone
+gone-stalls | direct_client.go | 		} else if time.Since(gone) >= holderGrace { | 		} else if false { | TestRelaySaysTheHolderIsGone
+gone-as-forgotten | direct_client.go | 			s.endedBy(ErrHolderGone) | 			s.endedBy(ErrSessionForgotten) | TestRelaySaysTheHolderIsGone
+holder-unnamed | direct_client.go | 	ctx = relaydial.WithInstance(ctx, s.first.told.instance()) | 	_ = relaydial.WithInstance | TestRelaySaysTheHolderIsGone
+replaced-dials-by-name | hold.go | 	if r := h.replaced.Load(); r != nil { | 	if r := h.replaced.Load(); false && r != nil { | TestDrainingProcessStaysInReach
+held-out-of-reach | hold.go | 	for n := 1; h.ds.holds() && ctx.Err() == nil; n++ { | 	for n := 1; false && h.ds.holds() && ctx.Err() == nil; n++ { | TestDrainingProcessStaysInReach
+# What a share's session starts with (direct_nf1.go, DirectClient.StartUntold;
+# make smoke-test-share-skew): the instance told on it breaks a transfer with
+# an app of another version, on the agent's side, for a share and for an
+# address served with no account, or on the client's.
+share-told | direct_nf1.go | 		if !p.share { | 		if true { | TestShareSessionTellsNoInstance
+anon-told | direct_nf1.go | 	relayed := pathStream{Conn: tc, end: &streamEnd{}} // no instance told: nothing re-attaches the session | 	relayed := pathStream{Conn: tc, end: &streamEnd{}, first: d.tellInstance()}; _ = relayed.first.send(tc) | TestShareSessionTellsNoInstance
+share-waits-for-it | direct_client.go | 	if told { | 	if true || told { | TestShareSessionMovesAndFallsBack
+# An organisation session tells its instance only under the name that says so
+# (service_alpn.go): an end of the release before goes on working.
+told-to-an-old-client | org.go | 	if tellsInstance(tc.ConnectionState()) { | 	if true { | TestOrgSessionTellsByItsName
+awaited-from-an-old-agent | service_alpn.go | 	return strings.HasSuffix(p, InstanceALPNSuffix) | 	return true | TestOrgSessionTellsByItsName
+told-to-none | service_alpn.go | 	return strings.HasSuffix(p, InstanceALPNSuffix) | 	return false | TestOrgSessionTellsByItsName
+instance-name-last | service_alpn.go | 		return []string{told + orggossip.GossipALPNSuffix, told, proto + orggossip.GossipALPNSuffix, proto} | 		return []string{proto + orggossip.GossipALPNSuffix + InstanceALPNSuffix, told, proto + orggossip.GossipALPNSuffix, proto} | TestOrgSessionHeadExchange
+# An agent that dials again says so (connect.go; relay-core spec/Takeover.tla
+# Reconnect).
+reconnect-unsaid | connect.go | 		a.taken = true | 		_ = a.taken | TestReconnectNamesItsProcess
+replaced-at-a-move-stops | connect.go | 				if connend.FatalClass(err) != connend.NotFatal && !connend.IsSessionReplaced(err) { | 				if connend.FatalClass(err) != connend.NotFatal { | TestReconnectNamesItsProcess
+replaced-when-let-go-waits | connect.go | 				if connend.IsSessionReplaced(err) && mv.letGo.Load() { | 				if false && connend.IsSessionReplaced(err) && mv.letGo.Load() { | TestReplacedWhenLetGoStopsAtOnce
+# A session on a grant or on access passed on (directServer.admits): its
+# machine's direct path stands on the session, by its key, while it runs and
+# is admitted. lent-refuses-only is spec/passon/mutants.txt's refuses-only.
+lent-rule-only | direct_server.go | 	if err == nil || len(cs.PeerCertificates) == 0 { | 	if err == nil || len(cs.PeerCertificates) < 2 { | TestLentSessionGoesDirect
+lent-any-key | direct_server.go | 			if s.client == nil || !bytes.Equal(s.client.certs[0].RawSubjectPublicKeyInfo, key) { | 			if s.client == nil || bytes.Equal(key, nil) { | TestLentSessionGoesDirect
+lent-any-service | direct_server.go | 			if !slices.ContainsFunc(s.client.services, func(n string) bool { return slices.Contains(services, n) }) { | 			if len(s.client.services) == 0 { | TestLentSessionGoesDirect
+lent-unchecked | direct_server.go | 			if u, cerr := c.org.CheckClient(c.certs, c.services, now); cerr == nil && u.After(best) { | 			if u, cerr := c.org.CheckClient(c.certs, c.services, now); cerr == nil || u.IsZero() { u = now.Add(time.Hour) | TestLentSessionsEndEndsItsDirectConnection
+lent-ended-counts | direct_server.go | 			if reattach || !s.ended.Load() { | 			if reattach || !s.ended.Load() || key != nil { | TestLentSessionGoesDirect
+lent-end-unanswered | direct_server.go | 			if reattach || !s.ended.Load() { | 			if !s.ended.Load() && (reattach || key != nil) { | TestLentSessionGoesDirect
+lent-first-end-cuts | direct_server.go | 		go holdAdmission(until, changed, d.org.Changed, check, hold, q.Context().Done()) | 		go holdAdmission(until, changed, d.org.Changed, check, func(string) { go d.closeAfterSessions(q, name) }, q.Context().Done()) | TestLentSessionsShareADirectConnection
+lent-no-wait | direct_server.go | 		if wait && d.pending > 0 { | 		if wait && d.pending < 0 { | TestLentControlWaitsForItsSession
+lent-refuses-only | org.go | 			func(now time.Time) (time.Time, error) { return p.org.CheckClient(adm.certs, p.services, now) }, | 			func(now time.Time) (time.Time, error) { return adm.until, nil }, | TestLentSessionsEndEndsItsDirectConnection
+# The mark of a session on access passed on (passALPNSuffix).
+mark-unknown | org.go | 		protos = append(append(protos, sessionProtos(p, g)...), sessionProtos(PassALPN(p), g)...) | 		protos = append(protos, sessionProtos(p, g)...) | TestPassedOnMark
+vendor-mark-unknown | org.go | 		protos = append(protos, sessionProtos(VendorPassALPN(p), g)...) | 		_ = p | TestPassedOnMark
+mark-in-the-service | service_alpn.go | 	return strings.TrimSuffix(strings.TrimSuffix(proto, passALPNSuffix), vendorPassALPNSuffix) | 	return strings.TrimSuffix(proto, vendorPassALPNSuffix) | TestPassedOnMark
+vendor-mark-in-the-service | service_alpn.go | 	return strings.TrimSuffix(strings.TrimSuffix(proto, passALPNSuffix), vendorPassALPNSuffix) | 	return strings.TrimSuffix(proto, passALPNSuffix) | TestPassedOnMark

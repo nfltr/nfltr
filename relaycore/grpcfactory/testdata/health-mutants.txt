@@ -1,0 +1,9 @@
+# the health check's own limits, each taken away (scripts/go-mutants.sh)
+health-server-size | health.go | 	if n > healthMaxMessage { | 	if n > 8<<20 { | TestHealthRefusesALargeMessage
+health-no-stream-limit | health.go | 	if h.open[conn] >= healthMaxStreams { | 	if false && h.open[conn] >= healthMaxStreams { | TestHealthBoundsUnfinishedChecks
+health-never-left | health.go | 	if h.open[conn]--; h.open[conn] <= 0 { | 	if h.open[conn] <= 0 { | TestHealthBoundsUnfinishedChecks
+health-no-deadline | health.go | 	timeout := time.NewTimer(healthReadTimeout) | 	timeout := time.NewTimer(1000 * healthReadTimeout) | TestHealthBoundsUnfinishedChecks
+health-unary | grpc_server.go | 	registerHealth(grpcServer) | 	healthpb.RegisterHealthServer(grpcServer, health.NewServer()) | TestHealthServesCheckOnly
+health-unary | grpc_server.go | 	"google.golang.org/grpc/keepalive" | 	"google.golang.org/grpc/keepalive"; "google.golang.org/grpc/health"; healthpb "google.golang.org/grpc/health/grpc_health_v1" | TestHealthServesCheckOnly
+health-watch-held | grpc_server.go | 	registerHealth(grpcServer) | 	healthpb.RegisterHealthServer(grpcServer, health.NewServer()) | TestHealthHoldsNoStreamOpen
+health-watch-held | grpc_server.go | 	"google.golang.org/grpc/keepalive" | 	"google.golang.org/grpc/keepalive"; "google.golang.org/grpc/health"; healthpb "google.golang.org/grpc/health/grpc_health_v1" | TestHealthHoldsNoStreamOpen

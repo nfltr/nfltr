@@ -1,0 +1,21 @@
+[
+  {"name": "empty", "kind": "encode", "tokens": [], "hex": ""},
+  {"name": "plus-pass", "kind": "encode", "tokens": [{"type": 32769, "hex": "0102"}], "hex": "800100020102"},
+  {"name": "sorted-by-type", "kind": "encode", "tokens": [{"type": 32769, "hex": "bbcc"}, {"type": 5, "hex": "aa"}], "hex": "00050001aa80010002bbcc"},
+  {"name": "at-max-set", "kind": "encode", "tokens": [{"type": 32767, "zeros": 16380}], "hex": "7fff3ffc", "zeros": 16380},
+  {"name": "over-max-set", "kind": "encode", "tokens": [{"type": 32767, "zeros": 16381}], "error": "too_large"},
+  {"name": "empty-token", "kind": "encode", "tokens": [{"type": 32769, "hex": ""}], "error": "malformed"},
+  {"name": "type-twice", "kind": "encode", "tokens": [{"type": 32769, "hex": "aa"}, {"type": 32769, "hex": "bb"}], "error": "malformed"},
+
+  {"name": "none", "kind": "decode", "known": [32769], "hex": "", "tokens": []},
+  {"name": "plus-pass", "kind": "decode", "known": [32769], "hex": "800100020102", "tokens": [{"type": 32769, "hex": "0102"}]},
+  {"name": "unknown-optional-skipped", "kind": "decode", "known": [32769], "hex": "00050001aa80010002bbcc", "tokens": [{"type": 32769, "hex": "bbcc"}]},
+  {"name": "unknown-critical-refused", "kind": "decode", "known": [32769], "hex": "80010001aa80020001ff", "error": "unknown_critical"},
+  {"name": "at-max-set", "kind": "decode", "known": [32769], "hex": "7fff3ffc", "zeros": 16380, "tokens": []},
+  {"name": "over-max-set", "kind": "decode", "known": [32769], "hex": "7fff3ffd", "zeros": 16381, "error": "too_large"},
+  {"name": "cut-header", "kind": "decode", "known": [32769], "hex": "8001", "error": "malformed"},
+  {"name": "cut-token", "kind": "decode", "known": [32769], "hex": "800100030102", "error": "malformed"},
+  {"name": "empty-token", "kind": "decode", "known": [32769], "hex": "80010000", "error": "malformed"},
+  {"name": "type-twice", "kind": "decode", "known": [32769], "hex": "80010001aa80010001bb", "error": "malformed"},
+  {"name": "out-of-order", "kind": "decode", "known": [32769], "hex": "80010001aa00050001bb", "error": "malformed"}
+]

@@ -1,0 +1,37 @@
+# Planted bugs of the agent's return to a restarted relay
+# (scripts/go-mutants.sh client/agent/testdata/fleet_return_mutants.txt,
+# make test-go-mutants, in make ci): each line "<mutant> | <file> | <exact
+# line text> | <replacement> | <test>". A fleet's agents reach a restarted
+# relay together; one that cannot answer them all at once is reached again
+# by dials spread over a time that doubles (relay_dials.go).
+# no-jitter: every agent waits the whole time, so they dial together again.
+# no-growth: the time stays 10 s, in which a relay that finishes 20
+# handshakes a second gets 1,000 agents at five times that.
+# dial-not-paced: the gRPC connection dials again itself, within a second.
+# stall-not-counted: an unanswered connection is redialled as a refused one.
+# let-go-cut: an agent gives up the connection it waits on at a move's time.
+# cut-is-a-stall: a connection the relay ends at once (a refused
+# certificate) costs the wait of one left unanswered.
+# silence-is-busy: a connection swallowed by the network costs the wait of
+# a busy relay, so a network that is back is left unused.
+# first-word-is-busy: so does the relay's first word after a silence.
+# back-every-time: a redial at once after each silence, not one an outage.
+# patience-past-keepalive: the keepalive's end of a silent connection reads
+# as the relay's.
+no-jitter | relay_dials.go | 	return rand.N(ceiling + 1) // #nosec G404 -- spreads a fleet's dials; no secret | 	return ceiling + 0*rand.N(ceiling+1) // #nosec G404 -- spreads a fleet's dials; no secret | TestFleetReturnsAfterARelayRestart
+no-growth | relay_dials.go | 	ceiling := min(stallBackoff<<min(stalls-1, 8), stallBackoffMax) | 	ceiling := min(stallBackoff<<min(stalls-stalls, 8), stallBackoffMax) | TestFleetReturnsAfterARelayRestart
+dial-not-paced | relay_dials.go | 	if c, ok := d.made[addr]; ok { | 	if c, ok := d.made[addr]; ok && false { | TestFleetReturnsAfterARelayRestart
+stall-not-counted | connect.go | 			if wait, busy = a.pace.ended(ends, wait); busy { | 			if _, busy = a.pace.ended(ends, wait); busy { | TestFleetReturnsAfterARelayRestart
+let-go-cut | move.go | 			if !letGo { | 			if !letGo || true { | TestFleetReturnsAfterARelayRestart
+cut-is-a-stall | relay_dials.go | 	stallAfter      = 5 * time.Second | 	stallAfter      = 0 * time.Second | TestConnectionCutAtOnceIsNoStall
+silence-is-busy | relay_dials.go | 	case e.silent: | 	case e.silent && false: | TestNetworkBackIsUsedAtOnce
+first-word-is-busy | relay_dials.go | 	case !p.late && (p.silent || e.waited >= stallLate): | 	case !p.late && p.silent && !p.silent: | TestNetworkBackIsUsedAtOnce
+back-every-time | relay_dials.go | 		p.late, p.silent = true, false | 		p.late, p.silent = false, false | TestRedialPace
+patience-past-keepalive | relay_dials.go | 	patienceSpread = 20 * time.Second | 	patienceSpread = 60 * time.Second | TestRedialPace
+change-waits-for-dial | connect.go | 			case <-a.netChanged: | 			case <-(chan struct{})(nil): | TestNetworkChangeRedialsAtOnce
+change-restarts-every-dial | connect.go | 	for again := false; ; again = true { | 	for again := false; ; again = false { | TestNetworkThatKeepsChanging
+# The first connection cut before the relay accepted it ends the agent, a
+# refusal is asked again, or the tries have no end.
+first-cut-ends-it | connect.go | 		if !errors.Is(err, errUnaccepted) || status.Code(err) != codes.Unavailable || a.cfg.Retries > 0 && n >= a.cfg.Retries { | 		if n > 0 { | TestFirstConnectionIsTriedAgain
+first-refusal-retried | connect.go | 		if !errors.Is(err, errUnaccepted) || status.Code(err) != codes.Unavailable || a.cfg.Retries > 0 && n >= a.cfg.Retries { | 		if !errors.Is(err, errUnaccepted) || a.cfg.Retries > 0 && n >= a.cfg.Retries { | TestFirstConnectionIsTriedAgain
+first-tries-unbounded | connect.go | 		if !errors.Is(err, errUnaccepted) || status.Code(err) != codes.Unavailable || a.cfg.Retries > 0 && n >= a.cfg.Retries { | 		if !errors.Is(err, errUnaccepted) || status.Code(err) != codes.Unavailable || n > 50 { | TestFirstConnectionIsTriedAgain

@@ -1,0 +1,18 @@
+{{template "head" .}}
+<body>
+<nfltr-header></nfltr-header>
+<div class="page-layout">
+  <nfltr-sidebar type="docs-ref"></nfltr-sidebar>
+  <main id="main" class="content">
+    <div class="breadcrumb"><a href="/">NFLTR</a><span>›</span><a href="/docs/">Docs</a><span>›</span>{{.Section}}</div>
+    <h1 class="page-title">{{.Title}}</h1>
+{{- with .Lead}}
+    <p class="page-desc">{{.}}</p>
+{{- end}}
+
+{{.Body}}  </main>
+</div>
+<nfltr-footer></nfltr-footer>
+{{range .Scripts}}<script src="{{.}}"></script>
+{{end}}</body>
+</html>

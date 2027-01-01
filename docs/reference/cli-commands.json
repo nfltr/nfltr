@@ -1,0 +1,1508 @@
+{
+  "commands": [
+    {
+      "command": "access",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "access allow",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "outside"
+        },
+        {
+          "name": "pass-on"
+        },
+        {
+          "name": "wait",
+          "default": "2m0s"
+        }
+      ]
+    },
+    {
+      "command": "access approve",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "vendor-name"
+        },
+        {
+          "name": "wait",
+          "default": "2m0s"
+        },
+        {
+          "name": "yes"
+        }
+      ]
+    },
+    {
+      "command": "access approvers",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "enrol"
+        },
+        {
+          "name": "lost"
+        },
+        {
+          "name": "origin"
+        },
+        {
+          "name": "remove-key"
+        },
+        {
+          "name": "replaced"
+        },
+        {
+          "name": "scope"
+        },
+        {
+          "name": "wait",
+          "default": "2m0s"
+        },
+        {
+          "name": "yes"
+        }
+      ]
+    },
+    {
+      "command": "access deny",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "wait",
+          "default": "2m0s"
+        }
+      ]
+    },
+    {
+      "command": "access grants",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "json"
+        }
+      ]
+    },
+    {
+      "command": "access invite",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "approver"
+        },
+        {
+          "name": "for",
+          "default": "24h0m0s"
+        },
+        {
+          "name": "wait",
+          "default": "2m0s"
+        }
+      ]
+    },
+    {
+      "command": "access key",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "access list",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "json"
+        }
+      ]
+    },
+    {
+      "command": "access log",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "json"
+        },
+        {
+          "name": "machine"
+        },
+        {
+          "name": "person"
+        },
+        {
+          "name": "service"
+        },
+        {
+          "name": "since"
+        },
+        {
+          "name": "until"
+        }
+      ]
+    },
+    {
+      "command": "access pass",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "code"
+        },
+        {
+          "name": "for",
+          "default": "2h, or less when your own access ends before; at most 168h, for a command 24h"
+        },
+        {
+          "name": "more"
+        },
+        {
+          "name": "name"
+        },
+        {
+          "name": "org"
+        },
+        {
+          "name": "until"
+        },
+        {
+          "name": "wait",
+          "default": "2m0s"
+        }
+      ]
+    },
+    {
+      "command": "access remove",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "wait",
+          "default": "2m0s"
+        },
+        {
+          "name": "yes"
+        }
+      ]
+    },
+    {
+      "command": "access request",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "for",
+          "default": "1h0m0s"
+        },
+        {
+          "name": "group"
+        },
+        {
+          "name": "org"
+        },
+        {
+          "name": "qr"
+        },
+        {
+          "name": "reason"
+        },
+        {
+          "name": "wait",
+          "default": "2m0s"
+        }
+      ]
+    },
+    {
+      "command": "access revoke",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "wait",
+          "default": "2m0s"
+        }
+      ]
+    },
+    {
+      "command": "access take",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "completion",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "completion bash",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "completion zsh",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "cp",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "address"
+        },
+        {
+          "name": "address-file"
+        },
+        {
+          "name": "cert-sha256"
+        },
+        {
+          "name": "code"
+        },
+        {
+          "name": "direct"
+        },
+        {
+          "name": "exit-with-parent"
+        },
+        {
+          "name": "link"
+        },
+        {
+          "name": "once"
+        },
+        {
+          "name": "open-timeout",
+          "default": "10s"
+        },
+        {
+          "name": "org"
+        },
+        {
+          "name": "plain"
+        },
+        {
+          "name": "server",
+          "default": "$NFLTR_SERVER, else nfltr.xyz:443"
+        },
+        {
+          "name": "tls",
+          "default": "true"
+        },
+        {
+          "name": "tls-cert"
+        },
+        {
+          "name": "tls-key"
+        },
+        {
+          "name": "token-file"
+        }
+      ]
+    },
+    {
+      "command": "daemon",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "daemon install",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "c"
+        },
+        {
+          "name": "system"
+        }
+      ]
+    },
+    {
+      "command": "daemon status",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "system"
+        }
+      ]
+    },
+    {
+      "command": "daemon uninstall",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "system"
+        }
+      ]
+    },
+    {
+      "command": "docs",
+      "audience": "hidden",
+      "flags_listed": false
+    },
+    {
+      "command": "docs generate",
+      "audience": "hidden",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "all"
+        },
+        {
+          "name": "check"
+        },
+        {
+          "name": "json"
+        },
+        {
+          "name": "output"
+        },
+        {
+          "name": "write"
+        }
+      ]
+    },
+    {
+      "command": "exec-guard",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "forward",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "address-file"
+        },
+        {
+          "name": "allow-sources"
+        },
+        {
+          "name": "cert-sha256"
+        },
+        {
+          "name": "direct"
+        },
+        {
+          "name": "exit-with-parent"
+        },
+        {
+          "name": "listen"
+        },
+        {
+          "name": "log-format",
+          "default": "text"
+        },
+        {
+          "name": "max-datagram"
+        },
+        {
+          "name": "open-timeout",
+          "default": "10s"
+        },
+        {
+          "name": "org"
+        },
+        {
+          "name": "plain"
+        },
+        {
+          "name": "server",
+          "default": "$NFLTR_SERVER, else nfltr.xyz:443"
+        },
+        {
+          "name": "status"
+        },
+        {
+          "name": "tls",
+          "default": "true"
+        },
+        {
+          "name": "tls-cert"
+        },
+        {
+          "name": "tls-key"
+        },
+        {
+          "name": "token-file"
+        },
+        {
+          "name": "udp"
+        },
+        {
+          "name": "udp-idle",
+          "default": "60s"
+        },
+        {
+          "name": "udp-max-flows"
+        },
+        {
+          "name": "udp-queue"
+        }
+      ]
+    },
+    {
+      "command": "help",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "http",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "acme-domain"
+        },
+        {
+          "name": "agent",
+          "default": "this machine's name, then -http"
+        },
+        {
+          "name": "allow-path"
+        },
+        {
+          "name": "basic-auth",
+          "default": "$NFLTR_BASIC_AUTH"
+        },
+        {
+          "name": "dotfiles"
+        },
+        {
+          "name": "duration"
+        },
+        {
+          "name": "e2ee",
+          "default": "true"
+        },
+        {
+          "name": "e2ee-cert"
+        },
+        {
+          "name": "e2ee-key"
+        },
+        {
+          "name": "health-addr",
+          "default": "127.0.0.1:0"
+        },
+        {
+          "name": "host-header",
+          "default": "preserve"
+        },
+        {
+          "name": "http-addr"
+        },
+        {
+          "name": "insecure-skip-verify"
+        },
+        {
+          "name": "intercept"
+        },
+        {
+          "name": "keepalive"
+        },
+        {
+          "name": "labels"
+        },
+        {
+          "name": "mode"
+        },
+        {
+          "name": "no-share"
+        },
+        {
+          "name": "record"
+        },
+        {
+          "name": "record-file"
+        },
+        {
+          "name": "replace"
+        },
+        {
+          "name": "retries",
+          "default": "12"
+        },
+        {
+          "name": "retry-wait",
+          "default": "5"
+        },
+        {
+          "name": "route"
+        },
+        {
+          "name": "server",
+          "default": "$NFLTR_SERVER, else nfltr.xyz:443"
+        },
+        {
+          "name": "share",
+          "default": "true"
+        },
+        {
+          "name": "share-auth",
+          "default": "$NFLTR_SHARE_AUTH"
+        },
+        {
+          "name": "share-bearer"
+        },
+        {
+          "name": "share-header"
+        },
+        {
+          "name": "share-ip-allowlist"
+        },
+        {
+          "name": "share-login"
+        },
+        {
+          "name": "share-login-allow"
+        },
+        {
+          "name": "share-preset"
+        },
+        {
+          "name": "share-ttl"
+        },
+        {
+          "name": "timeout",
+          "default": "60"
+        },
+        {
+          "name": "tls",
+          "default": "true"
+        },
+        {
+          "name": "tls-ca"
+        },
+        {
+          "name": "tls-cert"
+        },
+        {
+          "name": "tls-key"
+        },
+        {
+          "name": "token-file"
+        },
+        {
+          "name": "transport"
+        },
+        {
+          "name": "verbose"
+        }
+      ]
+    },
+    {
+      "command": "inbox",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "json"
+        }
+      ]
+    },
+    {
+      "command": "inbox grants",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "json"
+        }
+      ]
+    },
+    {
+      "command": "inbox link",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "address"
+        },
+        {
+          "name": "days",
+          "default": "30"
+        },
+        {
+          "name": "max-transfer",
+          "default": "50 GiB"
+        },
+        {
+          "name": "relay-day",
+          "default": "4.0 GiB"
+        },
+        {
+          "name": "senders",
+          "default": "2"
+        },
+        {
+          "name": "space",
+          "default": "100 GiB"
+        }
+      ]
+    },
+    {
+      "command": "inbox off",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "inbox on",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "dir"
+        },
+        {
+          "name": "endpoint"
+        },
+        {
+          "name": "for-phones"
+        },
+        {
+          "name": "link-from"
+        },
+        {
+          "name": "links"
+        },
+        {
+          "name": "phone-days"
+        },
+        {
+          "name": "store"
+        }
+      ]
+    },
+    {
+      "command": "inbox pair",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "days",
+          "default": "365"
+        },
+        {
+          "name": "max-transfer",
+          "default": "50 GiB"
+        },
+        {
+          "name": "relay-day",
+          "default": "4.0 GiB"
+        },
+        {
+          "name": "senders",
+          "default": "2"
+        },
+        {
+          "name": "space",
+          "default": "100 GiB"
+        }
+      ]
+    },
+    {
+      "command": "inbox revoke",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "inbox send",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "join",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "code-file"
+        },
+        {
+          "name": "invite-file"
+        },
+        {
+          "name": "machine"
+        },
+        {
+          "name": "replace-org"
+        },
+        {
+          "name": "wait",
+          "default": "2m0s"
+        }
+      ]
+    },
+    {
+      "command": "login",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "cert-sha256"
+        },
+        {
+          "name": "code-file"
+        },
+        {
+          "name": "join"
+        },
+        {
+          "name": "json"
+        },
+        {
+          "name": "machine"
+        },
+        {
+          "name": "no-browser"
+        },
+        {
+          "name": "no-org"
+        },
+        {
+          "name": "oidc-token"
+        },
+        {
+          "name": "proxy-url"
+        },
+        {
+          "name": "relay"
+        },
+        {
+          "name": "replace"
+        },
+        {
+          "name": "timeout",
+          "default": "10m0s"
+        }
+      ]
+    },
+    {
+      "command": "logout",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "machines",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "machines add",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "machines cancel",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "machines codes",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "machines joined",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "machines list",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "machines move",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "machines rename",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "machines revoke",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "org",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "org apply",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "prune"
+        },
+        {
+          "name": "sign-in"
+        }
+      ]
+    },
+    {
+      "command": "org audit-sink",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "org diff",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "check"
+        }
+      ]
+    },
+    {
+      "command": "org export",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "org init",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "groups",
+          "default": "all"
+        },
+        {
+          "name": "json"
+        },
+        {
+          "name": "key-label",
+          "default": "org"
+        },
+        {
+          "name": "recovery-out",
+          "default": "~/nfltr-recovery/nfltr-recovery.key"
+        },
+        {
+          "name": "root"
+        }
+      ]
+    },
+    {
+      "command": "org issuer",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "org join",
+      "audience": "hidden",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "recovery",
+          "default": "$NFLTR_ORG_RECOVERY"
+        },
+        {
+          "name": "root",
+          "default": "$NFLTR_ORG_ROOT"
+        },
+        {
+          "name": "token-file"
+        },
+        {
+          "name": "wait",
+          "default": "2m0s"
+        }
+      ]
+    },
+    {
+      "command": "org move",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "org partner",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "yes"
+        }
+      ]
+    },
+    {
+      "command": "org recovery-key",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "keep"
+        },
+        {
+          "name": "recovery-out"
+        },
+        {
+          "name": "yes"
+        }
+      ]
+    },
+    {
+      "command": "org rotate",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "key-label"
+        },
+        {
+          "name": "recovery-key-file"
+        },
+        {
+          "name": "root"
+        },
+        {
+          "name": "yes"
+        }
+      ]
+    },
+    {
+      "command": "org sso",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "org status",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "json"
+        }
+      ]
+    },
+    {
+      "command": "org token",
+      "audience": "hidden",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "bundle"
+        },
+        {
+          "name": "group"
+        },
+        {
+          "name": "machine-id"
+        },
+        {
+          "name": "name"
+        },
+        {
+          "name": "rebind"
+        },
+        {
+          "name": "ttl",
+          "default": "1h0m0s"
+        }
+      ]
+    },
+    {
+      "command": "people",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "people invite",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "admin"
+        },
+        {
+          "name": "allow"
+        },
+        {
+          "name": "client-id"
+        },
+        {
+          "name": "group",
+          "default": "all"
+        },
+        {
+          "name": "out"
+        },
+        {
+          "name": "sign-in"
+        }
+      ]
+    },
+    {
+      "command": "people leave",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "yes"
+        }
+      ]
+    },
+    {
+      "command": "people limit",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "people list",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "json"
+        }
+      ]
+    },
+    {
+      "command": "people remove",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "people set",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "perf",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "address-file"
+        },
+        {
+          "name": "cert-sha256"
+        },
+        {
+          "name": "direct"
+        },
+        {
+          "name": "json"
+        },
+        {
+          "name": "open-timeout",
+          "default": "10s"
+        },
+        {
+          "name": "org"
+        },
+        {
+          "name": "parallel",
+          "default": "1"
+        },
+        {
+          "name": "plain"
+        },
+        {
+          "name": "rate",
+          "default": "50"
+        },
+        {
+          "name": "relayed"
+        },
+        {
+          "name": "server",
+          "default": "$NFLTR_SERVER, else nfltr.xyz:443"
+        },
+        {
+          "name": "size",
+          "default": "160"
+        },
+        {
+          "name": "time",
+          "default": "10s"
+        },
+        {
+          "name": "tls",
+          "default": "true"
+        },
+        {
+          "name": "udp"
+        }
+      ]
+    },
+    {
+      "command": "pipe",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "address-file"
+        },
+        {
+          "name": "cert-sha256"
+        },
+        {
+          "name": "direct"
+        },
+        {
+          "name": "exit-with-parent"
+        },
+        {
+          "name": "open-timeout",
+          "default": "10s"
+        },
+        {
+          "name": "org"
+        },
+        {
+          "name": "plain"
+        },
+        {
+          "name": "server",
+          "default": "$NFLTR_SERVER, else nfltr.xyz:443"
+        },
+        {
+          "name": "tls",
+          "default": "true"
+        },
+        {
+          "name": "tls-cert"
+        },
+        {
+          "name": "tls-key"
+        },
+        {
+          "name": "token-file"
+        },
+        {
+          "name": "udp"
+        }
+      ]
+    },
+    {
+      "command": "receive",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "relay"
+        },
+        {
+          "name": "relay-only"
+        },
+        {
+          "name": "to",
+          "default": "."
+        },
+        {
+          "name": "yes"
+        }
+      ]
+    },
+    {
+      "command": "send",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "qr"
+        },
+        {
+          "name": "relay"
+        },
+        {
+          "name": "relay-only"
+        }
+      ]
+    },
+    {
+      "command": "serve",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "address"
+        },
+        {
+          "name": "address-file"
+        },
+        {
+          "name": "agent",
+          "default": "this machine's name in its account, else one derived from the hostname"
+        },
+        {
+          "name": "authorized-keys",
+          "default": "~/.ssh/authorized_keys"
+        },
+        {
+          "name": "browser-direct"
+        },
+        {
+          "name": "browser-stun"
+        },
+        {
+          "name": "direct"
+        },
+        {
+          "name": "e2ee"
+        },
+        {
+          "name": "exec"
+        },
+        {
+          "name": "exit-with-parent"
+        },
+        {
+          "name": "forward"
+        },
+        {
+          "name": "max-sessions"
+        },
+        {
+          "name": "new-address"
+        },
+        {
+          "name": "once"
+        },
+        {
+          "name": "perf"
+        },
+        {
+          "name": "publish"
+        },
+        {
+          "name": "recv"
+        },
+        {
+          "name": "relay-cap"
+        },
+        {
+          "name": "replace"
+        },
+        {
+          "name": "server",
+          "default": "$NFLTR_SERVER, else nfltr.xyz:443"
+        },
+        {
+          "name": "session-timeout"
+        },
+        {
+          "name": "show-address"
+        },
+        {
+          "name": "ssh"
+        },
+        {
+          "name": "status"
+        },
+        {
+          "name": "tls",
+          "default": "true"
+        },
+        {
+          "name": "tls-cert"
+        },
+        {
+          "name": "tls-key"
+        },
+        {
+          "name": "token-file"
+        },
+        {
+          "name": "udp"
+        }
+      ]
+    },
+    {
+      "command": "services",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "json"
+        },
+        {
+          "name": "server",
+          "default": "$NFLTR_SERVER, else nfltr.xyz:443"
+        },
+        {
+          "name": "tls",
+          "default": "true"
+        },
+        {
+          "name": "watch"
+        }
+      ]
+    },
+    {
+      "command": "ssh",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "address-file"
+        },
+        {
+          "name": "cert-sha256"
+        },
+        {
+          "name": "direct"
+        },
+        {
+          "name": "exit-with-parent"
+        },
+        {
+          "name": "open-timeout",
+          "default": "10s"
+        },
+        {
+          "name": "org"
+        },
+        {
+          "name": "plain"
+        },
+        {
+          "name": "server",
+          "default": "$NFLTR_SERVER, else nfltr.xyz:443"
+        },
+        {
+          "name": "tls",
+          "default": "true"
+        },
+        {
+          "name": "tls-cert"
+        },
+        {
+          "name": "tls-key"
+        },
+        {
+          "name": "token-file"
+        }
+      ]
+    },
+    {
+      "command": "ssh add",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "address-file"
+        },
+        {
+          "name": "org"
+        }
+      ]
+    },
+    {
+      "command": "ssh ls",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "ssh rm",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "status",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "json"
+        },
+        {
+          "name": "quiet"
+        },
+        {
+          "name": "server",
+          "default": "$NFLTR_SERVER, else nfltr.xyz:443"
+        },
+        {
+          "name": "tls",
+          "default": "true"
+        }
+      ]
+    },
+    {
+      "command": "up",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "c",
+          "default": "nfltr.yaml"
+        },
+        {
+          "name": "config",
+          "default": "nfltr.yaml"
+        },
+        {
+          "name": "drain",
+          "default": "5s"
+        },
+        {
+          "name": "exit-with-parent"
+        },
+        {
+          "name": "http-addr"
+        },
+        {
+          "name": "log-format",
+          "default": "text"
+        },
+        {
+          "name": "open-timeout",
+          "default": "10s"
+        },
+        {
+          "name": "replace"
+        },
+        {
+          "name": "server",
+          "default": "$NFLTR_SERVER, else nfltr.xyz:443"
+        },
+        {
+          "name": "token-file"
+        }
+      ]
+    },
+    {
+      "command": "update",
+      "audience": "public",
+      "flags_listed": false
+    },
+    {
+      "command": "version",
+      "audience": "public",
+      "flags_listed": true,
+      "flags": [
+        {
+          "name": "json"
+        }
+      ]
+    }
+  ],
+  "plugins": [
+    "browser",
+    "relay"
+  ]
+}

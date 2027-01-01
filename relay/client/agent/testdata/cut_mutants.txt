@@ -1,0 +1,53 @@
+# Mutants of how a session's target ends when its session was cut (tcp.go).
+# Each line: <mutant> | <file> | <exact line> | <replacement> | <test that
+# must fail>. scripts/go-mutants.sh; make test-go-mutants.
+send-failure-ends-cleanly | tcp.go | 	cut := t.lost[q] || t.sessions[id] == q && !t.peerHalf[q] | 	cut := t.lost[q] | TestTCPTunnelSendFailureResetsTarget
+send-failure-is-a-fin | tcp.go | 				t.sendFailed(id, q, conn, written) | 				_ = written | TestTCPTunnelSendFailureResetsTCPTarget
+send-failure-cuts-an-ended-upload | tcp.go | 	cut := t.lost[q] || t.sessions[id] == q && !t.peerHalf[q] | 	cut := true | TestTCPTunnelEndedUploadIsWhole
+untaken-rest-ends-cleanly | tcp.go | 		cutTarget(conn) // it got a part | 		_ = conn.Close() | TestTCPTunnelEndedUploadIsWhole
+close-after-half-cuts-the-rest | tcp.go | 			go finishTarget(conn, written) | 			_ = conn.Close() | TestTCPTunnelEndedUploadIsWhole
+dropped-answer-reported | tcp.go | 		qc.cs.report(link.ErrReset) // what it just sent was not delivered | 		_ = qc | TestTCPTunnelSendFailureIsNotDelivered
+stall-ends-cleanly | tcp.go | 		abort(true) | 		abort(false) | TestTCPTunnelStalledTargetIsReset
+stall-while-dialling-ends-cleanly | tcp.go | 		t.lost[q] = true // a target still being dialled has no abort: its writer resets it | 		_ = t.lost | TestCutBeforeTheTargetIsReached
+abort-while-dialling-ends-cleanly | tcp.go | 		t.lost[q] = true // a target still being dialled: its writer resets it | 		_ = t.lost | TestCutBeforeTheTargetIsReached
+abort-waits-for-the-target | tcp.go | 	if (wasHalf || reset) && abort != nil { | 	if wasHalf && abort != nil { | TestAbortResetsAStuckTargetAtOnce
+cut-misses-a-half-closed-target | tcp.go | 					if reset { // else what it still takes is its writer's | 					if reset && false { | TestAbortResetsAStuckTargetAtOnce
+abort-keeps-the-bytes | tcp.go | 	if reset { | 	if reset && false { | TestAbortedSessionHoldsNoBytes
+raw-session-leaves-its-mark | tcp.go | 	defer t.unmark(q) | 	_ = t.unmark | TestCutBeforeTheTargetIsReached
+session-conn-leaves-its-mark | tcp_session_conn.go | 		c.t.unmark(c.q) | 		_ = c.t.unmark | TestRelayCannotLeaveAbortedSessionsInTheTunnel
+# Mutants of how an E2EE HTTP session's backend ends when the session was
+# cut (e2ee_cut.go, e2ee_session.go), and of a cut session's unix target
+# (queue_close.go).
+upgraded-cut-is-a-half-close | e2ee_session.go | 			short = in.err != nil || cut.cut.Load() // not the visitor's own end of its stream | 			short = in.err != nil && cut.cut.Load() | TestRelayCannotEndAnUpgradedE2EESessionCleanlyAtTheBackend
+cut-backend-conn-ends-cleanly | e2ee_cut.go | 	return h != nil && h.failed() | 	return h != nil && h.failed() && false | TestRelayCannotEndAnUpgradedE2EESessionCleanlyAtTheBackend
+unannounced-end-is-the-visitors | e2ee_cut.go | 		w.s.cut.Store(true) // an end, or a failure, nobody announced | 		_ = w.s.cut.Load() | TestRelayCannotEndAnUpgradedE2EESessionCleanlyAtTheBackend
+short-body-is-a-half-close | e2ee_session.go | 			short = errors.Is(err, errBodyShort) | 			short = false && errors.Is(err, errBodyShort) | TestRelayCannotEndARequestBodyCleanlyAtTheBackend
+short-body-unrecorded | e2ee_cut.go | 		h.short.Store(true) | 		h.short.Store(false) | TestVisitorsShortBodyResetsTheBackend
+every-end-is-a-cut | e2ee_session.go | 			short = in.err != nil || cut.cut.Load() // not the visitor's own end of its stream | 			short = in.err == nil || cut.cut.Load() | TestVisitorsOwnEndHalfClosesAnUpgradedBackend
+cut-session-keeps-a-pooled-conn | e2ee_cut.go | 		bc.owner.CompareAndSwap(h, nil) | 		_ = bc.owner.Load() | TestCutSessionResetsOnlyTheBackendConnItHolds
+cut-session-releases-its-conn | e2ee_cut.go | 	if bc := got.Load(); bc != nil && !h.failed() { | 	if bc := got.Load(); bc != nil { | TestCutSessionResetsOnlyTheBackendConnItHolds
+unix-cut-unreported | queue_close.go | 	reportUnreset(slog.Default(), target, err) | 	_ = slog.Default() | TestRelayCannotCutAUnixTargetsUploadUnreported
+deadline-is-a-cut | e2ee_cut.go | 	case err == nil || isTimeout(err): | 	case err == nil: | TestCutWatchTellsAnEndFromADeadline
+last-bytes-end-is-early | e2ee_cut.go | 	case err == io.EOF && n > 0: | 	case err == io.EOF && n < 0: | TestCutWatchTellsAnEndFromADeadline
+shared-h2-conn-is-held | e2ee_cut.go | 		if tc, ok := i.Conn.(*tls.Conn); ok && tc.ConnectionState().NegotiatedProtocol == "h2" { | 		if tc, ok := i.Conn.(*tls.Conn); ok && tc.ConnectionState().NegotiatedProtocol == "h3" { | TestCutSessionNeverHoldsAnHTTP2BackendConn
+short-body-is-an-event | e2ee_cut.go | func (h *held) failed() bool { return h.s.cut.Load() || h.short.Load() } | func (h *held) failed() bool { return h.s.cut.Load() } | TestShortBodyResetsItsBackendConnAndNoOthers
+whole-body-stays-short | e2ee_cut.go | 	if err == io.EOF || b.left == 0 { | 	if false { | TestShortBodyResetsItsBackendConnAndNoOthers
+# A stop cuts its open sessions before its drain: the wait keeps the bound
+# of a connection the agent moved off, on one that ended before the stop
+# (drain-keeps-bound) or on a live one (drain-capped, spec/AgentStop.tla).
+drain-keeps-bound | move.go | 		if bound.Stop() { | 		if bound != nil { | TestStopDrainsAsLongAsItSays
+drain-capped | connect.go | 						wctx, cancel := context.WithTimeout(tcpCtx, a.cfg.Drain) | 						wctx, cancel := context.WithTimeout(tcpCtx, min(a.cfg.Drain, moveTCPBound)) | TestStopDrainsAsLongAsItSays
+# A tunnel's TCP streams open before it is ready (Tunnel.Ready), or a stop
+# waits for it.
+ready-ignored | connect.go | 			if !tunnel.wait(readyCtx) { | 			if _, _ = tunnel, readyCtx; false { | TestTunnelReadyHoldsItsStreams
+ready-outlives-connection | connect.go | 		readyCtx, endReady := context.WithCancel(ctx) // ends with the stop or this cycle | 		readyCtx, endReady := ctx, func() {} | TestTunnelReadyHoldsItsStreams
+# The agent states no drain to its relay, or its stop does not say that the
+# relay ends its sessions sooner (relay-core spec/ReplacedDrain.tla
+# short-unsaid), counts from the stop, or takes an old relay's silence for a
+# promise.
+drain-unstated | connect.go | 		tcpStreamCtx = metadata.AppendToOutgoingContext(tcpStreamCtx, dataplane.DrainForPairs(a.cfg.Drain)...) | 		tcpStreamCtx = metadata.AppendToOutgoingContext(tcpStreamCtx, dataplane.DrainForPairs(0)...) | TestStopSaysWhenTheRelayCutsSooner
+short-drain-unsaid | move.go | 			if !taken.IsZero() { | 			if false { | TestStopSaysWhenTheRelayCutsSooner
+short-drain-unsaid-alone | connect.go | 						if a.cfg.Drain > 0 { | 						if false { | TestStopSaysWhenTheRelayCutsSooner
+short-drain-from-the-stop | move.go | 		left -= time.Since(taken) | 		left -= 0 * time.Since(taken) | TestStopSaysWhenTheRelayCutsSooner
+old-relay-trusted | move.go | 		keeps, why = dataplane.ReplacedWait, "this relay's version keeps them no longer, whatever the drain: update the relay" | 		keeps, why = drain+dataplane.ReplacedWait, "" | TestStopSaysWhenTheRelayCutsSooner
+relay-answer-unread | tcp.go | 		growth.keeps.Store(int64(dataplane.DrainFor(md.Get(dataplane.DrainForHeader)))) | 		growth.keeps.Store(0) | TestStopSaysWhenTheRelayCutsSooner

@@ -1,0 +1,42 @@
+# <mutant> <property> [cfg]: TLC with that Mutant must report <property>
+# violated (scripts/spec-crossgrant.sh mutants).
+issuer-grants CustomerOnly
+vendor-grants CustomerOnly
+approver-any-service CustomerOnly
+any-service NamedOnly
+vorg-unpinned NamedOnly
+who-unchecked NamedOnly
+issuer-leaf-admits LogOnly
+no-start-check InWindow
+no-end-check InWindow
+expiry-refuses-only InWindow
+expiry-refuses-only SessionsEnd CrossGrantLive.cfg
+vremove-ignored VRemoveBound
+vcp-no-lapse VRemoveBound
+vcrl-no-lapse VRemoveCrlBound
+revoke-refuses-only HeldCuts
+no-life-cap CRevokeBound
+flow-before-record Recorded
+record-fail-open Recorded
+direct-any-key DirectKeyOnly
+direct-no-cap CapOnly
+direct-revoke-ignored HeldCuts
+direct-crl-ignored CRevokeCrlBound
+close-at-cut RevokeTold
+cut-by-later-revoke CutKnown
+revoke-undelivered DirectRevokeBound
+open-no-expiry DirectExpiredNone
+direct-live-kept HeldCuts
+mailbox-unread MailRevokeBound
+revoke-sig-unchecked RevokeSigned
+revoke-lost-on-restart RevokeKept
+revoke-rechecked-on-restart RevokeKept CrossGrantRotate.cfg
+apply-before-write RevokeKept
+write-error-ignored RevokeKept
+unnamed-dropped RevokeKept CrossGrantLate.cfg
+# The serving machine before: a revoke sent directly did not end a grant the
+# issuer had carried, nor was its approver's mailbox read; news of the vendor
+# (a list, a removal) did not have the open sessions checked again.
+carried-revoke-ignored HeldCuts
+carried-mailbox-unread MailRevokeBound
+vendor-news-ignored HeldCuts

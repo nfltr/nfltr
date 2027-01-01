@@ -1,0 +1,50 @@
+# Planted bugs of the share session (MUTANTS_PKG=send/share
+# scripts/orgpki-mutants.sh, make test-orgpki-mutants).
+# Progress is what the other end took: a write that failed is none,
+# whatever it counts (a dead sender says its stall once, at 15 to 20 s).
+failed-write-is-progress | end.go | 	if err != nil { // failed: what it counts reached nobody | 	if err != nil && n < 0 { // failed: what it counts reached nobody | TestHandedFailedWriteIsNoProgress
+# A stopped device is told while its last bytes still come (ask.go).
+ask-untold | ask.go | 		p.told(PeerStalled) | 		_ = p.told | TestAskTellsAStoppedDevice
+# those bytes are no progress: they do not say that it is back
+old-bytes-are-life | pulse.go | 	if p.mute { | 	if false && p.mute { | TestAskTellsAStoppedDevice
+# its answer does
+answer-untold | ask.go | 		p.told(Moving) | 		_ = p.told | TestAskTellsAStoppedDevice
+# and it is progress while no byte comes: the last sessions open again
+answer-is-no-progress | ask.go | 							p.Note() // now, not at the next look: the bytes' bound may end before it | 							_ = p | TestAskAnsweredIsNoStall
+# an ask that the relay refused says nothing of the device
+refusal-is-silence | ask.go | 			if r.err != nil && r.reply.Load() == 0 && !r.at.Before(from) && (r.ended.Sub(r.at) < askFast || r.trip.Load() == 0) { | 			if false { | TestAskLeavesTheBytesRule
+# a slow line's answer is late, not missing
+ask-impatient | ask.go | 	askQuiet = 17 * time.Second | 	askQuiet = 8 * time.Second | TestAskWaitsForASlowAnswer
+ask-not-adaptive | ask.go | 			if now.Sub(first.at) >= max(askQuiet, askSlow*slices.Max(answers[:]), askTrips*trip) { | 			if now.Sub(first.at) >= max(askQuiet, 0*slices.Max(answers[:]), askTrips*trip) { | TestAskWaitsForASlowAnswer
+# This side's own line grew slow since the last answer, or no longer reaches the relay.
+ask-line-unheard | ask.go | 			if now.Sub(first.at) >= max(askQuiet, askSlow*slices.Max(answers[:]), askTrips*trip) { | 			if now.Sub(first.at) >= max(askQuiet, askSlow*slices.Max(answers[:])) { | TestAskWaitsForASlowAnswer
+ask-unreached-is-silence | ask.go | 					trip = max(trip, now.Sub(o.at)) | 					_ = o | TestAskWaitsForASlowAnswer
+# Nobody is silent who never answered.
+ask-never-answered | ask.go | 		if len(waits) > 0 && known >= askKnown { | 		if len(waits) > 0 { | TestAskWaitsForASlowAnswer
+# this device's own dead network is not the other device's stop
+ask-blames-the-other | ask.go | 	if !p.on || p.mute || p.last.Load() < moved.UnixNano() { | 	if !p.on || p.mute { | TestAskOfADeadNetwork
+# a direct transfer is not asked
+ask-direct-too | ask.go | 		if !p.running() || !when() { | 		if !p.running() { | TestAskLeavesTheBytesRule
+# A slow answer says nothing of the asks that went out after it.
+ask-later-forgotten | ask.go | 				answers[known%askLast], waits = time.Duration(d), waits[i+1:] | 				answers[known%askLast], waits = time.Duration(d), nil | TestAskTellsAStoppedDeviceOnASlowLine
+# The next ask waits from the last one, not from its answer.
+ask-from-the-answer | ask.go | 					next = last.Add(askEvery) | 					next = now.Add(askEvery) | TestAskTellsAStoppedDeviceOnASlowLine
+# An ask given up before its answer could come says nothing.
+ask-given-up-counts | ask.go | 		for len(waits) > 0 && now.Sub(waits[0].at) >= askBound { // given up: a line this slow tells nothing by its asks | 		for false { | TestAskWaitsForASlowAnswer
+# The asks after the first say what the line is like now.
+ask-line-of-the-first | ask.go | 			for _, o := range waits { | 			for _, o := range waits[:1] { | TestAskWhileTheLineFills
+# The first sign of the device counts, not the session it opens.
+ask-open-only | ask.go | 					if o.err = ask(c, func() { first(&o.trip) }, alive); o.err == nil { | 					if o.err = ask(c, func() { first(&o.trip) }, func() {}); o.err == nil { | TestAskWaitsForASlowAnswer
+# The first answer came before the queues were full.
+ask-first-is-enough | ask.go | 	askKnown = 2 | 	askKnown = 1 | TestAskWaitsForASlowAnswer
+# the asks before the refused one still wait
+ask-refusal-clears-all | ask.go | 				waits = slices.DeleteFunc(waits, func(o *out) bool { return o == r }) // refused, or not even at the relay: nobody can tell | 				waits = slices.DeleteFunc(waits, func(*out) bool { return true }) | TestAskCountsThroughARefusal
+# One answer is no measure of the next: the slowest of the last ones is.
+ask-last-answer-only | ask.go | 	askLast  = 3 | 	askLast  = 1 | TestAskWhereAnswersVary
+# One ask that lost a packet is not a slow line.
+ask-slowest-trip | ask.go | 					trip = d | 					trip = max(trip, d) | TestAskThatLostItsFirstPacket
+# A relay at its limit for this address ends an open, not a wait. A share would now
+# get over it (send/xfer reopen.go); nfltr-send has this alone.
+address-limit-ends-the-open | opens.go | 		if err == nil || !errors.Is(err, nf1.ErrTooMany) { | 		if true || !errors.Is(err, nf1.ErrTooMany) { | TestOpensWaitOutTheAddressLimit
+# The address goes to a receiver that did not prove the code.
+address-to-anyone | ../../relaycore/core/anonshare/session.go | 	if err != nil || !hmac.Equal(macR, confirmTag(mk, ya, adA)) { | 	if false && (err != nil || !hmac.Equal(macR, confirmTag(mk, ya, adA))) { | TestNoAddressBeforeTheCodeIsProven

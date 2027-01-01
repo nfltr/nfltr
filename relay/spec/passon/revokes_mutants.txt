@@ -1,0 +1,10 @@
+# <mutant> <property> [cfg]: TLC with that Mutant must report <property>
+# violated on PassRevokes.tla (scripts/spec-passon.sh mutants).
+# Two commands end at once.
+no-lock SaidStays
+own-not-kept SaidStays
+# A machine keeps no more than its bound.
+gives-past-bound ReadIsHeld
+counts-ended ReadIsHeld
+forgets-early ReadIsHeld
+publishes-ended BoxBounded

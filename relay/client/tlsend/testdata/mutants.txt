@@ -1,0 +1,16 @@
+# Planted bugs of tlsend (scripts/go-mutants.sh client/tlsend/testdata/mutants.txt,
+# make test-go-mutants, in make ci): each line "<mutant> | <file> | <exact
+# line text> | <replacement> | <test>". Model spec/TLSEnd.tla; the
+# relayed close's mutants are nfnet's (client/nfnet/testdata/mutants.txt).
+# Close's direct-path exemption. A Close after the peer's
+# close_notify that takes the transport's end on a conn acknowledging no
+# end (a direct path's psConn) waited EndBound there: nfltr-pipe's direct
+# dials exited 6, caught until now only by pipe's direct
+# cases.
+direct-takes-end | tlsend.go | 	take := c.raw.notified.Load() && syncsEnd(c.raw.Conn) | 	take := c.raw.notified.Load() | TestCloseOnADirectPathTakesNoEnd
+# TakeEnd's byte is the next Read's, and the end behind it is acknowledged when a Read took both, not by a Close before.
+take-end-drops-the-byte | tlsend.go | 	c.kept = true // an err beside it comes again at the next Read | 	c.kept = false | TestTakeEndLeavesData
+take-end-holds-no-ack | tlsend.go | 		a.HoldEndAck() | 		_ = a | TestTakeEndLeavesData
+take-end-never-acks | tlsend.go | 				a.AckEnd() // the held one: every byte before the end was read | 				_ = a | TestTakeEndLeavesData
+# HoldReads: a Read before the release takes the byte its caller reads itself (spec/FirstWords.tla).
+read-unheld | tlsend.go | 	if c.hold != nil { | 	if false { | TestHoldReads
