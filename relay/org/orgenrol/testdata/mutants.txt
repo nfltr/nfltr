@@ -1,0 +1,226 @@
+# Planted bugs of orgenrol (scripts/go-mutants.sh org/orgenrol/testdata/mutants.txt,
+# make test-go-mutants), in the format of
+# orgpki's testdata/mutants.txt. Model: spec/enrol/Enrol.tla (no-retry:
+# MachinesFollowRotation; push-only: TakesEffect; stale-answer:
+# MachineHoldsItsKey, through orgmachine.Checked).
+no-retry | machine.go | 		retry = min(retry*2, k.FollowEvery) | 		return | TestRenewAsksAgainAfterALoss
+push-only | orgenrol.go | 		if time.Since(fresh) >= every { | 		if fresh.IsZero() { | TestRevokePushAndBackstop
+no-spool | issuer.go | 	fresh := os.IsNotExist(err) | 	fresh := true | TestEnrolAnsweredOnceAcrossARetry
+crl-no-wake-on-rotation | orgenrol.go | 			again = retry() // before apply: a rotation taken meanwhile closes it | 			_ = retry | TestRotationMovesTheMachine
+# In the issuer certificate's last minutes a renewal is due again at once.
+renew-spins-at-the-issuers-end | machine.go | 		case err == nil && m.RenewDue(k.Now()).Sub(k.Now()) > k.RetryWait: | 		case err == nil: | TestKeeperDoesNotSpinAtTheIssuersEnd
+# Moving the issuer (spec/orgmove/OrgMove.tla serve-after-fence): the
+# service of a fenced directory stops.
+serve-after-fence | issuer.go | 		if errors.Is(err, orgpki.ErrMoved) { | 		if false { | TestServiceStopsAtTheFence
+# The join by token (spec/enrol/Join.tla): run again, it asks with the key
+# it kept (new-key-per-join), under a request id of its own run
+# (same-request-id: the relay's day-long idempotency drops the request),
+# and takes a root the pinned recovery key certifies (pin-root-only), only
+# that one (any-root).
+new-key-per-join | machine.go | 	key, first, err := joinKey(dir, "Token", er.TokenID, req.ID) | 	key, first, err := joinKey(filepath.Join(dir, randomID()), "Token", er.TokenID, req.ID) | TestJoinRunAgainAfterALateOrLostAnswer
+same-request-id | machine.go | 	req := orgpki.Request{ID: randomID(), ReadsLog: true} | 	req := orgpki.Request{ID: er.TokenID} | TestJoinRunAgainAfterALateOrLostAnswer
+pin-root-only | machine.go | 	if orgid.Fingerprint(root) != pins.Root && orgid.Fingerprint(rec) == pins.Recovery { | 	if false { | TestNewMachineJoinsAfterRotation
+any-root | machine.go | 	if err := root.CheckSignatureFrom(recovery); err != nil { | 	if err := root.CheckSignatureFrom(recovery); false && err != nil { | TestJoinRefusesARootOfAnotherRecoveryKey
+# PublishedCRL (nfltr org status) judges the CRL as members
+# take it (orgid.Verifier.TakeCRL): its issuer under the root, at now.
+published-any-time | published.go | 	if _, err := iss.Verify(x509.VerifyOptions{Roots: roots, CurrentTime: now, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny}}); err != nil { | 	if _, err := iss.Verify(x509.VerifyOptions{Roots: roots, CurrentTime: iss.NotBefore, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny}}); err != nil { | TestPublishedCRLRefusesAnIssuerMembersRefuse
+published-any-root | published.go | 	roots.AddCert(root) | 	roots.AddCert(iss) | TestPublishedCRLRefusesAnIssuerMembersRefuse
+crl-due-ignored | issuer.go | 		if der == nil || iss.CRLDue() || next.Sub(now) <= orgpki.CRLLife-orgpki.CRLEvery || next.Sub(now) > orgpki.CRLLife+crlAhead || next.Add(-orgpki.CRLLife).Before(s.signFrom.Truncate(time.Second)) || !signedBy(der, iss.Cert()) { | 		if der == nil || next.Sub(now) <= orgpki.CRLLife-orgpki.CRLEvery || next.Sub(now) > orgpki.CRLLife+crlAhead || next.Add(-orgpki.CRLLife).Before(s.signFrom.Truncate(time.Second)) || !signedBy(der, iss.Cert()) { | TestServiceSignsACRLAfterTheRenewal
+root-stops-with-crl | issuer.go | 				crlErr = fmt.Errorf("CRL: %w", err) | 				return err | TestServiceSignsNoCRLPastTheIssuerCertificate
+# A revoke's notice (spec/enrol/RevokePush.tla poll-only: EventBound): the
+# issuer publishes a CRL another process wrote at its notice, not its round.
+poll-only | issuer.go | 		wake, stopWatch = watchDir(c.Dir, logger) | 		wake, stopWatch = (<-chan struct{})(nil), func() {} | TestRevokePublishedAtItsNotice
+root-message-drops-issuers | issuer.go | 		if err := s.publish(ctx, orgpki.RootMailbox(s.org), orgpki.RootMessage{Root: root, Recovery: rec, Issuers: issuers, Record: record}); err != nil { | 		if err := s.publish(ctx, orgpki.RootMailbox(s.org), orgpki.RootMessage{Root: root, Recovery: rec, Record: record}); err != nil { | TestRootRevocationOfTheIssuerReachesTheMachine
+keeper-skips-issuers | machine.go | 			_, err = m.TakeIssuerCRL(rm.Issuers) | 			err = error(nil) | TestRootRevocationOfTheIssuerReachesTheMachine
+service-overwrites-issuers | issuer.go | 		if newerIssuers(data, rootCert, issuers) != nil { | 		if false && newerIssuers(data, rootCert, issuers) != nil { | TestOwnerPublishedIssuersKept
+# A failed read of the root's mailbox (EOF) republishes nothing over it.
+service-publishes-unread-root | issuer.go | 		if err != nil { // a read that fails (EOF) publishes nothing: it saw no newer one | 		if false { | TestRootReadFailedKeepsOwnersIssuers
+publish-older-issuers | published.go | 	if held := issuersNumber(rm.Issuers, root); held != nil && held.Cmp(n) >= 0 { | 	if held := issuersNumber(rm.Issuers, root); held != nil && false { | TestOwnerPublishedIssuersKept
+# A renewal refused past its sign-in is ErrSignInEnded on the device
+# (spec/appenrol/AppEnrol.tla Renew; the app signs in again).
+sign-in-ended-untyped | orgenrol.go | 			if a.SignInEnded { // a renewal past its sign-in: the device signs in again | 			if false { | TestSignInEndedIsTypedOnTheDevice
+# A join takes the root's CRL of issuers beside the root before it checks
+# the answer (spec/orgmove/OrgHosted.tla Deliver).
+join-skips-issuers | machine.go | 	if rm.Issuers != nil { | 	if false { | TestJoinTakesTheRootsCRLOfIssuers
+# Every read of a broadcast (the root, the CRL, the answers) is a member's
+# (spec/orgmove/OrgHolds.tla holder-read): the issuer's holder read-back of
+# the root made it a drop box on a fresh relay, and no machine could join.
+holder-read | orgenrol.go | 	envs, _, err := member(mb).Pull(ctx, mailbox, 0, 0, wait) | 	envs, _, err := mb.Pull(ctx, mailbox, 0, 0, wait) | TestIssuerOnAFreshRelayLeavesTheRootReadable
+# RenewsAfterExpiry (2026-11-20): the keeper asks again past the NotAfter, within the grace.
+no-renew-after-expiry | machine.go | 	if !now.Before(cur.NotAfter.Add(orgpki.RenewGrace)) { | 	if !now.Before(cur.NotAfter) { | TestKeeperRenewsAfterAnIssuerOutagePastExpiry
+# A move (spec/enrol/Enrol.tla Move): the keeper never asks
+# (a re-enrolled machine loses its organisation name until a rebind token);
+# the service's policy admits any id (another account's machine takes the
+# name).
+keeper-no-move | machine.go | 	if id == "" || id == refused || id == orgid.MachineID(cur) { | 	if _ = cur; true { | TestKeeperMovesTheNameAfterAReEnrolment
+move-any-account | issuer.go | 		case got != id: | 		case got == "\x00": | TestKeeperMoveRefusedKeepsTheOldID
+# The CRL off the mailbox (spec/enrol/CrlCarriers.tla mailbox-only:
+# CurrentWithoutMailbox): the issuer puts no copy, the keeper reads none.
+no-copy-put | issuer.go | 		s.putCopy(ctx, crl, issuer, now) // before the mailbox: its outage must not hold the copy back | 		_ = now | TestRevokeReachesTheMachineWhileTheMailboxIsDown
+no-copy-read | machine.go | 	if cp, ok := mb.(CRLCopy); ok { | 	if cp, ok := mb.(CRLCopy); false && ok { | TestRevokeReachesTheMachineWhileTheMailboxIsDown
+# OrgMove.tla Revive: the restore drill (restore_test.go) without the restore line.
+restore-skipped | ../orgissuer/bundle.go | 	revoked, err := iss.Restore(relay, now, fleet...) | 	var revoked []string; _ = relay | TestRestoreFromABackupBehindThePublishedCRL
+# Join.tla Relabel: an enrolment whose stated relay
+# machine id is not its sender's is refused.
+enrol-any-sender | issuer.go | 	if e := req.Enrol; e != nil && e.MachineID != "" && senderMachine(sender) != e.MachineID { // Join.tla Relabel | 	if e := req.Enrol; false && e != nil { | TestJoinStatingAnotherSendersIDIsRefused
+# A renewal asked again (spec/enrol/Enrol.tla Request,
+# new-key-per-retry: RenewsAfterExpiry): each ask a new key, so an answer
+# the machine never took superseded its certificate for good.
+# new-key-per-retry is equivalent now: a machine holding a member log renews its own key (the one the log admits), so a retry's new key file changes no request; the issuer answers the same key again (askedAgain).
+# The access rules' carrier (machine.go followCRL; the relay server's
+# GroupMirror spec PeerTake): the keeper reads the relay's status copy.
+status-copy-unread | machine.go | 	if sc, ok := mb.(orgid.StatusCopy); ok { | 	if sc, ok := mb.(orgid.StatusCopy); false && ok { | TestKeptMachineTakesTheRootsAccessRules
+# The session audit's intake, refusals, read and seal (audit.go,
+# ../orgpki/sessionaudit.go; spec/proverif/svc_access.pv query 7).
+intake-takes-refused | audit.go | 		if ok { | 		if ok || true { | TestAuditAlterationsFound
+refusal-not-logged | audit.go | 		if err := iss.RefuseAudit(m, f.seq, fmt.Sprintf("%s (%d lines refused)", f.what, f.n), now); err != nil { | 		if err := error(nil); err != nil && f != nil { | TestAuditAlterationsFound
+read-skips-check | audit.go | 		v.Findings = append(v.Findings, fs...) | 		_ = fs | TestAuditAlterationsFound
+no-silent | audit.go | 		v.Findings = append(v.Findings, orgaudit.Silent(m, heads[m].Heard, open, now)...) | 		_ = open | TestAuditReachesTheIssuer
+audit-in-clear | ../orgpki/sessionaudit.go | 	return hpke.Seal(pk, kdf, aead, auditInfo(edpub), plain) | 	_, _, _ = pk, kdf, aead; return plain, nil | TestAuditReachesTheIssuer
+audit-in-clear | ../orgpki/sessionaudit.go | 	plain, err := hpke.Open(sk, kdf, aead, auditInfo(i.key.Public().(ed25519.PublicKey)), sealed) | 	plain, err := sealed, error(nil); _, _, _ = sk, kdf, aead | TestAuditReachesTheIssuer
+sink-cursor-not-moved | audit.go | 	cur.Offset += int64(len(buf)) | 	_ = cur | TestAuditSinkTakesEveryLineOnce
+no-ship | auditship.go | 	at.Log, at.Offset = lr.Log, end | 	at.Log, at.Offset = lr.Log, 0 | TestKeeperShipsABacklogPostAfterPost
+held-refused | audit.go | 	for _, line := range b.Lines[heldPrefix(c, b.Lines):] { | 	for _, line := range b.Lines { | TestAuditRestartAfterAnUnansweredPost
+seq-skips | ../../client/orgaudit/log.go | 		s.Log, s.Seq, s.Prev = lr.Log, lr.Seq+1, Hash(last) | 		s.Log, s.Seq, s.Prev = lr.Log, lr.Seq+2, Hash(last) | TestAuditReachesTheIssuer
+no-chain-written | ../../client/orgaudit/log.go | 		s.Log, s.Seq, s.Prev = lr.Log, lr.Seq+1, Hash(last) | 		s.Log, s.Seq, s.Prev = lr.Log, lr.Seq+1, "" | TestAuditReachesTheIssuer
+audit-keeper-no-recovery | auditship.go | 		if _, err := m.CloseLost(now()); err != nil { | 		if _, err := 0, error(nil); err != nil { | TestKeeperClosesAKilledProcesssSession
+audit-move-no-sessions | ../orgissuer/bundle.go | 	if dir, base := path.Split(name); dir == "org/" && slices.Contains(auditFiles, base) { | 	if dir, base := path.Split(name); dir == "org/" && slices.Contains(auditFiles, base) && false { | TestAuditFollowsTheMove
+# A backlog over shipMax (an issuer back after an outage) ships post after
+# post, not one per ShipEvery.
+audit-backlog-waits | auditship.go | 			if more { // a backlog over shipMax: the next post now (TestKeeperShipsABacklogAndRotates) | 			if false && more { | TestKeeperShipsABacklogPostAfterPost
+# The issuer's refusal logged as an outage ("does not answer yet ... nothing to do" over a refusal).
+refusal-as-outage | machine.go | 		case errors.Is(err, ErrIssuerRefused): | 		case false: | TestKeeperLogsARefusalAsARefusal
+# One set of groups (the relay server's GroupMirror spec Reput, Pickup;
+# status_test.go).
+no-reput-on-reconnect | issuer.go | 		s.relayLost = true | 		s.relayLost = false | TestServicePutsItsStatusAgainWhenTheRelayIsBack
+no-reput-on-reconnect | issuer.go | 	s.copyStatus, s.copyStatusAt = nil, time.Time{} | 	_ = s.copyStatusAt | TestServicePutsItsStatusAgainWhenTheRelayIsBack
+no-renew-when-moved | ../orgmachine/orgmachine.go | 	} else if m.ver.Issued(leaf, issuer, now) != nil || listed(crl, leaf) { | 	} else if m.ver.Issued(leaf, issuer, now) != nil || listed(crl[:0], leaf) { | TestServiceAppliesTheRootsMoveOrder
+# A join takes no root older than the token's (
+# spec/enrol/Join.tla JoinRootNotOlder, older-root there).
+older-root | machine.go | 	if root.NotBefore.Before(notBefore) { | 	if false { | TestJoinRefusesARootOlderThanTheToken
+# Join.tla JoinedByIssuer, SignIn: a join takes
+# only an answer under its token's MAC; a sign-in only its pinned root.
+answer-unmacd | machine.go | 	if err := orgpki.CheckAnswerMAC(token, a.Cert, a.Issuer, a.TokenMAC); err != nil { // Join.tla JoinedByIssuer | 	if err := error(nil); err != nil { | TestJoinRefusesAnAnswerNotUnderTheToken
+signin-any-recovery | machine.go | 	if orgid.Fingerprint(root) != pins.Root { | 	if false { | TestJoinSignInIsHeldToThePinnedRoot
+# The issuer's log: a lost tail does not serve.
+truncation-served | issuer.go | 	if err := s.checkPublishedHead(ctx); err != nil { | 	if err := error(nil); err != nil { | TestIssuerWithALostTailDoesNotServe
+signin-stale-no-newer | issuer.go | 				a.Log = &r // a join entry's: signed on an older head, the newer entries (JoinSignIn signs again) | 				_ = r | TestJoinSignInOnAStaleCopyOfTheLog
+# The audit beside the issuer's other answers (the incident of 2026-12-04:
+# one machine's audit, a post a line, filled the answers mailbox and the
+# issuer span on the refused post). No model step: Ship in spec/AuditLog.tla
+# takes any prefix, and the issuer's acknowledgement is still the answered
+# prefix.
+audit-post-per-line | auditship.go | 			wake = nil // the lines within every of this post go in the next one | 			_ = wake | TestAuditShipsABurstInOnePost
+audit-answers-pile-up | issuer.go | 		o.ReplaceKey = "audit-" + a.Audit.Log | 		_ = a | TestAuditFloodLeavesJoinAndRenewalAnswered
+issuer-no-backoff | issuer.go | 			case <-time.After(min(c.Wait/10<<min(failing-1, 10), 6*c.Wait)): | 			default: | TestIssuerBacksOffWhileTheAnswersAreFull
+issuer-stops-at-refused-answer | issuer.go | 					if answerRefused(err) { | 					if false { | TestIssuerAnswersPastARefusedAnswer
+issuer-answers-again | issuer.go | 				posted[e.Seq] = f | 				_ = f | TestIssuerAnswersPastARefusedAnswer
+# Another organisation's requests (the relay model Reach.tla, mutants
+# xorg-shared-answers and xorg-foreign-memberlog): answered in that
+# organisation's own mailbox, the grant sent there, the customer's member
+# log never read.
+xorg-shared-answers | issuer.go | 		box, o.To = orgpki.VendorAnswersMailbox(s.org, vid), "" | 		_ = vid | TestCrossRequestIsAnsweredInTheVendorsOwnMailbox
+xorg-grant-not-sent | issuer.go | 	if g := a.Grant; g != nil && g.VID != "" && g.Cert != nil { | 	if g := a.Grant; false && g != nil { | TestCrossGrantReachesTheVendorByItsAnswers
+xorg-vendor-reads-log | crossorg.go | 	ver.Foreign() | 	if _, _, err := ReadLogCheckpoint(ctx, mb, orgID, ver.Root().PublicKey, wait); err != nil { return nil, err } | TestCrossGrantReachesTheVendorByItsAnswers
+xorg-stamp-ignored | issuer.go | 	case vid != stamp: | 	case false: | TestStampedRequestIsItsAccountsOrganisations
+xorg-foreign-any-request | issuer.go | 	case vid == "": | 	case false: | TestStampedRequestIsItsAccountsOrganisations
+xorg-deny-untold | issuer.go | 	if g := a.Grant; g != nil && g.VID != "" && g.Denied { | 	if g := a.Grant; g != nil && false { | TestCrossDenialReachesTheVendor
+# The re-date key turns the serving issuer hosted at once (relay server spec/HostedIssuer): it is no log line, so the
+# issuer opened before it would sign leaves with no entry salt.
+redate-key-unseen | issuer.go | 	if s.iss == nil || s.size() != s.logSize || hosted != s.hosted { | 	if s.iss == nil || s.size() != s.logSize { | TestServedIssuerTurnsHostedWithTheRedateKey
+# A client process's identity (orgid.Identity: nfltr pipe, forward) takes a
+# hosted member's leaf alone as a server's, checked against the delegation
+# it loads (relay server spec/HostedIssuer).
+identity-no-hosted-server | ../../client/orgid/identity.go | 		return certs[0], nil, nil | 		return nil, nil, errNoChain | TestHostedMembersRenewThroughTheRelayIssuerOff
+identity-no-delegation | ../../client/orgid/identity.go | 	if err := ver.UseHosted(filepath.Join(dir, DelegationFile)); err != nil { | 	if err := error(nil); err != nil { | TestHostedMembersRenewThroughTheRelayIssuerOff
+hosted-install-by-serial | ../orgmachine/orgmachine.go | 	if bytes.Equal(leaf.Raw, cur.Raw) || !leaf.NotAfter.After(cur.NotAfter) { // a renewal keeps the serial (the issuer's CRL revokes it): newer by its end | 	if leaf.SerialNumber.Cmp(cur.SerialNumber) == 0 || leaf.NotAfter.Before(cur.NotAfter) { | TestHostedMembersRenewThroughTheRelayIssuerOff
+hosted-restart-forgets-issuer | ../orgmachine/orgmachine.go | 			issuer, host = keptIssuer(m.ver, chain, cert.Leaf, now) | 			_ = chain | TestHostedRenewalRestartKeepsTheHostCertificate
+hosted-install-drops-issuer | ../orgmachine/orgmachine.go | 		kept = pem.EncodeToMemory(&pem.Block{Type: keptIssuerBlock, Bytes: iss.Raw}) | 		_ = iss | TestHostedRenewalRestartKeepsTheHostCertificate
+hosted-hostca-chain | ../orgmachine/orgmachine.go | 		own = own[:1] | 		_ = own | TestHostedRenewalRestartKeepsTheHostCertificate
+kept-issuer-unchecked | ../orgmachine/orgmachine.go | 	if err != nil || ver.Issued(issuer, nil, now) != nil { | 	if err != nil { | TestHostedRenewalRestartKeepsTheHostCertificate
+# The answer before the change is on the relay's status copy (spec/StatusCopy.tla
+# answer-before-put: the code before, the copy put at the next round only).
+answer-before-put | issuer.go | 		_ = s.publishRound(ctx, now) | 		_ = now | TestAnsweredChangeIsOnTheCopyAtOnce
+# A request post a draining relay cuts (503) is posted again; a refusal is not.
+post-not-resent | orgenrol.go | 		if sleepCtx(ctx, pause); ctx.Err() != nil { | 		if true { | TestExchangeResendsAPostCutBy503
+post-resends-refusal | orgenrol.go | 		if e, ok := errors.AsType[*mailboxclient.Error](err); !ok || (e.HTTPStatus != 502 && e.HTTPStatus != 503 && e.HTTPStatus != 504) { | 		if err == nil { | TestExchangeDoesNotResendARefusal
+# The issuer's own posts (answers, published messages, the status copy)
+# a draining relay cuts are posted again; a refusal is not.
+issuer-post-not-resent | issuer.go | 	return resending(ctx, serveWait, func(ctx context.Context) error { | 	return resending(ctx, 0, func(ctx context.Context) error { | TestIssuerResendsAPostCutBy503
+status-put-not-resent | issuer.go | 		err = resending(ctx, serveWait, func(ctx context.Context) error { return w.PutOrgStatus(ctx, s.org, data) }) | 		err = w.PutOrgStatus(ctx, s.org, data) | TestIssuerResendsAPostCutBy503
+# The batch id carries the lines' hash: an edit sent again over the same
+# offsets is not the relay's duplicate of the first post.
+audit-id-offsets-only | auditship.go | 	id := fmt.Sprintf("audit-%s-%d-%d-%x", lr.Log, at.Offset, end, sum[:16]) | 	id := fmt.Sprintf("audit-%s-%d-%d", lr.Log, at.Offset, end); _ = sum | TestAuditEditedResendOverTheSameOffsetsIsFlagged
+# A code another process appended is not refused on the service's older copy of the log.
+stranger-check-stale | issuer.go | 	if cerr != nil && s.size() != s.logSize { | 	if cerr != nil && false { | TestACodeAnotherProcessAppendedIsNoStrangers
+# The CRL that revokes a machine fits the copy whatever it asked before (Enrol.tla RenewalsBounded).
+renew-unbounded | ../orgpki/issuer.go | 	if until := i.fullUntil(i.names[name], now); token == "" && !until.IsZero() { // a token's certificate is the owner's act | 	if until := i.fullUntil(i.names[name], now); false && !until.IsZero() { | TestRevokeFitsTheCopyAfterEndlessRenewals
+# A fleet's renewals after an outage (spec/enrol/Answers.tla): an answer is
+# its machine's alone and ends when taken; one request a machine; a full
+# drop box is asked again soon; a stale answer ends in minutes. A long log
+# goes in segments, and one the relay refuses holds no CRL back.
+answers-broadcast | issuer.go | 		o.To = senderMachine(e.Sender) | 		o.To = "" | TestFleetRenewsAfterAnIssuerOutage
+renewal-requests-pile-up | orgenrol.go | 		o.ReplaceKey = renewKeyOf(req.Renew.Cert) | 		_ = renewKeyOf | TestRenewalLeavesOneRequest
+full-box-backs-off | orgenrol.go | 		if e, ok := errors.AsType[*mailboxclient.Error](err); !ok || e.Reason != mailboxclient.ReasonMailboxFull { | 		if true { | TestFleetRenewsAfterAnIssuerOutage
+renewal-answer-kept-an-hour | issuer.go | 		o.TTL = renewAnswerTTL | 		o.TTL = answerTTL | TestFleetRenewsAfterAnIssuerOutage
+renewal-carries-the-log | issuer.go | 		if req.Renew != nil || req.ReadsLog && len(bytes.Join(members, nil)) > cmp.Or(s.answerLog, answerLogBytes) { // the head: the machine reads the log in its mailbox | 		if req.ReadsLog && len(bytes.Join(members, nil)) > cmp.Or(s.answerLog, answerLogBytes) { // the head: the machine reads the log in its mailbox | TestRenewalAnswerNamesTheLogsHead
+renewal-stays-behind | machine.go | 	if a.Log != nil && m.Verifier().Gossip(nil).N < a.Log.N { // its chain, not the entries peers handed it | 	if false { | TestRenewalAnswerNamesTheLogsHead
+full-segments-sent-again | issuer.go | 		if held := s.pubLog[key]; bytes.Equal(content, held.content) && now.Sub(held.at) < rootEvery { | 		if held := s.pubLog[key]; false && now.Sub(held.at) < rootEvery { | TestLongLogInSegments
+log-failure-holds-the-crl | issuer.go | 	logErr := s.publishLog(ctx, members, cp, now) // returned last: a log the relay does not take must not hold back the CRL | 	logErr := s.publishLog(ctx, members, cp, now); if logErr != nil { return logErr } | TestLogTheRelayRefusesHoldsNoCRLBack
+caught-up-by-gossip | machine.go | 			_, err = m.TakeSequenced(msg.Lines, msg.Checkpoint) | 			_, err = m.TakeGossip(msg.Lines, nil, msg.Checkpoint) | TestRenewalAnswerNamesTheLogsHead
+restore-reads-a-segment | published.go | 	m, err := PulledLog(ctx, mb, orgID, 0) | 	var m orgpki.LogMessage; data, err := latest(ctx, mb, orgpki.MemberLogMailbox(orgID), 0); if data != nil { err = json.Unmarshal(data, &m) } | TestLongLogInSegments
+# A customer's root on a vendor's machine, followed across its rotation
+# (crossorg.go TrustOrg; spec/partnerroot/PartnerRoot.tla: VouchedOnly,
+# NoRollback, RotationBound, ConflictRefuses, Converges).
+trust-record-not-offered | crossorg.go | 		_, _, shown = ps.Take(orgid.Pin{ID: orgID}, *rm.Record, now()) | 		_ = shown | TestTrustOrgFollowsARotationAndKeepsIt
+trust-root-unrecorded | crossorg.go | 	if !ok { | 	if false { | TestTrustOrgTakesNoRootWithoutItsRecord
+trust-conflict-ignored | crossorg.go | 	if err := ps.Refused(orgID); err != nil { | 	if err := ps.Refused(orgID); err != nil && false { | TestTrustOrgTwoMemberLogsRefusedUntilImported
+trust-relay-root-unchecked | crossorg.go | 	if err := ps.CheckCerts(orgID, root, rec); err != nil { | 	if false { | TestTrustOrgFollowsARotationAndKeepsIt
+trust-record-unpublished | issuer.go | 	record := orgpki.RecordOfLog(members) | 	record := orgpki.RecordOfLog(members[:0]) | TestTrustOrgFollowsARotationAndKeepsIt
+renew-only-misses-rotation | machine.go | 		if k.RenewOnly && m.RootBehind() { | 		if false { | TestRenewOnlyKeeperRenewsIntoARotationItsLogNames
+code-join-name-unread | memberlog.go | 		if err := l.State().CheckRedeem(codeID, name); err != nil { // SCOPE: the signed entry decides, before the code's key signs | 		if err := l.State().CheckRedeem(codeID, name); false && err != nil { | TestJoinByCodeReviewsTheSignedScopeFirst
+code-join-unreviewed | memberlog.go | 		if err := review(info); err != nil { | 		if err := review(info); false && err != nil { | TestJoinByCodeReviewsTheSignedScopeFirst
+# A renewal under way as nfltr logout removes the machine's directory: it
+# made the directory again, with the machine's new key.
+renew-makes-the-directory | machine.go | 	return pendingKey(dir, RenewKeyFile, "From", serial, id) | 	_ = os.MkdirAll(dir, 0o700); return pendingKey(dir, RenewKeyFile, "From", serial, id) | TestRenewDoesNotMakeARemovedDirectory
+# The relay's stamp is asked for before its version (the relay server's spec/HostedIssuer/HostedRules.tla NoGap).
+version-first | hosted.go | 	if hs, ok := mb.(HostedStamps); ok { | 	sd, err = hostedVersion(ctx, hr, orgID); if hs, ok := mb.(HostedStamps); ok { | TestTheStampIsAskedForBeforeTheVersion
+version-first | hosted.go | 	sd, err = hostedVersion(ctx, hr, orgID) |  | TestTheStampIsAskedForBeforeTheVersion
+# The numbers a checkpoint names (spec/rootheld/RulesFloor.tla SignerLearns), and a machine told of a newer version.
+signer-in-the-dark | checkpoint.go | 	learnNumbers(ctx, mb, m, now, wait) |  | TestAnAdminsCheckpointNamesTheNewestLists
+waits-for-the-round | hosted.go | 				if n := m.Verifier().Newest().Version; n > asked && m.VersionBehind() { | 				if n := m.Verifier().Newest().Version; n > asked && false { | TestANewerVersionNamedIsAskedForAtOnce
+mark-not-read | machine.go | 			if cm.Incomplete != nil && via == "copy" { // MARK: CrlCarriers.tla ReadCopy | 			if false { // MARK: CrlCarriers.tla ReadCopy | TestFollowCRLReadsTheMailboxOnAMark
+older-kept | issuer.go | 	if err == nil && len(data) > cmp.Or(s.copyMost, orgid.MaxCRLCopy) { // FULL: never cut, never the older list with no word of it (CrlCarriers.tla FullFrom) | 	if err == nil && len(data) > cmp.Or(s.copyMost, orgid.MaxCRLCopy) { return // FULL: never cut, never the older list with no word of it (CrlCarriers.tla FullFrom) | TestTooLongACRLMarksTheCopy
+restore-from-under-a-mark | published.go | 			if n := markedCRL(data, root, orgID, now); n > 0 && (crl == nil || crl.Number.Cmp(big.NewInt(n)) < 0) { // a restore from an older list would forget what was revoked since | 			if n := markedCRL(data, root, orgID, now); n > 0 && crl == nil && big.NewInt(n) == nil { // a restore from an older list would forget what was revoked since | TestTooLongACRLMarksTheCopy
+mark-read-once | machine.go | 				by = "mailbox" | 				by, via = "mailbox", "mailbox" | TestFollowCRLReadsTheMailboxOnAMark
+mark-not-told | published.go | 				p.Newest = n | 				_ = n | TestTooLongACRLMarksTheCopy
+log-not-read-for-the-root | machine.go | 			if errors.Is(err, orgid.ErrRootNotLogged) { // the push of the entry that names it is late, lost or withheld | 			if false { // the push of the entry that names it is late, lost or withheld | TestRotationMovesTheMachine
+# A revoked machine's name is never certified again (Enrol.tla
+# reissue-revoked), so the next machine to join does not ask for it.
+revoked-name-given-again | memberlog.go | 			taken[named.Machine] = true | 			taken[named.Machine] = e.Op != orglog.OpJoin | TestJoinSignInUnderTheLog
+# Another organisation's issuer writes a refusal as it likes.
+refusal-raw | orgenrol.go | 		b.WriteString(termtext.Safe(string(r[:n]))) | 		b.WriteString(termtext.Safe("")); b.WriteString(string(r[:n])) | TestARefusalIsShownWholeAndPlain
+refusal-cut | orgenrol.go | 		n := min(len(r), termtext.Max) | 		n := min(len(r), 2*termtext.Max) | TestARefusalIsShownWholeAndPlain
+# A sign-in's certificate stays the one its join installed.
+# A name nobody typed, kept for another machine, ends no join.
+kept-name-ends-a-join | machine.go | 			kept[a.Log.Kept] = true | 			break | TestJoinTakesTheNextNumberForAKeptName
+sign-in-moves-at-once | machine.go | 	if orgid.AppOf(cur) != "" && orgid.MachineID(cur) == "" { | 	if false { | TestKeeperKeepsASignInsFirstCertificate
+# A stop between the member log's line and the issuer's own (spec/onegroup GroupIssuer.tla Follow).
+stopped-move-stays | issuer.go | 		if err := iss.FollowLog(now); err != nil { // an entry a stop left half done, before the CRL that lists it | 		if err := error(nil); err != nil { | TestServiceFinishesAStoppedMove
+# A relay put back from an older copy (spec/RelayRestored.tla): the issuer
+# that never looks at the relay's numbers (loss-only), looks at the CRL's
+# alone (one-box), keeps its place in the requests (keep-cursor), or puts
+# nothing again after a failed read; the follower that keeps its place after a
+# failed read; the machine that serves before it asked.
+restored-unseen | issuer.go | 		if n < seq && !missed { | 		if false && n < seq && !missed { | TestRevokedBeforeARestoreIsRefusedAfterIt
+restored-unnamed | issuer.go | 		if n < seq && !missed { | 		if n < seq && !missed && named { | TestRelayOlder
+restored-every-round | issuer.go | 		missed := s.unnamed[box] | 		missed := false | TestRelayOlder
+restored-one-box | issuer.go | 			s.seqs[box] = max(s.seqs[box], a.Seq) | 			if box == orgid.CRLMailbox(s.org) { s.seqs[box] = max(s.seqs[box], a.Seq) } | TestRestoredRelayHoldsAllThatWasPublished
+restored-old-list | issuer.go | 			s.signFrom = c.Now() | 			_ = s.signFrom | TestRestoredRelayHoldsAllThatWasPublished
+started-old-list | issuer.go | 	s.signFrom = c.Now() | 	_ = s.signFrom | TestStartedIssuerSignsItsListAnew
+restored-keep-cursor | issuer.go | 		cursor = 0 | 		_ = cursor | TestRequestAfterARestoreIsAnswered
+loss-forgets-nothing | issuer.go | 	s.copyCRL, s.copyAt = nil, time.Time{} | 	_ = s.copyAt | TestLostRelayGetsTheListsCopyAgainAtOnce
+follow-stale-place | orgenrol.go | 			fresh = time.Time{} // the relay may be back with an older store, its numbers below cursor (spec/RelayRestored.tla) | 			_ = fresh | TestRevokeAfterARestoreReachesAMachineThatStayedOn
+serves-before-it-asked | machine.go | 		if err := json.Unmarshal(p, &cm); err != nil || cm.CRL == nil { // the copy's mark: the mailbox's is read beside it | 		if err := json.Unmarshal(p, &cm); err != nil || true { | TestCatchUpBeforeServing
+slept-asks-nothing | machine.go | 	m.AskFirst(func() { CatchUp(ctx, k.Mailbox, m, k.Now, k.Logger) }) | 	m.AskFirst(nil) | TestSleptMachineAsksBeforeItAdmits
+awake-asks | machine.go | 		h.m.Heard(h.at) | 		_ = h.at | TestSleptMachineAsksBeforeItAdmits

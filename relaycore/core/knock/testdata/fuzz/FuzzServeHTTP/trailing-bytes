@@ -1,0 +1,3 @@
+go test fuzz v1
+string("park")
+[]byte("{\"rid\":\"cee22f0e601c8622e9bdd1ee22e87b40\",\"proof\":\"zzzZMuMk8hOifU4WB4OPPQAsMCowBQYDK2VwAyEAiojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w8Z0q0oZooerdlivPHmPV3DigvTqnMjQsUz9Isgn3FNSkhSZqsRmJ3eZA9QkwyXVL-eaUfDPnsUviSK0B5z6gE\"}\"")

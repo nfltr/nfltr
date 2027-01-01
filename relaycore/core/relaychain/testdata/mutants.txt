@@ -1,0 +1,4 @@
+# Planted faults in vendored code (scripts/orgpki-mutants.sh, from the root):
+# relaycore's own runner sets GOWORK=off, which builds the module cache's copy.
+# A relay that comes back is heard before its handshake.
+early-data | ../../../vendor/github.com/nfltr/link/peerlink/quiclink/knobs.go | 		MaxIncomingUniStreams:          1, // the control stream | 		MaxIncomingUniStreams:          1, Allow0RTT: true, | TestChainTakesNoEarlyData

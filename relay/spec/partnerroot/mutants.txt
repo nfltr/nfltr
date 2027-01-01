@@ -1,0 +1,15 @@
+# <mutant> <property> [cfg]: TLC with that Mutant must report <property>
+# violated (scripts/spec-partnerroot.sh mutants).
+old-root-vouches VouchedOnly
+replay-accepted NoRollback
+epoch-memory-only NoRollback
+epoch-memory-only Kept
+keep-old-sessions OneRoot
+old-issuer-runs RotationBound
+no-lapse RotationBound
+rotation-forgets-removals RemovedStaysOut
+no-lapse RemovedStaysOut
+old-grant-kept GrantsEnd
+conflict-ignored ConflictRefuses
+pinned-breaks PinnedNeverBroken
+chain-step-only Converges PartnerRootLive.cfg

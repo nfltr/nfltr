@@ -1,0 +1,66 @@
+// Copyright 2026 nfltr
+// SPDX-License-Identifier: Apache-2.0
+
+package session
+
+import (
+	"context"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/nfltr/nfltr/relay/proto/pb"
+	"github.com/nfltr/nfltr/relay/proto/wire/agentwire"
+	"google.golang.org/grpc/metadata"
+)
+
+// An agent is routable (Upstreams) before AgentTunnel sends its ref header.
+// A frame routed to it in that window made gRPC send empty headers first:
+// the client found no ref and took its plain id, so every A2A E2EE call for
+// its ref was refused as a misroute (the hub's warm on
+// arrival). The header comes before any frame.
+func TestAgentTunnelRefHeaderPrecedesARoutedFrame(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		client, d, cleanup := newA2ABufConnEnv(t)
+		defer cleanup()
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		const id = "node-host"
+		d.OnAgentConnect = func(agentID, _ string) { // inside the window: routable, no header yet
+			s, ok := d.Upstreams.Load(agentID)
+			if !ok {
+				t.Error("agent not routable when OnAgentConnect runs")
+				return
+			}
+			gs := s.(*GRPCStream)
+			// Fixed, the send lock is held until the header is out, so the
+			// frame below waits for it; unfixed, it could go out now.
+			if gs.sendMut.TryLock() {
+				gs.sendMut.Unlock()
+				t.Error("a frame can go out before the ref header: the send lock is free in OnAgentConnect")
+			}
+			go func() { _ = sendNewCall(gs, &pb.TunnelFrame{TransactionId: "early"}) }()
+		}
+		tunnel, err := client.AgentTunnel(metadata.NewOutgoingContext(ctx, metadata.Pairs("x-apikey-agentID", id, "x-auth-method", "apikey")))
+		if err != nil {
+			t.Fatal(err)
+		}
+		md, err := tunnel.Header()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := md.Get(agentwire.AgentRefKey); len(got) != 1 || got[0] != id {
+			t.Fatalf("ref header %q, want %q: a frame went out before it", got, id)
+		}
+		for { // heartbeats aside, the routed frame arrives
+			frame, err := tunnel.Recv()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if frame.GetTransactionId() == "early" {
+				return
+			}
+		}
+	})
+}

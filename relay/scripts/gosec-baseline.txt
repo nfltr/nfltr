@@ -1,0 +1,37 @@
+# The findings of gosec that we accept: rule, file, hash of the line, the line.
+# Each group says why. A finding that is not here fails `make check-gosec`.
+
+## TURN's REST credentials are HMAC-SHA1 by their specification
+G505 proto/wire/turnwire/turnwire.go f2141ce84264b419  # "crypto/sha1" //nolint:gosec // HMAC-SHA1 is what the TURN REST API scheme (and 
+
+## a close of something whose result is already known or already an error: a failed close changes nothing
+G104 client/agent/run.go bf160ffe13386785  # resp.Body.Close() //nolint:errcheck
+
+## a test server or test helper: what it runs, writes and serves is the test's own
+G403 client/relaytrust/relaytrusttest/certs.go e7d5b68757efd78c  # weak, err := rsa.GenerateKey(rand.Reader, 1024)
+
+## reads or opens the file that the user or this program names; no name comes from the network
+G304 client/grpcclient/mtls.go d4374a08c9ca4645  # caPEM, err := os.ReadFile(caFile)
+G304 client/rpcclient/a2a_e2ee.go 40198b332da0a69d  # raw, err := os.ReadFile(path)
+
+## spreads retries in time; nobody gains from guessing it
+G404 client/relayoutage/redial.go bc7d74e7f1fc0233  # d += time.Duration(rand.Int64N(half + 1))
+
+## the number is bounded where it comes from: a status code, a limit the caller sets, a length checked or counted before
+G115 client/agent/run.go 94053e50ea90345e  # StatusCode:    int32(resp.StatusCode),
+G115 client/agent/run.go 94053e50ea90345e  # StatusCode:    int32(resp.StatusCode),
+G115 client/agent/run.go 94053e50ea90345e  # StatusCode:    int32(resp.StatusCode),
+G115 client/agent/run.go 94053e50ea90345e  # StatusCode:    int32(resp.StatusCode),
+G115 client/agent/tcp.go 0ace0730f96d5102  # growth.want.Store(int32(min(n, tcpMaxStreams)))
+G115 client/agent/tcp.go 2cdc9754c89a7840  # t.growth.add(-int32(n))
+G115 client/mailboxclient/client.go 3c9a41d019c70689  # Limits: &mailboxv1.WebhookLimits{MaxEventsPerMinute: uint32(max(maxEventsPerMinu
+G115 client/mailboxclient/client.go 3c9a41d019c70689  # Limits: &mailboxv1.WebhookLimits{MaxEventsPerMinute: uint32(max(maxEventsPerMinu
+G115 client/mailboxclient/client.go d5a981eb38aa2080  # in := &mailboxv1.PullMessagesRequest{Mailbox: mailbox, AfterSeq: after, MaxMessa
+G115 client/rpcclient/a2a.go 1a9da1053aebab97  # code := codes.Code(msg.GetStatusCode())
+G115 client/rpcclient/a2a.go 31d573c40dfd405a  # StatusCode:    int32(code),
+G115 client/rpcclient/a2a_e2ee_agent.go 31d573c40dfd405a  # StatusCode:    int32(code),
+G115 proto/wire/grpccodec/codec.go e41f76adf6afbfd4  # head = protowire.AppendVarint(head, uint64(respLen))
+G115 proto/wire/wsframe/wsframe.go 819262fde2349646  # dst = append(dst, 0x80|op, m|byte(n))
+
+## the user's own --insecure-skip-verify, for the certificate of their own local service; the relay's is always checked
+G402 client/agent/http_tunnel.go 0619a5694c4b3dcc  # tlsCfg = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // the user's --in

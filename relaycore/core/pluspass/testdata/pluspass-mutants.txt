@@ -1,0 +1,55 @@
+# pluspass: the code side of spec/PlusPass.tla's mutants (scripts/go-mutants.sh)
+no-verify | verify.go | 	if !ok || k.v.Verify(tok[:inputLen], tok[inputLen:]) != nil { | 	if !ok { | TestForgedPassRefused
+expired-ok | verify.go | 	if !now.Before(k.Expires) { | 	if false { | TestRelayCheckRefusesForgedAndExpired
+spend-not-durable | spent.go | 	if err := s.append(recLine(kid, n, sp)); err != nil { | 	if err := error(nil); err != nil { | TestSpentSurvivesRestart
+fail-open | verify.go | 		return spendAnswer{}, fmt.Errorf("%w (HTTP %d)", ErrIssuerDown, resp.StatusCode) | 		return spendAnswer{}, nil | TestIssuerClientOverHTTP
+never-drop | issuer.go | 			if err := is.spent.forget(id, k.Expires); err != nil { | 			if _, err := id, error(nil); err != nil { | TestExpiredKeyRefusedAndForgotten
+no-watermark | issuer.go | 	if wm := is.spent.watermark(); !k.Expires.After(wm) { // its records were forgotten: fail closed | 	if wm := is.spent.watermark(); false { | TestWatermarkRefusesAPrunedPassAfterTheClockStepsBack
+watermark-not-kept | spent.go | 		if err := s.append(wmLine(exp)); err != nil { | 		if err := error(nil); err != nil { | TestWatermarkRefusesAPrunedPassAfterTheClockStepsBack
+over-budget | ledger.go | 	g := min(n, max-used) | 	g := n + 0*used | TestIssuerBudget
+lose-on-restart | spent.go | 		s.set(kid)[n] = sp | 		_, _, _ = kid, n, sp | TestSpentSurvivesRestart
+oneoff-late | issuer.go | 		if tier == "oneoff" && time.Since(p.Time) > OneOffWindow { | 	if false { | TestIssuerOneOffWindow
+any-tier | verify.go | 	if v.tiers != nil && !v.tiers[k.Tier] { | 	if false { | TestRelayTakesOnlyItsTiers
+reissue-signs | issuer.go | 	if len(in.Reissue) > 0 { | 	if false { | TestIssuerReissueReserved
+no-dir-sync-after-prune | spent.go | 	return fsys.SyncDir(filepath.Dir(path)) | 	return nil | TestSpentAfterThePruneSurvivesACrash
+no-tail-repair-at-open | mark.go | 	if err := orgaudit.AppendLines(fsys, path, nil); err != nil { | 	if err := error(nil); err != nil { | TestSpentAfterATornLine
+bad-line-skipped | spent.go | 			return nil, badLine(path, i+1) | 			continue | TestSpentRefusesABadLine
+append-not-written | mark.go | 	if err := orgaudit.AppendLines(l.fs, l.path, []byte(lines)); err != nil { | 	if err := error(nil); err != nil { | TestSpentFileMadeSurvivesACrash
+ledger-deletes-early | ledger.go | 		if d := e.Add(Retention); !now.Before(d) { | 		if d := e; !now.Before(d) { | TestLedgerDeletesAtRetention
+ledger-never-deletes | ledger.go | 	if len(gone) == 0 { | 	if true { | TestLedgerDeletesAtRetention
+ledger-refund-ignored | ledger.go | 	if old, ok := l.end[purchase]; ok && !old.Equal(end) { | 	if old, ok := l.end[purchase]; false && ok && !old.Equal(end) { | TestLedgerRefund
+ledger-no-watermark | ledger.go | 	if !end.Add(Retention).After(l.wm) { // deleted already: its count never restarts | 	if false { | TestLedgerRestartAndClockStepBack
+ledger-apply-on-failed-write | ledger.go | 	if err := l.append(b.String()); err != nil { | 	if err := l.append(b.String()); false && err != nil { | TestLedgerFailedWrite
+no-nullifier | spent.go | 	case sp.share != share || sp.st == ended: | 	case sp.st == ended: | TestPassSpendsOnceForItsShare
+non-idempotent | spent.go | 	case sp.live(now) && sp.chain(relay) && relay != sp.holder: | 	case false: | TestHolderLease
+accept-other | spent.go | 	case sp.live(now) && (relay != sp.holder || sp.peer != [32]byte{}): | 	case false: | TestHolderLease
+takeover-adds | spent.go | 	sp.holder, sp.peer, sp.st, sp.gen = relay, [32]byte{}, held, sp.gen+1 // a takeover replaces the chain | 	sp.holder, sp.peer, sp.st, sp.gen = relay, sp.holder, held, sp.gen+1 | TestHolderLease
+renew-any-relay | spent.go | 	if !ok || sp.share != share || sp.gen != gen || !sp.live(now) || !sp.chain(relay) { | 	if !ok || sp.share != share || sp.gen != gen || !sp.live(now) { | TestHolderLease
+release-after-served | spent.go | 	if finished { | 	if false { | TestReleaseAndEnd
+end-any-relay | spent.go | 	if !ok || sp.share != share || sp.gen != gen || sp.st != held || !sp.chain(relay) { | 	if !ok || sp.share != share || sp.gen != gen || sp.st != held { | TestReleaseAndEnd
+stale-tenure | spent.go | 	if !ok || sp.share != share || sp.gen != gen || sp.st != held || !sp.chain(relay) { | 	if !ok || sp.share != share || sp.st != held || !sp.chain(relay) { | TestStaleTenureEndChangesNothing
+restart-no-lease | spent.go | 	if ok && sp.st == held && sp.until.IsZero() { | 	if false { | TestLeaseAfterRestart
+end-not-durable | spent.go | 	return s.put(kid, n, sp) | 	s.sets[kid][n] = sp; return nil | TestRestartAtEveryStep
+peer-not-durable | spent.go | 	if put { | 	if put && false { | TestRestartAtEveryStep
+# The bytes carried under a pass (PlusPassCarry.cfg's mutants, and the bound on a booking)
+lost-tenure-free | spent.go | 	sp.done += sp.booked | 	_ = sp.booked | TestCarriedBound
+end-uncounted | spent.go | 	sp.done, sp.booked = sp.done+sp.booked, 0 | 	sp.booked = 0 | TestFailedTriesKeepThePass
+no-bound | spent.go | 	case sp.done+sp.booked >= bound: | 	case false: | TestBookingPastTheBound
+booking-past-bound | spent.go | 		if carry > bound-sp.done { | 		if false { | TestBookingPastTheBound
+end-keeps-booking | spent.go | 		sp.booked = min(sp.booked, max(carried, 0)) | 		_ = carried | TestFailedTriesKeepThePass
+same-tenure | spent.go | 	case sp.live(now) && sp.chain(relay) && relay != sp.holder: | 	case sp.live(now) && sp.chain(relay): | TestCarriedBound
+retry-counted-again | ledger.go | 	if g, ok := l.got[purchase][batch]; ok { | 	if g, ok := l.got[purchase][batch]; false && ok { | TestRetryAtTheBudget
+budget-per-key | issuer.go | 	sub := budgetKey(tier, now) | 	sub := tier + "|" + fmt.Sprint(k.Epoch) | TestBudgetIsAMonthsNotAKeys
+unmarked | mark.go | 		if !holds(b, want[n]) && !(want[n] != "" && want[n][0] == 'n' && n > 0 && holds(b, want[n-1])) { | 		if n < 0 { | TestAnOlderFileRefusesTheStart
+append-not-marked | mark.go | 	if err := orgaudit.AppendLines(l.fs, l.mark, []byte(l.line('m'))); err != nil { | 	if err := error(nil); err != nil { | TestAnOlderFileRefusesTheStart
+replace-not-announced | mark.go | 	if err := orgaudit.AppendLines(l.fs, l.mark, []byte(l.line('m')+next.line('n'))); err != nil { | 	if err := error(nil); err != nil { | TestPruneCrashAtEveryStep
+expired-records-stay | spent.go | 		s.gone = true | 		s.gone = false | TestSetKeysRetiresAKey
+any-months-key | issuer.go | 		if !k.signsAt(now) { | 		if false { | TestAYearlySubscriptionsMonths
+switch-refills | ledger.go | 		n += l.n[o][sub] | 		_ = l.n[o][sub] | TestOneBudgetAcrossASwitch
+replaced-still-takes | ledger.go | 		l.replaced[o] = true | 		_ = o | TestOneBudgetAcrossASwitch
+tally-finished-too | spent.go | 			if sp.st != ended && !sp.live(now) && sp.done+sp.booked >= keys[kid].Bound() { | 			if !sp.live(now) && sp.done+sp.booked >= keys[kid].Bound() { | TestTally
+tally-running-too | spent.go | 			if sp.st != ended && !sp.live(now) && sp.done+sp.booked >= keys[kid].Bound() { | 			if sp.st != ended && sp.done+sp.booked >= keys[kid].Bound() { | TestTally
+tally-any-day | spent.go | 			if !sp.at.After(since) { | 			if false { | TestTally
+count-forgets-the-lost | issuer.go | 	return Count{Given: n, Of: is.budget[tier], At: now.Unix(), Unanswered: is.ledger.Granted(purchase, batchOf(kid, blinded))}, nil | 	return Count{Given: n, Of: is.budget[tier], At: now.Unix()}, nil | TestCountTakesNothing
+count-of-the-new-alone | ledger.go | 	return l.given(purchase, older, sub), nil | 	return l.given(purchase, nil, sub), nil | TestCountTakesNothing
+count-before-the-batch | issuer.go | 		out.Count = &Count{Given: given, Of: is.budget[tier], At: now.Unix()} | 		out.Count = &Count{Given: given - n, Of: is.budget[tier], At: now.Unix()} | TestCountTakesNothing

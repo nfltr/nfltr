@@ -1,0 +1,123 @@
+(* Copyright 2026 nfltr
+   SPDX-License-Identifier: Apache-2.0
+
+   partnerroot.pv: an organisation's root rotation as a machine of another
+   organisation takes it (a design, no code yet). Who signed the record:
+   the chain from what the partner was given (the genesis id, or only the
+   organisation id) to the genesis entry, to the recovery key it names, to
+   the new root. What a partner keeps and when it refuses (the order of
+   rotations, a replay, a restart, two genesis entries, statements that
+   lapse) is state: spec/partnerroot/PartnerRoot.tla. The member log's own
+   rules are rootheld.pv's. spec/proverif/README.md.
+
+   The attacker owns the relay: it carries, drops and replays every entry.
+   It has keys of its own (kx, kxrec). In phase 1 it also holds the
+   owner's first root kr0 (stolen): it signs a second genesis entry of the
+   same organisation id, naming its own recovery key.
+   Honest: the owner's first root kr0 (until phase 1), its recovery key
+   krec, its later roots kr1 and kr2, and a second organisation of the
+   same owner (first root kb0, later root kb1) under the same recovery
+   key: one person may keep one offline key for two organisations.
+
+   - The genesis entry: (lGenesis, the first root's key, the recovery
+     key), signed by the first root. The genesis id is its hash, gid; the
+     organisation id is the hash of the first root's key, oid.
+   - A rotate entry: (lRotate, the genesis id, its position, the new
+     root's key), signed by the recovery key.
+   - A pinned partner was given the genesis id out of band (a grant's
+     VOrg, an invite). It takes a genesis entry only when its hash is that
+     id, and a rotate entry only when the recovery key that genesis names
+     signed it and it carries that id.
+   - A first-use partner was given only the organisation id. It takes a
+     genesis entry the key that id names signed, and then a rotate entry
+     as above.
+
+   Bindings (make spec-bindings; rows come with the code:
+   client/internal/modelbind Pending):
+     BIND:pr.gid       a genesis entry only when its hash is the genesis id held (=g)
+     BIND:pr.idkey     a first-use genesis entry only under the key the organisation id names, signed by it
+     BIND:pr.recovery  a rotate entry only under the recovery key the genesis names (=recp)
+     BIND:pr.rotgid    a rotate entry only when it carries the genesis id (=g) *)
+
+free c: channel.
+
+type skey.
+fun pk(skey): bitstring.
+fun gid(bitstring): bitstring.        (* a genesis entry's id: its hash *)
+fun oid(bitstring): bitstring.        (* an organisation's id: the hash of its first root's key *)
+fun sign(bitstring, skey): bitstring.
+reduc forall m: bitstring, s: skey; checksign(sign(m, s), pk(s)) = m.
+reduc forall m: bitstring, s: skey; getmsg(sign(m, s)) = m.
+
+const lGenesis, lRotate: bitstring.
+const n1, n2: bitstring.              (* positions in the log *)
+
+free kr0, krec, kr1, kr2, kb0, kb1: skey [private].
+free kx, kxrec: skey.                 (* the attacker's own keys *)
+
+event Rotated(bitstring, bitstring, bitstring, bitstring). (* genesis id, organisation id, position, root: the owner's recovery key signed it for that organisation *)
+event Moved(bitstring, bitstring, bitstring).              (* genesis id, position, root: a pinned partner took it *)
+event MovedFirst(bitstring, bitstring, bitstring).         (* organisation id, position, root: a first-use partner took it, the first root not stolen *)
+event MovedLate(bitstring, bitstring, bitstring).          (* ... the first root stolen *)
+
+(* The rotate entry rot, for the genesis g whose entry names the first
+   root r0p and the recovery key recp: the new root and its position. *)
+letfun Take(g: bitstring, recp: bitstring, rot: bitstring) =
+  let (=lRotate, =g, n: bitstring, k: bitstring) = checksign(rot, recp) in (n, k)        (* NOT:gid-unbound *)
+  (* ONLY:gid-unbound *) let (=lRotate, g0: bitstring, n: bitstring, k: bitstring) = checksign(rot, recp) in (n, k)
+  .
+
+(* A partner given the genesis id g. *)
+let Pinned(g: bitstring) =
+  !(in(c, (gen: bitstring, rot: bitstring));
+    if gid(gen) = g then                                                  (* NOT:gid-unpinned *)
+    let (=lGenesis, r0p: bitstring, recp: bitstring) = getmsg(gen) in
+    (
+      (let (n: bitstring, k: bitstring) = Take(g, recp, rot) in
+       event Moved(g, n, k))
+    (* ONLY:rotate-by-root *) | (let (=lRotate, =g, m: bitstring, j: bitstring) = checksign(rot, r0p) in event Moved(g, m, j))
+    )).
+
+(* A partner given only the organisation id i; late: the first root is
+   stolen by now. *)
+let FirstUse(i: bitstring, late: bool) =
+  !(in(c, (gen: bitstring, rot: bitstring));
+    let (=lGenesis, r0p: bitstring, recp: bitstring) = getmsg(gen) in
+    if oid(r0p) = i then
+    let (=lGenesis, =r0p, =recp) = checksign(gen, r0p) in                 (* NOT:genesis-unsigned *)
+    let (n: bitstring, k: bitstring) = Take(gid(gen), recp, rot) in
+    if late then event MovedLate(i, n, k) else event MovedFirst(i, n, k)).
+
+(* 1. a pinned partner moves only to a root the owner's recovery key
+   signed for that organisation at that position, also once the first
+   root is stolen *)
+query g: bitstring, i: bitstring, n: bitstring, k: bitstring;
+  event(Moved(g, n, k)) ==> event(Rotated(g, i, n, k)).
+(* 2. a first-use partner too, while the first root is the owner's *)
+query g: bitstring, i: bitstring, n: bitstring, k: bitstring;
+  event(MovedFirst(i, n, k)) ==> event(Rotated(g, i, n, k)).
+(* 3. the stated limit: once the first root is stolen, a first-use
+   partner can be moved by a second genesis (reads false; PartnerRoot.tla
+   WitnessFirstUseCaptured, ConflictRefuses) *)
+query g: bitstring, i: bitstring, n: bitstring, k: bitstring;
+  event(MovedLate(i, n, k)) ==> event(Rotated(g, i, n, k)).
+(* 4-6. witnesses (read false): a pinned partner at the first rotation's
+   root, at the second's with no other entry, a first-use partner at the
+   first's *)
+query event(Moved(gid(sign((lGenesis, pk(kr0), pk(krec)), kr0)), n1, pk(kr1))).
+query event(Moved(gid(sign((lGenesis, pk(kr0), pk(krec)), kr0)), n2, pk(kr2))).
+query event(MovedFirst(oid(pk(kr0)), n1, pk(kr1))).
+
+process
+  let genA = sign((lGenesis, pk(kr0), pk(krec)), kr0) in
+  let genB = sign((lGenesis, pk(kb0), pk(krec)), kb0) in
+  out(c, pk(kr0)); out(c, pk(krec)); out(c, pk(kr1)); out(c, pk(kr2)); out(c, pk(kb0)); out(c, pk(kb1));
+  out(c, genA); out(c, genB);
+  event Rotated(gid(genA), oid(pk(kr0)), n1, pk(kr1));
+  out(c, sign((lRotate, gid(genA), n1, pk(kr1)), krec));
+  event Rotated(gid(genA), oid(pk(kr0)), n2, pk(kr2));
+  out(c, sign((lRotate, gid(genA), n2, pk(kr2)), krec));
+  event Rotated(gid(genB), oid(pk(kb0)), n1, pk(kb1));
+  out(c, sign((lRotate, gid(genB), n1, pk(kb1)), krec));
+  ( Pinned(gid(genA)) | FirstUse(oid(pk(kr0)), false)
+  | phase 1; (out(c, kr0) | Pinned(gid(genA)) | FirstUse(oid(pk(kr0)), true)) )

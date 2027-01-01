@@ -1,0 +1,55 @@
+# core/session: the agent link's QUIC socket answers STUN beside its QUIC (scripts/go-mutants.sh, make test-go-mutants).
+session-stun-not-served | agent_link.go | 	go stunserve.ServeNonQUIC(context.Background(), l.quicTr) | 	_ = stunserve.ServeNonQUIC | TestAgentLinkPortAnswersSTUN
+# What one agent's stream may make the relay hold (limits.go)
+response-no-timestamps | agent_frames.go | 	if ts == nil { | 	if false && ts == nil { | TestHostileHTTPAgentFrameWithoutTimestamps
+recv-queue-frames-only | agent_frames.go | 	b := receiveloop.Bounds[R]{Items: d.Config.RecvBufferSize, Bytes: recvQueueBytes, Size: func(m R) int { return proto.Size(m) }} | 	b := receiveloop.Bounds[R]{Items: d.Config.RecvBufferSize, Size: func(m R) int { return proto.Size(m) }} | TestHostileAgentFramesQueuedByCountNotBytes
+ended-calls-unbounded | ended_calls.go | 		e.ids, _ = simplelru.NewLRU[[sha256.Size]byte, struct{}](endedCallsMax, nil) // errors only on a size < 1 | 		e.ids, _ = simplelru.NewLRU[[sha256.Size]byte, struct{}](1<<20, nil) // errors only on a size < 1 | TestEndedCallsKeepsAConcurrentCallersCalls
+# What one stream's agent-to-agent calls and their answers hold (agent_calls.go)
+open-calls-uncapped | agent_calls.go | 	if c.open >= openCallsMax { | 	if false && c.open >= openCallsMax { | TestOpenCallsTakeAConcurrentCaller
+calls-bytes-uncounted | agent_calls.go | 		case c.bytes == 0 || c.bytes+n <= callsBytes: | 		case true: | TestCallsBytesPaceALargeUpload
+calls-end-keeps-place | agent_calls.go | 	c.open-- | 	_ = c.open | TestOpenCallsTakeAConcurrentCaller
+answers-no-wait | dispatcher_grpc.go | 		if err := stream.answers.room(ctx, d.handoffStall); err != nil { | 		if err := stream.answers.room(ctx, d.handoffStall); false { | TestHostileA2ACallsOfAnAgentThatReadsNothing
+answers-no-wake | agent_calls.go | 			case a.freed <- struct{}{}: | 			case (chan struct{})(nil) <- struct{}{}: | TestAnswersReachACallerThatReads
+send-never-stuck | dispatcher_grpc.go | 	if err := stream.stuck(d.Config.HeartbeatRecvThreshold); err != nil { | 	if err := stream.stuck(0); err != nil { | TestAgentThatTakesNothingEnds
+# A session the recheck ends past its grant's end says so.
+across-end-says-revoked | across.go | 				_ = abortSession(h.cut, accessEnded) | 				_ = abortSession(h.cut, accessRevoked) | TestRecheckAcrossSaysRevoked
+# core/session: the relay's own service agent is reached by the relay alone, not by its account's machines.
+service-agent-own-account | agent_reach.go | 	if a == Dial && d.uncounted(agentID) && p.Provider != ServiceProvider { | 	if a == Dial && d.uncounted(agentID) && p.Provider != ServiceProvider && p.Owner == "" { | TestServiceAgentReachedByTheRelayAlone
+# A connection of an agent whose moved session still ends here is refused before it claims the agent's record (agent_move.go, dispatcher_session_takeover.go).
+moved-session-unseen-at-takeover | dispatcher_session_takeover.go | 			_, moving = d.movedAway.Load(agentID) | 			_, _ = d.movedAway.Load(agentID) | TestConnectAdmittedAsTheMoveBeginsIsUnavailable
+moving-session-taken-over | dispatcher_session_takeover.go | 			t, moving = old.takeover, old.moving.Load() | 			t, moving = old.takeover, false | TestConnectAdmittedAsTheMoveBeginsIsUnavailable
+# Two first connections of an agent are set up one after the other (dispatcher_session_takeover.go beginConnect).
+connects-at-once | dispatcher_session_takeover.go | 		if !busy { | 		if !busy || true { | TestTwoFirstConnectionsOfAnAgentLeaveOne
+# A session's re-attach goes to the process it names, and to none that the open does not reach (instances.go; spec/Takeover.tla route-to-newest, redial-takes-name).
+route-to-newest | instances.go | 	for _, as := range slices.Backward(d.instances[ep.Instance]) { | 	for _, as := range slices.Backward(d.All[ep.AgentID]) { | TestInstanceOpensOnlyItsAgent
+instance-any-agent | instances.go | 		if ep.AgentID != "" && as.agent != ep.AgentID { | 		if false && ep.AgentID != "" && as.agent != ep.AgentID { | TestInstanceOpensOnlyItsAgent
+instance-any-address | instances.go | 		if ep.NF1 != ([agentservices.RIDSize]byte{}) && !as.declaresNF1(ep.NF1) { | 		if false && ep.NF1 != ([agentservices.RIDSize]byte{}) && !as.declaresNF1(ep.NF1) { | TestInstanceOpensOnlyItsAgent
+instance-any-open | open.go | 	if !t.Instance.IsZero() && !t.ofSession() { | 	if false && !t.Instance.IsZero() && !t.ofSession() { | TestInstanceIsForASessionsOpens
+draining-takes-name | dispatcher_tcp_streams.go | 		if err := d.enterInstance(as); err != nil { | 		if d.enterRotation(agentID, as); false { | TestDrainingProcessTakesOnlyItsSessions
+draining-uncapped | instances.go | 	if n >= maxDraining { | 	if false && n >= maxDraining { | TestDrainingProcessTakesOnlyItsSessions
+instance-record-lapses | dispatcher_tcp_streams.go | 			if time.Since(as.instanceAt) >= instanceTTL/3 { | 			if false && time.Since(as.instanceAt) >= instanceTTL/3 { | TestInstanceRecordOutlivesItsTTL
+instance-control-behind-bulk | instances.go | 	ep := TCPEndpoint{E2EE: true, Answer: t.Answer, NF1: t.NF1, NF1Control: t.NF1Control, NF1Reattach: t.NF1Reattach, Instance: t.Instance} | 	ep := TCPEndpoint{E2EE: true, Answer: t.Answer, NF1: t.NF1, NF1Reattach: t.NF1Reattach, Instance: t.Instance} | TestInstanceOpensOnlyItsAgent
+# A process that another one replaced unheard is told at its next dial (dispatcher_session_takeover.go, directory/process_index.go; spec/Takeover.tla newest-dial-wins).
+newest-dial-wins | dispatcher_session_takeover.go | 	if replaced { | 	if false && replaced { | TestReconnectOfAReplacedProcess
+new-process-refused | dispatcher_session_takeover.go | 	return i, !i.IsZero() && len(metadata.ValueFromIncomingContext(ctx, agentwire.ReconnectKey)) > 0 | 	return i, !i.IsZero() && len(metadata.ValueFromIncomingContext(ctx, agentwire.ReconnectKey)) >= 0 | TestReconnectOfAReplacedProcess
+unnamed-refused | dispatcher_session_takeover.go | 	return i, !i.IsZero() && len(metadata.ValueFromIncomingContext(ctx, agentwire.ReconnectKey)) > 0 | 	return i, len(metadata.ValueFromIncomingContext(ctx, agentwire.ReconnectKey)) > 0 | TestReconnectOfAReplacedProcess
+process-unrecorded | dispatcher_subscribe.go | 		if err := idx.PutProcess(registrationCtx, agentID, process, session, again); err != nil { | 		if err := error(nil); err != nil { | TestReconnectOfAReplacedProcess
+other-credential-replaces | ../directory/process_index.go | 	return "nfltr:agent-process:" + credential + ":" + d.getCacheKey(agentID) | 	return "nfltr:agent-process:" + d.getCacheKey(agentID) | TestReconnectOfAReplacedProcess
+again-starts-a-record | ../directory/process_index.go | 			return v != nil && !v.replaces(i) | 			return !v.replaces(i) | TestReconnectOfAReplacedProcess
+relays-own-agent-refused | dispatcher_session_takeover.go | 	if d.IsInternalAgent(agentID) { | 	if false && d.IsInternalAgent(agentID) { | TestReconnectOfAReplacedProcess
+directory-failure-final | dispatcher_session_takeover.go | 		return status.Error(codes.Unavailable, "the relay's directory is unavailable: connect again") | 		return errReplacedSessionStatus | TestReconnectOfAReplacedProcess
+# The agent link on the share carriers' UDP port (agent_link_share.go; spec/SharePort.tla mutants of the same names)
+old-word | agent_link.go | 			offer = append(offer, dataplane.AgentLinkShared) | 			offer = append(offer, dataplane.AgentLinkQUIC) | TestShareLinkOffer
+offer-while-draining | agent_link.go | 	if node == nil || l.quic != nil || l.draining { | 	if node == nil || l.quic != nil { | TestShareLinkOffer
+drained-node-opened | agent_link_share.go | 	if l.draining { | 	if false && l.draining { | TestShareLinkBinds
+# A client gone before it took the agent's end (session_end_once.go)
+gone-client-not-told | session_end_once.go | 	if !sess.doneSent.Load() && !sess.abortSent.Swap(true) { | 	if false && !sess.abortSent.Swap(true) { | TestInProcClosedClientEndsTheAgentsClose
+gone-client-aborts | session_end_once.go | 		a.send(&pb.TCPData{SessionId: c.sessionID, Close: true}) | 		a.send(&pb.TCPData{SessionId: c.sessionID, Close: true, Abort: true}) | TestInProcClosedClientEndsTheAgentsClose
+closes-a-delivered-end | session_end_once.go | 	if !sess.doneSent.Load() && !sess.abortSent.Swap(true) { | 	if !sess.abortSent.Swap(true) { | TestInProcClosedClientEndsTheAgentsClose
+# How long a replaced connection's sessions run on (dispatcher_tcp_streams.go keepReplaced; spec/ReplacedDrain.tla fixed-wait, trust-word)
+replaced-fixed-wait | dispatcher_tcp_streams.go | 			bound := time.NewTimer(as.keep) | 			bound := time.NewTimer(dataplane.ReplacedWait) | TestReplacedSessionsRunForTheStatedDrain
+replaced-drain-trusted | dispatcher_tcp_streams.go | 	return dataplane.ReplacedWait + min(drain, replacedDrainMax) | 	return dataplane.ReplacedWait + min(drain, 100*replacedDrainMax) | TestReplacedSessionsRunForTheStatedDrain
+replaced-drain-unanswered | dispatcher_tcp_streams.go | 	if drainFor > 0 { | 	if false { | TestReplacedSessionsRunForTheStatedDrain
+# An address with no account that stays answers once a minute: 45 s of silence is no death (spec/ParkedAddr.tla)
+parked-silence | dispatcher.go | 	return max(d.Config.HeartbeatRecvThreshold, 3*d.parkedHeartbeat(ctx)) | 	return d.Config.HeartbeatRecvThreshold | TestParkedAgentMayBeSilent
+parked-heartbeat | dispatcher.go | 	if every := d.parkedHeartbeat(ctx); every > 0 { | 	if every := d.parkedHeartbeat(ctx); every < 0 { | TestParkedAgentMayBeSilent

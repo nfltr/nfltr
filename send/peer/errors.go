@@ -1,0 +1,106 @@
+// Copyright 2026 nfltr
+// SPDX-License-Identifier: Apache-2.0
+
+package peer
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net"
+
+	"github.com/nfltr/nfltr/relay/client/nf1"
+	"github.com/nfltr/nfltr/relaycore/core/anonshare"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+)
+
+// The errors, each saying what to do. The cause is behind it (errors.Is,
+// errors.As) and in Options.Logger's log.
+var (
+	// ErrCode is Join's: no session waits under this code.
+	ErrCode = errors.New("this code is wrong, already used or older than 10 minutes: ask the other side for a new one")
+	// ErrGuess is Offer's session's: a code is good for one attempt.
+	ErrGuess = errors.New("someone tried a wrong code, so this one no longer works: offer again and give out the new code")
+	// ErrUnused is Offer's session's: nobody joined in 10 minutes.
+	ErrUnused = errors.New("nobody joined within 10 minutes: offer again and give out the new code")
+	// ErrOver ends a session after its hour.
+	ErrOver = errors.New("a session lasts an hour and this one's is over: offer a new code to go on")
+	// ErrBudget is the relay's byte limits, of a session or of this
+	// network's day.
+	ErrBudget = errors.New("the relay carried all it carries for this session or this network today: try again tomorrow, or run your own relay")
+	// ErrFull is the relay's part for apps, taken.
+	ErrFull = errors.New("the public relay is full for apps; run your own")
+	// ErrBusy is a relay with no room, or with as many sessions or offers of
+	// this network as it takes at once or an hour.
+	ErrBusy = errors.New("too many sessions at the relay now, or offered from this network: close one, or try again in a few minutes")
+	// ErrStreams is Open's, of a session with as many streams as it holds.
+	ErrStreams = errors.New("this side has 1,024 streams open, the most a session holds: close some first")
+	// ErrPeerGone ends a session whose other side stopped without a Close.
+	ErrPeerGone = errors.New("the connection to the other side is lost (its program ended, or one of the two lost its network): offer a new code to go on")
+	// ErrRelay is a relay that cannot be reached, or carries no sessions.
+	ErrRelay = errors.New("no session at this relay: check this machine's network, the relay's name, and that it takes sessions without an account")
+	// ErrDirectOnly is a relay that carries nothing now.
+	ErrDirectOnly = errors.New("the relay carries no data now, only direct paths: leave RelayOnly off, or run your own relay")
+	// ErrUpdate is a relay or another side that this package is too old, or
+	// too new, for.
+	ErrUpdate = errors.New("the two sides or the relay do not speak the same version: update the app on both sides")
+)
+
+// The causes that are this package's own.
+var (
+	errLost   = errors.New("peer: the connection to the other side ended")
+	errDone   = errors.New("peer: the other side closed the session")
+	errOver   = errors.New("peer: the session's life is over")
+	errUnused = errors.New("peer: no join within the code's life")
+)
+
+// failure is one of the errors above and its cause.
+type failure struct{ is, cause error }
+
+func (f failure) Error() string   { return f.is.Error() }
+func (f failure) Unwrap() []error { return []error{f.is, f.cause} }
+
+// fail is err as this package says it.
+func (o Options) fail(ctx context.Context, err error) error {
+	if o.Logger != nil {
+		o.Logger.Debug("peer: ended", "err", err)
+	}
+	if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
+		return err
+	}
+	switch err {
+	case errDone:
+		return io.EOF
+	case net.ErrClosed:
+		return err
+	}
+	if status.Code(err) == codes.ResourceExhausted { // the relay's limits on addresses with no account
+		return failure{ErrBusy, err}
+	}
+	for _, m := range []struct{ from, to error }{
+		{anonshare.ErrAppsFull, ErrFull}, // before ErrBusy, which it is too
+		{anonshare.ErrUsedOrWrong, ErrCode},
+		{anonshare.ErrWrongGuess, ErrGuess},
+		{anonshare.ErrBurned, ErrGuess},
+		{errUnused, ErrUnused},
+		{errOver, ErrOver},
+		{anonshare.ErrExpired, ErrOver},
+		{anonshare.ErrBudget, ErrBudget},
+		{anonshare.ErrBusy, ErrBusy},
+		{nf1.ErrTooMany, ErrBusy},
+		{anonshare.ErrPaused, ErrDirectOnly},
+		{anonshare.ErrPeerGone, ErrPeerGone},
+		{anonshare.ErrPeerLeft, ErrPeerGone},
+		{anonshare.ErrIncomplete, ErrPeerGone}, // a CLOSE with no word
+		{anonshare.ErrCancelled, ErrPeerGone},
+		{errLost, ErrPeerGone},
+		{anonshare.ErrUpdate, ErrUpdate},
+		{anonshare.ErrPeerUpdate, ErrUpdate},
+	} {
+		if errors.Is(err, m.from) {
+			return failure{m.to, err}
+		}
+	}
+	return failure{ErrRelay, err}
+}

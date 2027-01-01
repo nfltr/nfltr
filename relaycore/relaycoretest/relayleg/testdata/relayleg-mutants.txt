@@ -1,0 +1,3 @@
+# relaycoretest/relayleg: on a TCP agent link a transfer's sessions each ride a connection of their own (scripts/go-mutants.sh, make test-go-mutants).
+relayleg-own-never | ../../core/session/agent_link.go | 	own := nf1 && l.shared[p.token] > 0 && l.own[p.token] < agentLinkOwnMax | 	own := nf1 && l.shared[p.token] > 0 && l.own[p.token] < 0*agentLinkOwnMax | TestRelayLegUDPBlockedSessionsSpread
+relayleg-own-over-the-cap | ../../core/session/agent_link.go | const agentLinkMaxConns = tcpAgentStreams + agentLinkOwnMax | const agentLinkMaxConns = tcpAgentStreams + 0*agentLinkOwnMax | TestRelayLegUDPBlockedSessionsSpread

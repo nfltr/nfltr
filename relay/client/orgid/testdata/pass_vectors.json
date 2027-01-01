@@ -1,0 +1,43 @@
+[
+  {
+    "name": "a first step, one more may follow",
+    "step": {
+      "org_id": "acme1234",
+      "id": "p-00112233445566778899aabbccddeeff",
+      "who": "person:ben@acme.example",
+      "where": "machine:db-1",
+      "service": "pg",
+      "key": "47dea58ea00fae9417ee19d76755bfef690899021132effb04fe1f9e4f0c8059",
+      "at": "2027-01-04T09:00:00Z",
+      "nb": "2027-01-04T09:00:00Z",
+      "until": "2027-01-04T13:00:00Z",
+      "more": 1
+    },
+    "body": "{\"org_id\":\"acme1234\",\"id\":\"p-00112233445566778899aabbccddeeff\",\"who\":\"person:ben@acme.example\",\"where\":\"machine:db-1\",\"service\":\"pg\",\"key\":\"47dea58ea00fae9417ee19d76755bfef690899021132effb04fe1f9e4f0c8059\",\"at\":\"2027-01-04T09:00:00Z\",\"nb\":\"2027-01-04T09:00:00Z\",\"until\":\"2027-01-04T13:00:00Z\",\"more\":1}",
+    "signer": "fd110d301d2f077de1414b8f99f441b1403fab207b2052fbd2c065e4ee8e7dc2",
+    "seed": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+    "signed": "bmZsdHItb3JnLXBhc3MtdjEAeyJvcmdfaWQiOiJhY21lMTIzNCIsImlkIjoicC0wMDExMjIzMzQ0NTU2Njc3ODg5OWFhYmJjY2RkZWVmZiIsIndobyI6InBlcnNvbjpiZW5AYWNtZS5leGFtcGxlIiwid2hlcmUiOiJtYWNoaW5lOmRiLTEiLCJzZXJ2aWNlIjoicGciLCJrZXkiOiI0N2RlYTU4ZWEwMGZhZTk0MTdlZTE5ZDc2NzU1YmZlZjY5MDg5OTAyMTEzMmVmZmIwNGZlMWY5ZTRmMGM4MDU5IiwiYXQiOiIyMDI3LTAxLTA0VDA5OjAwOjAwWiIsIm5iIjoiMjAyNy0wMS0wNFQwOTowMDowMFoiLCJ1bnRpbCI6IjIwMjctMDEtMDRUMTM6MDA6MDBaIiwibW9yZSI6MX0=",
+    "sig": "kypoCbyP/X/VM/42Sflm0vLm2VAEw5WiXD+0DVTzKKos8WWeBblfgtBPsNOyXwg2a5HAcuJTLSuBfPrtRav4Ag==",
+    "up": "8ad379f069b9662d5bcba61a2bb66a4be00729d42525e7e9bdaac7e072eaeccc"
+  },
+  {
+    "name": "the step under it, no end written",
+    "step": {
+      "org_id": "acme1234",
+      "id": "p-ffeeddccbbaa99887766554433221100",
+      "who": "machine:cem-1",
+      "where": "machine:db-1",
+      "service": "pg",
+      "key": "8cef065b7af83669150b7d32704d3d3e75c3e9aee0d4f6740544c68e81b377aa",
+      "at": "2027-01-04T09:01:00Z",
+      "nb": "2027-01-04T09:01:00Z",
+      "up": "8ad379f069b9662d5bcba61a2bb66a4be00729d42525e7e9bdaac7e072eaeccc"
+    },
+    "body": "{\"org_id\":\"acme1234\",\"id\":\"p-ffeeddccbbaa99887766554433221100\",\"who\":\"machine:cem-1\",\"where\":\"machine:db-1\",\"service\":\"pg\",\"key\":\"8cef065b7af83669150b7d32704d3d3e75c3e9aee0d4f6740544c68e81b377aa\",\"at\":\"2027-01-04T09:01:00Z\",\"nb\":\"2027-01-04T09:01:00Z\",\"up\":\"8ad379f069b9662d5bcba61a2bb66a4be00729d42525e7e9bdaac7e072eaeccc\"}",
+    "signer": "47dea58ea00fae9417ee19d76755bfef690899021132effb04fe1f9e4f0c8059",
+    "seed": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+    "signed": "bmZsdHItb3JnLXBhc3MtdjEAeyJvcmdfaWQiOiJhY21lMTIzNCIsImlkIjoicC1mZmVlZGRjY2JiYWE5OTg4Nzc2NjU1NDQzMzIyMTEwMCIsIndobyI6Im1hY2hpbmU6Y2VtLTEiLCJ3aGVyZSI6Im1hY2hpbmU6ZGItMSIsInNlcnZpY2UiOiJwZyIsImtleSI6IjhjZWYwNjViN2FmODM2NjkxNTBiN2QzMjcwNGQzZDNlNzVjM2U5YWVlMGQ0ZjY3NDA1NDRjNjhlODFiMzc3YWEiLCJhdCI6IjIwMjctMDEtMDRUMDk6MDE6MDBaIiwibmIiOiIyMDI3LTAxLTA0VDA5OjAxOjAwWiIsInVwIjoiOGFkMzc5ZjA2OWI5NjYyZDViY2JhNjFhMmJiNjZhNGJlMDA3MjlkNDI1MjVlN2U5YmRhYWM3ZTA3MmVhZWNjYyJ9",
+    "sig": "Tep0JiLlltJCryszBQkHgF2+B9GwbVLqNYp/rwPcO9k2Drak9ZbnFSJ4y5u96p63UW6m16LF522sYmvQY47GDw==",
+    "up": "14f14fd07f07e9435c91a32321af3b4f200741a00382b8cbd706d90d29acb157"
+  }
+]

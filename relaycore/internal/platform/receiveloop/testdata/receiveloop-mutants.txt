@@ -1,0 +1,3 @@
+# internal/platform/receiveloop: what a receive loop holds (scripts/go-mutants.sh, make test-go-mutants).
+queue-frames-only | queue.go | 		if n := len(q.buf) - q.head; n == 0 || n < q.max && (q.maxBytes == 0 || q.bytes+size <= q.maxBytes) { | 		if n := len(q.buf) - q.head; n == 0 || n < q.max && size >= 0 { | TestBoundsBytes
+hold-leaks-at-end | receive.go | 	release(held.Load()) // what an early end left unprocessed | 	_ = held.Load() | TestBoundsHold

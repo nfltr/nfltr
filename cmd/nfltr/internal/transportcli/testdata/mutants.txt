@@ -1,0 +1,34 @@
+# Planted bugs of the client's organisation mode (MUTANTS_PKG=cmd/nfltr/internal/transportcli
+# scripts/orgpki-mutants.sh, make test-orgpki-mutants). Model: relay
+# spec/proverif/e2ee_tcp.pv (downgrade-plain). The mode is this machine's
+# own: an unreadable enrolment never makes a session plain. The session's
+# mutants (relay-answer-downgrades, client-no-cut-on-update) moved with
+# its code to the relay SDK (client/nfnet dial_test.go, org_test.go).
+downgrade-plain | org_session.go | 			return nil, fmt.Errorf("%w (--plain reaches a plain service on purpose)", err) | 			return nil, nil | TestClientE2EEMode
+lapsed-checkpoint-kept | org_session.go | 	if _, _ = m.Reload(now); lapsed() { | 	if _, _ = m.Reload(now); false { | TestClientTakesACheckpointPastItsLapse
+# After a rotation the machine holds the old issuer's CRL, which admits no one.
+rotated-crl-kept | org_session.go | 		if crl, err := x509.ParseRevocationList(der); err == nil && crl.CheckSignatureFrom(issuer) == nil && now.Before(crl.NextUpdate) { | 		if crl, err := x509.ParseRevocationList(der); err == nil && issuer != nil && now.Before(crl.NextUpdate) { | TestClientTakesTheCRLOfARotatedIssuer
+lapsed-crl-kept | org_session.go | 		if crl, err := x509.ParseRevocationList(der); err == nil && crl.CheckSignatureFrom(issuer) == nil && now.Before(crl.NextUpdate) { | 		if crl, err := x509.ParseRevocationList(der); err == nil && crl.CheckSignatureFrom(issuer) == nil { | TestClientTakesTheCRLOfARotatedIssuer
+first-session-does-not-wait | org_session.go | 	for end := time.Now().Add(renewWait); behind() && time.Now().Before(end); reload() { | 	for end := time.Now(); behind() && time.Now().Before(end); reload() { | TestFirstSessionAfterARotationWaitsForTheRenewal
+reread-poll-only | org_session.go | 		events, errs = w.Events, w.Errors | 		events, errs = nil, nil | TestWatchOrgTakesARevocationAtItsChangeNotice
+# Vendor access across relay accounts: a name is this machine's own
+# organisation's; only --org opens it in a customer's, on a held grant.
+xorg-name-captured | names.go | 			return nfnet.Target{}, &nfnet.Error{Code: nfnet.CodeUsage, Message: err.Error() + "; " + grantedElsewhere(d.Name, orgs)} | 			return n.across(ctx, Dest{Name: d.Name, Org: orgs[0]}) | TestABareNameIsNeverAnotherOrganisations
+xorg-name-cross-first | names.go | 	if d.Org != "" && d.Org != n.own { | 	if d.Org == "" && len(n.granting(d.Name)) > 0 { d.Org = n.granting(d.Name)[0] }; if d.Org != "" && d.Org != n.own { | TestABareNameIsNeverAnotherOrganisations
+xorg-any-service | names.go | 		if h.Where == name.Where && h.Service == name.Service { | 		if h.Service == name.Service { | TestABareNameIsNeverAnotherOrganisations
+xorg-refused-as-no-grant | names.go | 			return nfnet.Target{}, n.refused(f.err) | 			_ = f.err | TestABareNameIsNeverAnotherOrganisations
+# Names with no relay to ask refuse; nfltr ssh --org panicked there.
+names-nil-get-not-found | names.go | 		f.err = &nfnet.Error{Code: nfnet.CodeUsage, Message: "no relay to resolve " + name.String()} | 		f.err = nil | TestABareNameIsNeverAnotherOrganisations
+# (hosted re-date) nfltr up on the root's machine re-dates a hosted
+# organisation's version (the relay server's spec/HostedIssuer Redate).
+up-no-redate | org_keep.go | 	run.Go(func() { KeepRedated(ctx, OrgIssuerDir(), mb, logger, democlock.Now, redateEvery) }) | 	_ = democlock.Now | TestUpRunsTheHostedRedate
+redate-makes-issuer-dir | org_redate.go | 	_, err := os.Stat(filepath.Join(dir, orgissuer.VersionFile)) | 	_, err := os.Stat(filepath.Dir(dir)) | TestUpRedateMakesNoIssuerDir
+# A torn customers file never reads as no customers; two adds keep both.
+customers-torn-silent | org_customers.go | 	if err == nil && (len(data) == 0 || data[len(data)-1] != '\n') { | 	if false { | TestCustomersTornIsLoud
+customers-unlocked | org_customers.go | 	unlock, err := filelock.Lock(filepath.Join(dir, CustomersFile+".lock")) | 	unlock, err, _ := func() {}, error(nil), filelock.Lock | TestAddCustomerConcurrentKeepsBoth
+# A vendor's request that waits is told as waiting, never as one to make
+# again; what became of it is kept once the relay no longer holds it.
+asked-last-wins | org_asked.go | 			return 1 | 			return 0 | TestCrossAsksKeepWhatWasLearned
+asked-any-organisation | org_asked.go | 		if a.Where != name.Where || a.Service != name.Service || org != "" && a.Org != org || a.State(now) == AskUnsent { | 		if a.Where != name.Where || a.Service != name.Service || a.State(now) == AskUnsent { | TestCrossAsksKeepWhatWasLearned
+asked-denial-forgotten | org_asked.go | 			a.Denied = now.UTC() | 			_ = now | TestCrossAsksKeepWhatWasLearned
+asked-end-fraction | org_asked.go | func GrantEnd(until time.Time) time.Time { return until.UTC().Truncate(time.Second) } | func GrantEnd(until time.Time) time.Time { return until.UTC() } | TestCrossAsksKeepWhatWasLearned

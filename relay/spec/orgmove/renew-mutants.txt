@@ -1,0 +1,10 @@
+# <mutant> <property>: TLC on OrgRenew.cfg's constants with that Mutant must
+# report <property> violated (scripts/spec-orgmove.sh renew). log-only is the
+# code before: an unchanged renewal refused for a group signed since the move.
+log-only UnchangedSigns
+sign-forgets UnchangedSigns
+former-is-damage UnchangedSigns
+log-ignored SilentWithinLast
+damage-skipped SilentWithinLast
+no-root-check SilentWithinSigned
+any-key SilentWithinSigned
