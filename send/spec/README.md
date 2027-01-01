@@ -614,15 +614,16 @@ reads that it may send no more ends its own half (`Hear`). A person ends a
 pairing (`Remove`) with the other phone open or closed (`Close`, `Open`). Two
 pairings, an app closed or opened twice: `InboxPair.cfg` 1,174 states;
 `InboxPairOld.cfg`, where the side that scans knows one direction only, 920.
-`InboxPairUp.cfg`, 23,041 states, begins with a phone and a computer that were
+`InboxPairUp.cfg`, 24,719 states, begins with a phone and a computer that were
 paired when a computer had no way back: the computer's answer names the key
 that it sends with (`Offer`), the phone's person says yes, no, or yes later in
 the list (`Let`, `LetNot`, `TurnOn`), and the phone gives its address (`Tell`).
 A yes is switched off and on again there, twice (`TurnOff`, `TurnOn`): the grant
 ends or is made (`Make`), then the list says so (`Say`), and an app that dies
 between is put right as it opens. The computer reads "off", which ends nothing
-(`HearOff`), and the phone takes its address back (`Tell`).
-With three pairings and four changes all hold too (13,998, 9,360 and 504,680).
+(`HearOff`), and the phone takes its address back (`Tell`). The computer keeps
+that one to ask with alone (`AskOff`): a removal after the switch still reaches it.
+With three pairings and four changes all hold too (13,998, 9,360 and 522,776).
 
 | invariant / property | meaning |
 |---|---|
@@ -637,6 +638,7 @@ With three pairings and four changes all hold too (13,998, 9,360 and 504,680).
 | `SwitchReaches` | at the next contact the computer knows whether it may send |
 | `Stays` | a pairing that both keep ends by a person's word or a newer pairing, never by an answer about an older one |
 | `EndsBoth` | a removal reaches the other phone at its next contact: in the end both keep a pairing or neither does. A computer that was given no way back never asks, and may list the phone on |
+| `StillAsks` | a computer that was given an address keeps it to ask with for as long as it lists that phone, switched off or not |
 
 | witness (violated) | shows |
 |---|---|
@@ -650,6 +652,7 @@ With three pairings and four changes all hold too (13,998, 9,360 and 504,680).
 | `WitnessOffStillSends` | after a switch-off too |
 | `WitnessOnAgain` | switched on again the computer sends, with no new pairing |
 | `WitnessCutSwitch` | the app died between the grant and the list |
+| `WitnessOffThenRemoved` | a computer that was switched off, and then removed, reads that it was |
 
 | mutant | the failure it plants | caught by |
 |---|---|---|
@@ -671,6 +674,7 @@ With three pairings and four changes all hold too (13,998, 9,360 and 504,680).
 | `no-settle` | a grant that the list does not say stays good after a crash | `NoIsNo` |
 | `off-ends-all` | the computer reads a switch-off as a removal and ends the phone's sends | `Stays` |
 | `off-untold` | the computer is never told, and offers to send to a phone that refuses it | `SwitchReaches` |
+| `off-forgets` | the computer forgets the address at the switch-off, and lists the phone after it was removed there | `StillAsks` |
 | `keeps-way` | a removal at the computer ends its grant and keeps the phone's address | `OneEntry` |
 
 | assumption | why |
@@ -910,6 +914,7 @@ faults of the code are `cmd/nfltr/internal/inboxd/testdata/mutants.txt`.
 | `InboxGrant.tla` `Ask`, `Land`, `Count`, `Revoke`, `Expire`, `Die` | nfltr `cmd/nfltr/internal/inboxd/grantserve.go` (`ask`, `landing`, `landed`, `take`, `over` read at each session and at the landing), `grants.go` (`make`, `revoke`, `state`); `xfer/stripe.go` (`Receiving.Check`, `Landing`, `Committed`) |
 | `InboxPair.tla` `ScanYes`, `ShowYes`, `Keep`, `Sure`, `GiveUp` | `push/pair.go` (`Reading.Read`: `Keep` before the close, `Show`: its last wait); the phone's app (not in this repository) |
 | `InboxPair.tla` `Ask`, `Land`, `Refused`, `Hear`, `Remove`, `Open`, `Close` | the phone's app (not in this repository); of a computer `cmd/nfltr/internal/catcli/todevice.go` (`SendToDevice`, `AskDevices`), `cmd/nfltr/internal/inboxd/grants.go` (`Revoke`), `grantserve.go` |
+| `InboxPair.tla` `AskOff` | `cmd/nfltr/internal/inboxd/grants.go` (`ToAsk`), `grantserve.go` `about`, `cmd/nfltr/internal/catcli/todevice.go` `AskDevices` |
 | `InboxPair.tla` `TurnOff`, `TurnOn`, `Make`, `Say`, `HearOff`, and the settling in `Open` | the phone's app (not in this repository); of a computer `cmd/nfltr/internal/inboxd/grants.go` (`SwitchOff`, `Removed`), `cmd/nfltr/internal/catcli/todevice.go` `SendToDevice` |
 | `InboxPair.tla` `Offer`, `Let`, `LetNot`, `Tell` | `push/look.go` (`About.Device`, `Grant.GiveBack`, `ReadBack`); nfltr `cmd/nfltr/internal/inboxd/grantserve.go` `about` |
 | `InboxStore.tla` | `xfer/objects.go`; nfltr `cmd/nfltr/internal/catcli/place_bucket.go`, `inbox.go` (`add`: `List`) |

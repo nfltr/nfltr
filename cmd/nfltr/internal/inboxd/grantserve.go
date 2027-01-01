@@ -352,8 +352,13 @@ func (v *GrantServer) about(c net.Conn, at *Serving, key ed25519.PublicKey, t pu
 	a.Device = at.Key
 	if t.Back {
 		if _, err := v.S.Keep(gate.Id, time.Now(), func(g *Grant) {
+			if g.Back != "" {
+				g.Asks = &Asks{g.Back, g.Door}
+			}
 			if g.Kind, g.Back, g.Door = inboxgrant.KindOf(d.Kind), d.Back, at.Name; d.Back == "" { // it was switched off there
 				g.Door, g.Buffer = "", nil
+			} else {
+				g.Asks = nil
 			}
 		}); err != nil {
 			return push.About{Message: errUnreadable.Message}

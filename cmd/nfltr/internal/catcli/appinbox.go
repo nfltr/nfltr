@@ -4,9 +4,11 @@
 package catcli
 
 import (
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -157,7 +159,8 @@ func ReadAppInbox() (AppInbox, error) {
 	return in, err
 }
 
-// AppInboxOn switches the inbox on, into dir. One that is on keeps the
+// AppInboxOn switches the inbox on, into where it was when it was last switched
+// off (nfltr inbox on keeps to that too), else dir. One that is on keeps the
 // directory it has. It installs no service: the app is not nfltr.
 func AppInboxOn(dir string) error {
 	if need := appNeed(); need != "" {
@@ -176,12 +179,21 @@ func AppInboxOn(dir string) error {
 	}
 	if own := inboxDir(); own != "" { // the person's own phones' inbox becomes this machine's
 		dir = own
-	}
-	if err := os.MkdirAll(dir, 0o700); err != nil { // nosemgrep: incorrect-default-permission -- a directory, owner only
+	} else if dir, err = lastInbox(dir); err != nil {
 		return err
 	}
 	cfg.Inbox = dir
 	return cliconfig.SaveConfig(cfg)
+}
+
+// lastInbox is where the inbox was when it was last switched off, else dir: it
+// takes files when this returns.
+func lastInbox(dir string) (string, error) {
+	dir = cmp.Or(cliconfig.LoadConfig().InboxWas, dir)
+	if s3.Is(dir) {
+		return dir, tryBucket(dir, io.Discard)
+	}
+	return dir, os.MkdirAll(dir, 0o700) // nosemgrep: incorrect-default-permission -- a directory, owner only
 }
 
 // AppInboxOff switches it off, whichever switched it on: nothing more is taken

@@ -10,6 +10,13 @@ lead: "What changed in each release, newest first. A behaviour change that can s
 
 <!-- nfltr-doccheck: skip-file historical -->
 
+## v2.1.164 {#v2-1-164}
+
+### Fixes {#v2-1-164-fixes}
+
+- **The inbox keeps its folder when the Ferryit computer app switches it off and on.** Before, the app could start again with its own folder in place of the one you had chosen.
+- **A phone that switched off a computer and then removed it goes from that computer's list.** Before, the computer went on listing it. This needs the new version on the computer before the phone switches it off.
+
 ## v2.1.162 {#v2-1-162}
 
 ### Improvements {#v2-1-162-improvements}

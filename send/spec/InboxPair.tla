@@ -24,6 +24,9 @@
 \* The person may switch that off and on again in the list. Off is no removal:
 \* what the phone sends goes on, so the answer is "off" and not "gone". The
 \* switch writes the grant and then the list, and the app may die between.
+\*
+\* A computer that hears "off" sends there no more, and keeps the address to ask
+\* with alone: it is how it reads a removal that comes after the switch.
 
 EXTENDS Naturals, FiniteSets
 
@@ -52,6 +55,7 @@ VARIABLES
     under,   \* s -> the other's pairing its send was admitted under
     removed, \* s -> the pairings that the person at s ended
     way,     \* the pairing under which "show" has the address of "scan" (0: none)
+    asks,    \* the pairing whose address "show" keeps to ask with alone: it was switched off (0: none)
     offer,   \* what "scan" asks its person: "-" | "pinned" | "other", whose key was named
     no,      \* the pairings to whose way back the person at "scan" said no
     says,    \* the list of "scan" says that "show" may send
@@ -61,9 +65,9 @@ VARIABLES
     turns,
     bad      \* a step that must never happen, by name
 
-vars == <<on, hold, gives, pend, n, ph, who, mail, yes, ask, ans, under, removed, way, offer, no, says, mid, flips, turns, bad>>
+vars == <<on, hold, gives, pend, n, ph, who, mail, yes, ask, ans, under, removed, way, asks, offer, no, says, mid, flips, turns, bad>>
 switch == <<says, mid, flips>>
-back == <<way, offer, no, switch>>
+back == <<way, asks, offer, no, switch>>
 pairing == <<pend, n, ph, who, mail, yes>>
 talk == <<ask, ans, under>>
 
@@ -75,7 +79,7 @@ TypeOK ==
     /\ who \in {"-", "scan", "stranger"} /\ mail \in 0..Rounds /\ yes \subseteq Sides
     /\ ask \in [Sides -> 0..Rounds] /\ ans \in [Sides -> {"-", "ok", "gone", "off"}]
     /\ under \in [Sides -> 0..Rounds] /\ removed \in [Sides -> SUBSET (1..Rounds)]
-    /\ way \in 0..Rounds /\ offer \in {"-", "pinned", "other"} /\ no \subseteq 1..Rounds
+    /\ way \in 0..Rounds /\ asks \in 0..Rounds /\ offer \in {"-", "pinned", "other"} /\ no \subseteq 1..Rounds
     /\ says \in BOOLEAN /\ mid \in {"-", "on", "made", "off"} /\ flips \in 0..Flips
     /\ turns \in 0..Turns
     /\ bad \subseteq {"stranger", "unasked", "late", "twice", "key"}
@@ -84,7 +88,7 @@ Init ==
     /\ on = Sides
     /\ hold = [s \in Sides |-> IF Upgrade THEN 1 ELSE 0]
     /\ gives = [s \in Sides |-> IF Upgrade /\ s = "show" THEN 1 ELSE 0]
-    /\ way = 0 /\ offer = "-" /\ no = {}
+    /\ way = 0 /\ asks = 0 /\ offer = "-" /\ no = {}
     /\ says = FALSE /\ mid = "-" /\ flips = 0
     /\ pend = 0 /\ n = (IF Upgrade THEN 1 ELSE 0) /\ ph = "none" /\ who = "-" /\ mail = 0 /\ yes = {}
     /\ ask = [s \in Sides |-> 0] /\ ans = [s \in Sides |-> "-"] /\ under = [s \in Sides |-> 0]
@@ -144,14 +148,14 @@ Keep == /\ mail # 0 /\ "scan" \in on /\ mail' = 0
         /\ bad' = IF "scan" \in yes \/ OldScan THEN bad ELSE bad \cup {"unasked"}
         /\ ph' = IF ph = "told" THEN "kept" ELSE ph
         /\ offer' = "-" /\ says' = ~OldScan /\ mid' = "-"
-        /\ UNCHANGED <<flips, way, no, on, pend, n, who, yes, talk, removed, turns>>
+        /\ UNCHANGED <<flips, way, asks, no, on, pend, n, who, yes, talk, removed, turns>>
 DoneEarly == /\ Mutant = "done-early" /\ ph = "told" /\ mail # 0 /\ ph' = "kept"
              /\ UNCHANGED <<back, on, hold, gives, pend, n, who, mail, yes, talk, removed, turns, bad>>
 
 \* Sure: "show" heard done and keeps the pairing.
 Sure == /\ ph = "kept" /\ "show" \in on
         /\ hold' = [hold EXCEPT !["show"] = pend] /\ gives' = [gives EXCEPT !["show"] = pend]
-        /\ pend' = 0 /\ ph' = "none" /\ way' = IF OldScan THEN 0 ELSE pend
+        /\ pend' = 0 /\ ph' = "none" /\ way' = (IF OldScan THEN 0 ELSE pend) /\ asks' = 0
         /\ UNCHANGED <<offer, no, switch, on, n, who, mail, yes, talk, removed, turns, bad>>
 
 \* GiveUp: a no, a wait that ended, a lost connection, at any step. What
@@ -173,6 +177,13 @@ Ask(s) == /\ Sides \subseteq on /\ Way(s) # 0 /\ ask[s] = 0
           /\ ans' = [ans EXCEPT ![s] = IF Admits(Other(s)) # 0 THEN "ok" ELSE Refusal(s)]
           /\ under' = [under EXCEPT ![s] = Admits(Other(s))]
           /\ UNCHANGED <<back, on, hold, gives, pairing, removed, turns, bad>>
+
+\* AskOff: "show" asks where it may not send. It reads a refusal, or that it may
+\* again, which changes nothing: that is the phone's to say (Tell).
+AskOff == /\ Sides \subseteq on /\ way = 0 /\ asks # 0 /\ ask["show"] = 0
+          /\ ph \notin {"told", "kept"} /\ Admits("scan") = 0
+          /\ ask' = [ask EXCEPT !["show"] = asks] /\ ans' = [ans EXCEPT !["show"] = Refusal("show")]
+          /\ UNCHANGED <<under, back, on, hold, gives, pairing, removed, turns, bad>>
 
 \* Land: the send's files are put in place, the grant read again under its
 \* lock (InboxGrant.tla Land). A phone that was paired anew and does not know
@@ -196,10 +207,10 @@ Hear(s) == /\ ans[s] = "gone"
            /\ IF (ask[s] = hold[s] /\ Mutant # "hears-not") \/ Mutant = "late-word"
               THEN /\ hold' = [hold EXCEPT ![s] = 0]
                    /\ gives' = IF Mutant = "hears-half" THEN gives ELSE [gives EXCEPT ![s] = 0]
-                   /\ way' = IF s = "show" THEN 0 ELSE way
+                   /\ way' = (IF s = "show" THEN 0 ELSE way) /\ asks' = (IF s = "show" THEN 0 ELSE asks)
                    /\ offer' = IF s = "scan" THEN "-" ELSE offer
                    /\ says' = (s = "show" /\ says) /\ mid' = IF s = "scan" THEN "-" ELSE mid
-              ELSE UNCHANGED <<hold, gives, way, offer, says, mid>>
+              ELSE UNCHANGED <<hold, gives, way, asks, offer, says, mid>>
            /\ Quiet(s)
            /\ UNCHANGED <<flips, no, on, pairing, removed, turns, bad>>
 
@@ -222,26 +233,26 @@ Offer(k) == /\ Upgrade /\ ans["scan"] = "ok" /\ ask["scan"] = hold["scan"] /\ ho
                THEN /\ gives' = [gives EXCEPT !["scan"] = hold["scan"]]
                     /\ bad' = bad \cup {"unasked"} /\ UNCHANGED offer
                ELSE offer' = k /\ UNCHANGED <<gives, bad>>
-            /\ UNCHANGED <<switch, way, no, on, hold, pairing, talk, removed, turns>>
+            /\ UNCHANGED <<switch, way, asks, no, on, hold, pairing, talk, removed, turns>>
 \* Let: the person's yes makes the grant (mutant "wrong-key": for any key).
 Let == /\ "scan" \in on /\ offer # "-" /\ (offer = "pinned" \/ Mutant = "wrong-key")
        /\ gives' = [gives EXCEPT !["scan"] = hold["scan"]] /\ offer' = "-"
        /\ bad' = IF offer = "pinned" THEN bad ELSE bad \cup {"key"}
        /\ says' = TRUE
-       /\ UNCHANGED <<mid, flips, way, no, on, hold, pairing, talk, removed, turns>>
+       /\ UNCHANGED <<mid, flips, way, asks, no, on, hold, pairing, talk, removed, turns>>
 \* LetNot: a no changes nothing (mutant "no-is-yes": the grant is made).
 LetNot == /\ "scan" \in on /\ offer = "pinned" /\ offer' = "-" /\ no' = no \cup {hold["scan"]}
           /\ gives' = IF Mutant = "no-is-yes" THEN [gives EXCEPT !["scan"] = hold["scan"]] ELSE gives
-          /\ UNCHANGED <<switch, way, on, hold, pairing, talk, removed, turns, bad>>
+          /\ UNCHANGED <<switch, way, asks, on, hold, pairing, talk, removed, turns, bad>>
 \* TurnOn: the person turns it on in the list after all, and is asked no more.
 \* Make: the grant is made. Say: the list has what the grant is.
 TurnOn == /\ "scan" \in on /\ mid = "-" /\ hold["scan"] \in no /\ no' = no \ {hold["scan"]}
           /\ mid' = "on"
-          /\ UNCHANGED <<says, flips, way, offer, on, hold, gives, pairing, talk, removed, turns, bad>>
+          /\ UNCHANGED <<says, flips, way, asks, offer, on, hold, gives, pairing, talk, removed, turns, bad>>
 Make == /\ mid = "on" /\ mid' = "made" /\ gives' = [gives EXCEPT !["scan"] = hold["scan"]]
-        /\ UNCHANGED <<says, flips, way, offer, no, on, hold, pairing, talk, removed, turns, bad>>
+        /\ UNCHANGED <<says, flips, way, asks, offer, no, on, hold, pairing, talk, removed, turns, bad>>
 Say == /\ mid \in {"made", "off"} /\ says' = (mid = "made") /\ mid' = "-"
-       /\ UNCHANGED <<flips, way, offer, no, on, hold, gives, pairing, talk, removed, turns, bad>>
+       /\ UNCHANGED <<flips, way, asks, offer, no, on, hold, gives, pairing, talk, removed, turns, bad>>
 \* TurnOff: the person switches it off: the grant ends first. A yes that is
 \* under way at that moment makes none any more (mutant "yes-wins": it does).
 \* Mutant "off-ignored": it says that it did and does nothing.
@@ -251,15 +262,17 @@ TurnOff == /\ Upgrade /\ "scan" \in on /\ flips < Flips /\ hold["scan"] # 0
            /\ IF Mutant = "off-ignored" THEN UNCHANGED <<gives, mid>>
               ELSE /\ gives' = [gives EXCEPT !["scan"] = 0]
                    /\ mid' = IF mid # "on" THEN "off" ELSE IF Mutant = "yes-wins" THEN mid ELSE "-"
-           /\ UNCHANGED <<says, way, offer, on, hold, pairing, talk, removed, turns, bad>>
+           /\ UNCHANGED <<says, way, asks, offer, on, hold, pairing, talk, removed, turns, bad>>
 \* Tell: the phone gives its address once its grant is made, and takes it back
 \* once it switched that off (mutant "off-untold"), on a session that the
 \* computer admits it to, and again until it was heard. The computer keeps it
-\* with that pairing.
+\* with that pairing, and one that was taken back to ask with alone (mutant
+\* "off-forgets": it keeps none).
 Tell == /\ Upgrade /\ Sides \subseteq on /\ hold["scan"] # 0 /\ ph = "none" /\ mid = "-"
         /\ gives["show"] # 0
         /\ way' = IF gives["scan"] # 0 THEN gives["show"] ELSE 0
         /\ way' # way /\ (way' = 0 => Mutant # "off-untold")
+        /\ asks' = IF way' = 0 /\ Mutant # "off-forgets" THEN gives["show"] ELSE 0
         /\ UNCHANGED <<switch, offer, no, on, hold, gives, pairing, talk, removed, turns, bad>>
 
 ---------------------------------------------------------------------------
@@ -274,6 +287,7 @@ Remove(s) == /\ s \in on /\ hold[s] # 0
              /\ hold' = [hold EXCEPT ![s] = 0]
              /\ gives' = IF Mutant = "keeps-grant" THEN gives ELSE [gives EXCEPT ![s] = 0]
              /\ way' = IF s = "show" /\ Mutant # "keeps-way" THEN 0 ELSE way
+             /\ asks' = (IF s = "show" THEN 0 ELSE asks)
              /\ offer' = IF s = "scan" THEN "-" ELSE offer
              /\ IF s = "scan" THEN says' = FALSE /\ mid' = "-" ELSE UNCHANGED <<says, mid>>
              /\ IF Mutant = "send-goes-on" THEN UNCHANGED talk ELSE Quiet(s)
@@ -296,23 +310,23 @@ Close(s) == /\ s \in on /\ turns < Turns /\ turns' = turns + 1 /\ on' = on \ {s}
                     /\ offer' = IF offer = "pinned" THEN offer ELSE "-"  \* that one is kept
                     /\ ph' = IF who = "scan" /\ ph \in {"read", "asked"} THEN "none" ELSE ph
                     /\ mid' = "-" /\ no' = IF mid \in {"on", "made"} THEN no \cup {hold["scan"]} ELSE no
-            /\ UNCHANGED <<says, flips, n, who, yes, removed, bad>>
+            /\ UNCHANGED <<asks, says, flips, n, who, yes, removed, bad>>
 Open(s) == /\ s \notin on /\ turns < Turns /\ turns' = turns + 1 /\ on' = on \cup {s}
            /\ IF s = "scan" /\ Mutant # "no-settle"
               THEN /\ gives' = IF says THEN gives ELSE [gives EXCEPT !["scan"] = 0]
                    /\ says' = (gives["scan"] # 0 /\ says)
               ELSE UNCHANGED <<gives, says>>
-           /\ UNCHANGED <<way, offer, no, mid, flips, hold, pairing, talk, removed, bad>>
+           /\ UNCHANGED <<way, asks, offer, no, mid, flips, hold, pairing, talk, removed, bad>>
 
 Next ==
     \/ Show \/ ReadAgain \/ ScanYes \/ ShowYes \/ Keep \/ DoneEarly \/ Sure \/ GiveUp
     \/ \E w \in {"scan", "stranger"} : Read(w)
     \/ \E k \in {"pinned", "other"} : Offer(k)
-    \/ Let \/ LetNot \/ TurnOn \/ Make \/ Say \/ TurnOff \/ Tell
+    \/ Let \/ LetNot \/ TurnOn \/ Make \/ Say \/ TurnOff \/ Tell \/ AskOff
     \/ \E s \in Sides : Ask(s) \/ Land(s) \/ Refused(s) \/ Hear(s) \/ HearOff(s) \/ Remove(s) \/ Close(s) \/ Open(s)
 
 Spec == /\ Init /\ [][Next]_vars
-        /\ WF_vars(Sure) /\ WF_vars(GiveUp) /\ WF_vars(Keep) /\ WF_vars(Tell) /\ WF_vars(Make) /\ WF_vars(Say)
+        /\ WF_vars(Sure) /\ WF_vars(GiveUp) /\ WF_vars(Keep) /\ WF_vars(Tell) /\ WF_vars(Make) /\ WF_vars(Say) /\ WF_vars(AskOff)
         /\ \A s \in Sides : WF_vars(Ask(s)) /\ WF_vars(Land(s)) /\ WF_vars(Refused(s)) /\ WF_vars(Hear(s)) /\ WF_vars(HearOff(s))
 
 ---------------------------------------------------------------------------
@@ -325,7 +339,7 @@ BothSaidYes == "unasked" \notin bad
 NoneAfterRemove == "late" \notin bad
 \* OneEntry: what a phone lets in and what its person sees are one: no grant
 \* without its entry in the list.
-OneEntry == (\A s \in Sides : gives[s] \in {0, hold[s]}) /\ way \in {0, hold["show"]}
+OneEntry == (\A s \in Sides : gives[s] \in {0, hold[s]}) /\ way \in {0, hold["show"]} /\ asks \in {0, hold["show"]}
 \* OwnKey: a computer is let in by the key of the address that the phone is
 \* paired with, and by no other.
 OwnKey == "key" \notin bad
@@ -347,8 +361,11 @@ Stays == [][ \A s \in Sides : (hold["show"] = hold["scan"] /\ hold[s] # 0 /\ hol
 \* "hears-not": the answer changes nothing).
 \* A computer that was given no way back never asks: it lists a phone that
 \* removed it until its owner does, and can send it nothing.
-Settled == (hold["show"] = 0) = (hold["scan"] = 0) \/ (Upgrade /\ hold["show"] # 0 /\ way = 0)
+Settled == (hold["show"] = 0) = (hold["scan"] = 0) \/ (Upgrade /\ hold["show"] # 0 /\ way = 0 /\ asks = 0)
 EndsBoth == <>[](Settled \/ on # Sides)
+\* StillAsks: a computer that was given an address has it to ask with for as long
+\* as it lists that phone, switched off or not (mutant "off-forgets").
+StillAsks == [][ (way # 0 \/ asks # 0) /\ hold'["show"] = hold["show"] => way' # 0 \/ asks' # 0 ]_vars
 \* SwitchReaches: at the next contact the computer knows whether it may send.
 SwitchReaches == Upgrade => <>[](hold["show"] = 0 \/ hold["scan"] = 0 \/ (way # 0) = (gives["scan"] # 0) \/ on # Sides)
 
@@ -362,5 +379,6 @@ WitnessNoStillSends == ~(no = {1} /\ ans["scan"] = "ok" /\ hold["scan"] = 1)
 WitnessOffStillSends == ~(flips = 1 /\ no = {1} /\ says = FALSE /\ mid = "-" /\ ans["scan"] = "ok" /\ hold["show"] = 1)
 WitnessOnAgain == ~(flips = 1 /\ n = 1 /\ ans["show"] = "ok")
 WitnessCutSwitch == ~("scan" \notin on /\ says # (gives["scan"] # 0))
+WitnessOffThenRemoved == ~(flips = 1 /\ n = 1 /\ removed["scan"] = {1} /\ removed["show"] = {} /\ asks = 1 /\ ans["show"] = "gone")
 WitnessOldSends == ~(hold["scan"] = 1 /\ ans["scan"] = "ok" /\ hold["show"] = 1)
 =============================================================================

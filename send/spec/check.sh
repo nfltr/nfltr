@@ -200,16 +200,16 @@ done
 # and Upgrade's are in InboxPairUp alone.
 for c in InboxPair InboxPairOld InboxPairUp; do
 	idle='ReadAgain|DoneEarly'
-	[ "$c" = InboxPairUp ] || idle="$idle|Offer|Let|LetNot|TurnOn|Make|TurnOff|Tell|HearOff|Say"
+	[ "$c" = InboxPairUp ] || idle="$idle|Offer|Let|LetNot|TurnOn|Make|TurnOff|Tell|HearOff|Say|AskOff"
 	tlc InboxPair "$c" -deadlock -coverage 1
 	if grep -q 'No error has been found' "$tmp/$c.out" && ! grep -E '^  <[A-Za-z]+ line .*>: 0:0$' "$tmp/$c.out" | grep -vqE "<($idle) "; then echo "ok   $c: invariants and properties hold, every action taken"
 	else echo "FAIL $c"; cat "$tmp/$c.out"; fail=1; fi
 done
-for c in WitnessBothWays WitnessLearnsLater WitnessAgain WitnessUnsure WitnessOldSends WitnessComputerSends WitnessNoStillSends WitnessOffStillSends WitnessOnAgain WitnessCutSwitch; do
+for c in WitnessBothWays WitnessLearnsLater WitnessAgain WitnessUnsure WitnessOldSends WitnessComputerSends WitnessNoStillSends WitnessOffStillSends WitnessOnAgain WitnessCutSwitch WitnessOffThenRemoved; do
 	catch InboxPair "InboxPair$c"
 	if grep -q "Invariant $c is violated" "$tmp/InboxPair$c.out"; then echo "ok   InboxPair $c violated (reachable)"; else echo "FAIL InboxPair $c not violated"; miss; fail=1; fi
 done
-for m in no-question qr-again scan-unasked done-early unsure-kept late-word hears-half hears-not keeps-grant send-goes-on self-grant wrong-key no-is-yes keeps-way off-ignored yes-wins no-settle off-ends-all off-untold; do
+for m in no-question qr-again scan-unasked done-early unsure-kept late-word hears-half hears-not keeps-grant send-goes-on self-grant wrong-key no-is-yes keeps-way off-ignored yes-wins no-settle off-ends-all off-untold off-forgets; do
 	catch InboxPair "InboxPair-mutant-$m"
 	if v=$(grep -E -o 'Invariant [A-Za-z]+ is violated|Action property [A-Za-z]+ is violated|Temporal propert(y [A-Za-z]+ was|ies were) violated' "$tmp/InboxPair-mutant-$m.out"); then echo "ok   InboxPair mutant $m caught ($v)"; else echo "FAIL InboxPair mutant $m not caught"; miss; fail=1; fi
 done

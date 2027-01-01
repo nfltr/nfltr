@@ -82,10 +82,20 @@ type Grant struct {
 	// computer, which takes files for it while Ferryit is closed there
 	// (phonebuffer.Deposit).
 	Buffer []byte `json:"buffer,omitempty"`
-	There  bool   `json:"there,omitempty"` // the device ended it, and its owner here was not told yet
+	// Asks is Back and its Door once the device switched this machine off: to ask
+	// it there whether it removed this machine since, and never to send to it
+	// (send/spec/InboxPair.tla AskOff).
+	Asks  *Asks `json:"asks,omitempty"`
+	There bool  `json:"there,omitempty"` // the device ended it, and its owner here was not told yet
 	// Off, of one that is Revoked: its device was switched off and the pairing
 	// stands, so it reads another word than that of a removal.
 	Off bool `json:"off,omitempty"`
+}
+
+// Asks is where a device that switched this machine off still answers.
+type Asks struct {
+	Back string `json:"back"`
+	Door string `json:"door"`
 }
 
 // The words of a refusal (xfer.Answer.Refused).
@@ -326,7 +336,7 @@ func (s Grants) revoke(id string, now time.Time, how func(*Grant)) (g Grant, was
 		return g, err == nil, err
 	}
 	how(&g)
-	g.Revoked, g.Back, g.Door = now.Unix(), "", "" // the other direction ends with it (send/spec/InboxPair.tla keeps-way)
+	g.Revoked, g.Back, g.Door, g.Asks = now.Unix(), "", "", nil // the other direction ends with it (send/spec/InboxPair.tla keeps-way)
 	return g, false, s.Write(s.Path(id, ".grant"), g)
 }
 
@@ -366,6 +376,14 @@ func (s Grants) To(g Grant) (push.Grant, error) {
 		return push.Grant{}, errors.New("the key of the address for devices is not one")
 	}
 	return push.Grant{Address: a, Device: ed25519.NewKeyFromSeed(d.Key), Secret: push.Secret(d.Key).Transfers()}, nil
+}
+
+// ToAsk is To for a question alone: also of a device that switched this machine off.
+func (s Grants) ToAsk(g Grant) (push.Grant, error) {
+	if g.Back == "" && g.Asks != nil {
+		g.Back, g.Door = g.Asks.Back, g.Asks.Door
+	}
+	return s.To(g)
 }
 
 // ErrNoWay is a device that this machine cannot send to: it did not say that it

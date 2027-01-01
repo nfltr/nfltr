@@ -3,9 +3,9 @@
 Questions, bugs and ideas are welcome as issues.
 
 This tree is made from a private repository at each release, as one commit
-named `release-2.1.154` and so on. There are no version tags of
+named `release-2.1.162` and so on. There are no version tags of
 the form Go uses: a Go program takes the module by a commit or by that name
-(`go get github.com/nfltr/nfltr@release-2.1.154`), and its Go API may change at
+(`go get github.com/nfltr/nfltr@main`), and its Go API may change at
 any release. The commands themselves are built from a clone, or taken signed
 from [nfltr.xyz](https://nfltr.xyz). A
 change you propose here is applied there with you as its author and your

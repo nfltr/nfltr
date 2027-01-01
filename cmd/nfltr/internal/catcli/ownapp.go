@@ -116,7 +116,8 @@ func OwnInboxOn(dir string) error {
 	if inboxDir() != "" {
 		return nil
 	}
-	if err := os.MkdirAll(dir, 0o700); err != nil { // nosemgrep: incorrect-default-permission -- a directory, owner only
+	dir, err := lastInbox(dir)
+	if err != nil {
 		return err
 	}
 	s := grantsBeside(inboxLogPath())

@@ -16,7 +16,7 @@ Signed binaries come from [nfltr.xyz](https://nfltr.xyz):
 `curl -fsSL https://nfltr.xyz/install.sh | sh`.
 
 A Go program can use the client SDK, for example `relay/client/nfnet`:
-`go get github.com/nfltr/nfltr@release-2.1.154`. The Go API may change at any
+`go get github.com/nfltr/nfltr@main`. The Go API may change at any
 release.
 
 ## Try it

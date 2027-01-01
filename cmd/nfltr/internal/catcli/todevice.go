@@ -219,10 +219,11 @@ func noticed(s inboxd.Grants, id string, notice []byte) {
 	}
 }
 
-// AskDevices asks each device that this machine can send to whether it still
-// lets it, and ends the pairing with one that says no: it may have been removed
-// there. It returns once each answered or cannot be reached. The server of the
-// inbox runs it as it begins; an app may when it shows its list.
+// AskDevices asks each device that this machine can send to, or could until it
+// was switched off there, whether it still lets it, and ends the pairing with one
+// that says no: it may have been removed there. It returns once each answered or
+// cannot be reached. The server of the inbox runs it as it begins; an app may
+// when it shows its list.
 func AskDevices(ctx context.Context) {
 	s := grantsBeside(inboxLogPath())
 	if pinOwnRelay() != nil {
@@ -231,7 +232,7 @@ func AskDevices(ctx context.Context) {
 	var all sync.WaitGroup
 	defer all.Wait()
 	for _, g := range s.All() {
-		to, err := s.To(g)
+		to, err := s.ToAsk(g)
 		if err != nil || g.Over(time.Now()) != nil {
 			continue
 		}
@@ -239,7 +240,7 @@ func AskDevices(ctx context.Context) {
 			about, err := anoncli.LookInbox(ctx, to)
 			if deviceEnded(err) {
 				_ = s.EndedThere(g.ID, time.Now()) // it is asked again at the next start
-			} else if err == nil {
+			} else if err == nil && g.Back != "" {
 				noticed(s, g.ID, about.Buffer)
 			}
 		})
