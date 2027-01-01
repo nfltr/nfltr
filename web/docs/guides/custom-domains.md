@@ -109,6 +109,10 @@ When a certificate order fails, the dashboard says why in a sentence: the certif
 
 While the old account's record is still in DNS, the new account's check fails with "another account's record is still there": a domain moves only once its current holder's record is gone. When it moves, the old account gets a notice and stops serving it.
 
+## What your service receives {#what-your-service-receives}
+
+Your domain is its own web origin: cookies your service sets come back to it, and an `Authorization` header (your app's own login or API key) reaches it unchanged. nfltr removes only its own credentials: a sign-in token of the relay and `Proxy-Authorization`.
+
 ## Limits
 
 - Domains per account: a limited number (pending ones count until verified or removed).

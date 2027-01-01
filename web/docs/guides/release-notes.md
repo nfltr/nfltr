@@ -10,6 +10,13 @@ lead: "What changed in each release, newest first. A behaviour change that can s
 
 <!-- nfltr-doccheck: skip-file historical -->
 
+## v2.1.165 {#v2-1-165}
+
+### Fixes {#v2-1-165-fixes}
+
+- **Sign-in and API keys work on your own domain.** The relay removed every cookie and `Authorization` header before a visit reached your service, so an app there could not keep anybody signed in. Now it removes only its own credentials ([what your service receives](/docs/guides/custom-domains#what-your-service-receives)).
+- **`nfltr pipe` no longer reports a failure after everything arrived.** On a connection that lost many packets, one side could leave before its last confirmation had arrived, and the other exited with an error although it held every byte. Update both sides.
+
 ## v2.1.164 {#v2-1-164}
 
 ### Fixes {#v2-1-164-fixes}

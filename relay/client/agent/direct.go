@@ -973,7 +973,9 @@ func (c *psConn) ended() <-chan struct{} {
 // the transport next leaves the peer no Detach to wait out
 // (TestDatagramDirectMovesAndFallsBack's leak). When the
 // peer's END came (pathswitch PeerEnded), Close returns once the session
-// is done (its ACK of that END and its FIN written), at most psResetBound:
+// is done (its ACK of that END and its FIN written; the client's: the
+// agent's FIN taken, which says the agent has that ACK), at most psLinger, as
+// long as a live peer waits for it (pipe TestPipeLastAckLost):
 // the peer's END comes with its own Close (crypto/tls ends both reads
 // above at close_notify), and a caller that exits right after a Close that
 // returned at its own END's ACK dropped the ACK of that END still queued;
@@ -993,7 +995,7 @@ func (c *psConn) Close() error {
 	}
 	go func() { _ = c.Conn.Close() }()
 	if c.PeerEnded() { // the session ends now: this end's ACK of the peer's END and its FIN out before a caller that exits next drops the stream
-		t := time.NewTimer(psResetBound)
+		t := time.NewTimer(psLinger)
 		defer t.Stop()
 		select {
 		case <-c.Done():

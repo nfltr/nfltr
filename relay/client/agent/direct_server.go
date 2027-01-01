@@ -169,6 +169,7 @@ type directSession struct {
 	dg   *sessionDatagrams // its direct datagrams (a datagram service's association)
 	key  []byte
 	peer string        // the direct connection it last moved to (servedPeer's name); d.mu
+	last *streamEnd    // the direct stream it last moved to; d.mu (lastFins)
 	nf1  *nf1.Listener // a capability address's session: its listener (nil: organisation mode)
 	// client is whom an organisation session was admitted for (nil: none):
 	// its machine's direct path stands on that (admits).
@@ -303,6 +304,38 @@ func (d *directServer) drain(ctx context.Context) {
 	d.mu.Unlock()
 	_ = n.Drain(ctx)
 	_ = d.ep.Close()
+}
+
+// lastFins returns once each session that is over had its direct stream's
+// read end: after a clean end that is the client's FIN, its answer to this
+// end's last acknowledgement (streamEnd.wait, the relayed stream's). Done says
+// only that the acknowledgement was written; closing the connection then ends
+// its retransmission, and a client whose network lost it fails a session that
+// was whole (pipe TestPipeLastAckLost). A client that is gone ends the wait
+// with its connection's liveness, and psLinger, after which a live one gives
+// up too, bounds all of it. Any other end of a session ended its stream
+// already, and one not over is the stop's.
+func (d *directServer) lastFins() {
+	t := time.NewTimer(psLinger)
+	defer t.Stop()
+	for _, s := range d.liveSessions() {
+		d.mu.Lock()
+		last := s.last
+		d.mu.Unlock()
+		if last == nil {
+			continue
+		}
+		select {
+		case <-s.c.Done():
+		default:
+			continue
+		}
+		select {
+		case <-last.read():
+		case <-t.C:
+			return
+		}
+	}
 }
 
 // listenTLS is a direct connection's TLS at the agent: this machine's
@@ -593,6 +626,9 @@ func (d *directServer) acceptDirect(peer string, _ []byte, s peerlink.Session) {
 		_ = s.Reset()
 		return
 	}
+	d.mu.Lock()
+	sess.last = ps.end
+	d.mu.Unlock()
 	if err := ps.first.send(s); err != nil {
 		_ = s.Reset() // the session's stream ended: it re-attaches or ends
 		return
@@ -918,7 +954,9 @@ func compactCandidates(cs []netip.AddrPort) []netip.AddrPort {
 // the drain ends at the first, and each session's grace runs once, from
 // its first reset, so a peer that never answers (killed) costs one grace,
 // not one per call (TestDirectStopsWaitOneGrace); a session its target
-// reset is not drained (TestDirectTargetResetResetsTheSession). d nil: none.
+// reset is not drained (TestDirectTargetResetResetsTheSession). Each call
+// returns only once the sessions that are over are so at their clients too
+// (lastFins): its caller closes the connections next, or exits. d nil: none.
 func (d *directServer) stop(ctx context.Context) {
 	if d == nil {
 		return
@@ -948,6 +986,7 @@ func (d *directServer) stop(ctx context.Context) {
 		<-s.reset()
 	}
 	d.tr.end(k)
+	d.lastFins()
 }
 
 // holds reports whether d has a session that has not ended (false for a

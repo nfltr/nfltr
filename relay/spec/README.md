@@ -1642,6 +1642,7 @@ periods; TCP's `SO_LINGER`); a second close waiting for the first is
 | A peer may be arbitrarily slow (no fairness on peer steps): a slow peer is a vanished one until it answers | QUIC/TCP give no delivery-time bound |
 | Closing a QUIC connection at once drops the ABORTs queued on it (the reason for the grace) | RFC 9000 10.2 |
 | A direct session's `WaitAcked` is true only once the peer holds every byte, and the peer's Read keeps what it took through a later reset (`CloseReturn`'s clean case is `dlv = wrote`); an ABORT or the session's end fails it, silence within `Linger`. The acked end waits for the END too (`Written()+1`), which pathswitch acknowledges only once the peer's program read it (`TestAckedEndWaitsForTheEnd`): stronger than `dlv = wrote`, which still holds | link `pathswitch` (`spec/DirectPath.tla` `TakenRead`, `CloseBounded`, `EndTruth`; `Conn.WaitAcked`) |
+| A session that ended is over at its peer too: each `directServer.stop` returns only once the client's FIN came on the session's direct stream (`lastFins`), since the connection's close drops an acknowledgement still being resent. A client that vanished in that last round trip costs the stop its connection's liveness (4.5 s), outside `StopInTime`'s ticks | link `spec/DirectPath.tla` `Exit`, mutant `exit-at-fin`; pipe `TestPipeLastAckLost` |
 | Timers fire at their deadline (Drain, Grace are ticks); the scheduler runs the agent's own steps before time passes | Go `time.Timer`; tests measure the bound (`TestDirectStopsWaitOneGrace`) |
 
 ### Code map (AgentStop.tla)

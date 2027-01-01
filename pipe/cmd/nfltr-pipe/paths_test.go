@@ -122,6 +122,25 @@ func TestPipeFallbackAfterHalfClose(t *testing.T) {
 	}
 }
 
+// TestPipeLastAckLost: on TestPipePaths' network, all that one end sends on
+// the direct path is lost for a while from the end of the other's stdin, the
+// longer: its acknowledgement of the other's end is lost while it, which
+// holds every byte, closes and exits. It stays until the other has that
+// acknowledgement, and both exit 0. The listener's comes again on the same
+// path; the dialler's loss outlasts the path, and the relay brings it.
+func TestPipeLastAckLost(t *testing.T) {
+	t.Parallel()
+	for _, p := range []pathRow{
+		{name: "upgrade", account: true, direct: true, mute: "listen", muteFor: 2 * time.Second},
+		{name: "direct", direct: true, mute: "listen", muteFor: 2 * time.Second},
+		{name: "upgrade", account: true, direct: true, mute: "dial", muteFor: 2500 * time.Millisecond},
+	} {
+		t.Run(p.name+"/"+p.mute, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) { pathRun(t, 1, p, pathFault{name: "none"}) })
+		})
+	}
+}
+
 // TestPipeDialRightAfterListen: a dial the moment the listener printed
 // its address opens the session, however late the relay took the
 // listener's data stream (its ConnectTCP held 3 s, as a lost segment
@@ -147,6 +166,10 @@ type pathRow struct {
 	account bool // the listener serves with the relay's key (else with no account: direct only)
 	direct  bool // the dial takes direct paths
 	lost    bool // the direct path goes down for good at a third
+	// mute is the end ("listen", "dial") whose packets on the direct path are
+	// lost for muteFor from the other's stdin end (TestPipeLastAckLost)
+	mute    string
+	muteFor time.Duration
 	late    bool // the direct path is down until a third
 	// relayDelay is the carriers' one-way delay (0: 20 ms); atEnd: the
 	// direct path goes down for good as the listener's stdin ends (its END
@@ -360,11 +383,12 @@ type pathRouter struct {
 	delay time.Duration
 	down  bool
 	dead  map[string]bool
+	muted map[string]bool // what these sockets send is lost
 	nodes map[string]qsim.PacketReceiver
 }
 
 func newPathRouter(seed uint64, loss float64, delay time.Duration) *pathRouter {
-	return &pathRouter{rng: rand.New(rand.NewPCG(seed, 0x50)), loss: loss, delay: delay, dead: map[string]bool{}, nodes: map[string]qsim.PacketReceiver{}} // #nosec G404 -- a seeded test schedule
+	return &pathRouter{rng: rand.New(rand.NewPCG(seed, 0x50)), loss: loss, delay: delay, dead: map[string]bool{}, muted: map[string]bool{}, nodes: map[string]qsim.PacketReceiver{}} // #nosec G404 -- a seeded test schedule
 }
 
 func (r *pathRouter) AddNode(a net.Addr, rcv qsim.PacketReceiver) {
@@ -375,7 +399,7 @@ func (r *pathRouter) AddNode(a net.Addr, rcv qsim.PacketReceiver) {
 
 func (r *pathRouter) SendPacket(p qsim.Packet) error {
 	r.mu.Lock()
-	lost := r.down || r.dead[p.From.String()] || r.dead[p.To.String()] || r.loss > 0 && r.rng.Float64() < r.loss
+	lost := r.down || r.muted[p.From.String()] || r.dead[p.From.String()] || r.dead[p.To.String()] || r.loss > 0 && r.rng.Float64() < r.loss
 	rcv := r.nodes[p.To.String()]
 	r.mu.Unlock()
 	if !lost && rcv != nil {
@@ -394,6 +418,19 @@ func (r *pathRouter) setDown(d bool) {
 func (r *pathRouter) blackout(d time.Duration) {
 	r.setDown(true)
 	time.AfterFunc(d, func() { r.setDown(false) })
+}
+
+// mute drops what the sockets as send, for d from now.
+func (r *pathRouter) mute(as []net.Addr, d time.Duration) {
+	set := func(on bool) {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		for _, a := range as {
+			r.muted[a.String()] = on
+		}
+	}
+	set(true)
+	time.AfterFunc(d, func() { set(false) })
 }
 
 func (r *pathRouter) kill(as []net.Addr) {
@@ -590,8 +627,11 @@ func pathRun(t *testing.T, seed uint64, p pathRow, f pathFault) (rodeOut bool) {
 	// the dialler's stdin is the longer: the fault lands while both
 	// directions flow or only its own does (the other half closed)
 	up, down := seeded(rng, 384<<10+rng.IntN(256<<10)), seeded(rng, 64<<10+rng.IntN(320<<10))
+	if p.mute == "dial" {
+		up, down = down, up
+	}
 	const chunk = 4 << 10
-	gap := span / time.Duration(len(up)/chunk+1)
+	gap := span / time.Duration(max(len(up), len(down))/chunk+1)
 
 	var lkilled, dkilled atomic.Bool
 	var lsocks, dsocks sockSet
@@ -622,6 +662,13 @@ func pathRun(t *testing.T, seed uint64, p pathRow, f pathFault) (rodeOut bool) {
 	if p.atEnd {
 		lend = func() { pn.udp.setDown(true) }
 	}
+	var dend func()
+	switch p.mute {
+	case "listen":
+		dend = func() { pn.udp.mute(lsocks.all(), p.muteFor) }
+	case "dial":
+		lend = func() { pn.udp.mute(dsocks.all(), p.muteFor) }
+	}
 	lcfg := nfnet.Config{Relay: relayHost, AgentRelay: pn.r.GRPC, Plaintext: true}
 	if p.account {
 		lcfg.Token = pn.r.Key
@@ -645,7 +692,7 @@ func pathRun(t *testing.T, seed uint64, p pathRow, f pathFault) (rodeOut bool) {
 			rec.event(ev)
 		}
 	}
-	d := startPathEnd(pn.end(ctx, pn.carrier[1], &dkilled, &dsocks), "dial", up, chunk, gap, nil, nil, func(ctx context.Context, sio stdio) int {
+	d := startPathEnd(pn.end(ctx, pn.carrier[1], &dkilled, &dsocks), "dial", up, chunk, gap, nil, dend, func(ctx context.Context, sio stdio) int {
 		return dial(ctx, dcfg, tg, dmode, sio)
 	})
 	d.peer.Store(l)
@@ -753,7 +800,7 @@ func pathCheck(t *testing.T, desc string, p pathRow, f pathFault, d, l *pathEnd,
 		report("the dialler exited 0 though the session's only path ended")
 	case !fatal && (codes["dial"] != 0 || codes["listen"] != 0):
 		report("a fault the session should ride out ended it")
-	case !fatal && !d.out.closedAt.Before(time.Unix(0, d.stdin.ended.Load())):
+	case !fatal && p.mute != "dial" && !d.out.closedAt.Before(time.Unix(0, d.stdin.ended.Load())):
 		// the listener's stdin is the shorter: its end reached the
 		// dialler's stdout while the dialler's stdin still went (half close)
 		report("the dialler's stdout did not end before its own stdin")
