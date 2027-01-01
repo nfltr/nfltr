@@ -6,7 +6,8 @@
 \* across the sessions of its receives (xfer -tags sendtrace,
 \* <stage>-s<entry>.ndjson; xfer/trace_on.go) must be a behaviour
 \* of Stripe. Lines: Start (a receive begins: its pool, the file's chunks
-\* that do not verify on disk), Open (session k's set), Send (k's next
+\* that do not verify on disk), Open (session k's set), Split (the part of
+\* from's set that k, opened beside it, took), Send (k's next
 \* chunk verified and written at index i: Read), Bad (refused there: Read
 \* of a corrupted chunk), Cut (k died before its set there was read:
 \* Notice), Close (the receiver closed k: Close) and Finish (the commit).
@@ -44,6 +45,7 @@ TStart == Adv /\ E.ev = "Start" /\ phase = "run" /\ pool = Set(E.pool)
           /\ (\A k \in Conns : st[k] = "idle") /\ UNCHANGED vars
 TRestart == Adv /\ E.ev = "Start" /\ Restart /\ pool' = Set(E.pool)
 TOpen == Adv /\ E.ev = "Open" /\ Open(E.k, Set(E.set))
+TSplit == Adv /\ E.ev = "Split" /\ Split(E.from, E.k, Set(E.set))
 TSend == Adv /\ E.ev = "Send" /\ wire[E.k] /= <<>> /\ Head(wire[E.k]) = E.i
          /\ Min(want[E.k]) = E.i /\ Read(E.k)
 TBad == Adv /\ E.ev = "Bad" /\ wire[E.k] /= <<>> /\ Head(wire[E.k]) = -E.i
@@ -52,7 +54,7 @@ TCut == Adv /\ E.ev = "Cut" /\ Notice(E.k)
 TClose == Adv /\ E.ev = "Close" /\ Close(E.k)
 TFinish == Adv /\ E.ev = "Finish" /\ Finish /\ phase' = "done"
 
-HDial == Hid /\ NE.ev = "Open" /\ NK \in Conns /\ Dial(NK)
+HDial == Hid /\ NE.ev \in {"Open", "Split"} /\ NK \in Conns /\ Dial(NK)
 HTree == Hid /\ NE.ev \in {"Send", "Bad"} /\ Tree
 HSend == Hid /\ NE.ev \in {"Send", "Bad"} /\ NK \in Conns /\ wire[NK] = <<>> /\ Send(NK)
 HCorrupt == Hid /\ NE.ev = "Bad" /\ NK \in Conns /\ Corrupt(NK)
@@ -76,7 +78,7 @@ HAdopt == Hid /\ l = 1 /\ NE.ev = "Start" /\ "adopted" \in DOMAIN NE /\ pool /= 
           /\ UNCHANGED <<want, unsent, wire, st, tree, phase, writes, logged, fresh, touched, ev, begun>>
 
 TraceInit == Init /\ l = 1
-TraceNext == TStart \/ TRestart \/ TOpen \/ TSend \/ TBad \/ TCut \/ TClose \/ TFinish
+TraceNext == TStart \/ TRestart \/ TOpen \/ TSplit \/ TSend \/ TBad \/ TCut \/ TClose \/ TFinish
              \/ HDial \/ HTree \/ HSend \/ HCorrupt \/ HDie \/ HCrash \/ HAdopt
 TraceNotDone == l <= Len(Lines)
 =============================================================================

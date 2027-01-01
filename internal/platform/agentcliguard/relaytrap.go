@@ -17,11 +17,13 @@ import (
 // agent's environment to find a relay: its address (gRPC and HTTP proxy,
 // the host-local and inventory-origin overrides), credentials, the saved
 // config and local relay state (NFLTR_CONFIG, NFLTR_STATE_DIR,
-// XDG_STATE_HOME, HOME).
+// XDG_STATE_HOME, HOME). XDG_CONFIG_HOME, which GitHub's runners set, is
+// where nfltr daemon install puts its systemd unit whatever HOME is: every
+// machine of a test would share the host's.
 var RelayEnv = []string{
 	"NFLTR_SERVER", "NFLTR_PROXY_URL", "NFLTR_HOST_LOCAL_SERVER",
 	"NFLTR_ORCH_INVENTORY_ORIGIN_URL", "NFLTR_MACHINE_KEY", "NFLTR_BASIC_AUTH", "NFLTR_CONFIG", "NFLTR_STATE_DIR",
-	"XDG_STATE_HOME", "HOME",
+	"XDG_STATE_HOME", "XDG_CONFIG_HOME", "HOME",
 }
 
 // goHomeEnv are the Go toolchain and Playwright browser paths that default

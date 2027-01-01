@@ -2830,7 +2830,7 @@ party's race, or a migration's spare, stays on the HTTPS stream; never an
 error, never a refused share); the relay tells a TCP leg it measured bad
 to move to QUIC (`NoticeMigrate`) only when `QUICCarriers.Room` says the
 pool holds one more leg now (`Rendezvous.QUIC`): without room the leg
-is not told and stays on TCP; its window grows toward 8 MiB only while its reader
+is not told and stays on TCP; its window grows toward 16 MiB only while its reader
 keeps up, each growth asked of the pool first (quic-go's
 `AllowConnectionWindowIncrease`, quiclink's `ConnWindow`); a share whose
 receiver stopped reading is stalled and its sender is not read

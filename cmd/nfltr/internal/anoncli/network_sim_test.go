@@ -418,7 +418,7 @@ func TestNetworkStallClears(t *testing.T) {
 }
 
 // TestNetworkQuietWhileBytesMove: a share that moves, slowly (4 MiB at
-// 128 KiB/s: over 30 s, twice the stall's bound), says nothing of its
+// 80 KiB/s a connection: over 30 s, twice the stall's bound), says nothing of its
 // network on either side, with a receiver that asks the sender and with one of
 // an older release, whose bytes alone tell the sender that it is there.
 func TestNetworkQuietWhileBytesMove(t *testing.T) {
@@ -428,7 +428,7 @@ func TestNetworkQuietWhileBytesMove(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
 				tenv(t).askless = askless
-				st := runStallShareWith(t, func(*anonrelaytest.Lossy) {}, func(legs *anonrelaytest.Lossy) { legs.SetRate(128 << 10) })
+				st := runStallShareWith(t, func(*anonrelaytest.Lossy) {}, func(legs *anonrelaytest.Lossy) { legs.SetRate(80 << 10) })
 				if st.rerr != nil || st.serr != nil {
 					t.Fatalf("accept %v, run %v", st.rerr, st.serr)
 				}

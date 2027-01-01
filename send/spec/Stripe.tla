@@ -16,7 +16,10 @@
 \* refusal) at any time, its unread chunks lost; the receiver notices and
 \* puts every chunk of the set it did not write back into the pool. The
 \* receiver may end a slow session itself to rebalance (Close): the same
-\* as a death it caused. A chunk that does not verify ends its session
+\* as a death it caused. Or it gives the later part of a slow session's set
+\* to a session it opened beside it, on a connection of its own (Split), and
+\* both go on: the slow one's sender knows nothing of it, so the receiver
+\* ends that session where its own part ends. A chunk that does not verify ends its session
 \* (Resume.tla Bad). The receiver crashes at any time: every session ends,
 \* its memory is gone, its disk loses any chunk written since the last
 \* sync; on restart it verifies the disk (Resume.tla Open) and the pool is
@@ -63,8 +66,8 @@ VARIABLES disk,     \* disk[i]: the chunk written at offset i (0 none, negative 
 
 vars == <<disk, pool, want, unsent, wire, st, tree, phase, writes, logged, fresh, touched, ev, begun>>
 
-Events == {"die", "close", "refuse", "crash", "rot", "touch", "break", "quit"}
-Faults == ev.die + ev.close + ev.refuse + ev.crash + ev.rot + ev.touch + ev.break + ev.quit
+Events == {"die", "close", "split", "refuse", "crash", "rot", "touch", "break", "quit"}
+Faults == ev.die + ev.close + ev.split + ev.refuse + ev.crash + ev.rot + ev.touch + ev.break + ev.quit
 Bump(f) == [ev EXCEPT ![f] = @ + 1]
 Min(S) == CHOOSE x \in S : \A y \in S : x <= y
 Held(k) == st[k] \in {"open", "dead"}
@@ -104,9 +107,11 @@ Init ==
 \* Dial: the receiver opens a session for the chunks in the pool: its
 \* opening exchange starts (the transport's open, then the offer's
 \* manifest read from it). When it does, and when it stops trying, is
-\* Reopen.tla's.
+\* Reopen.tla's. Or it opens one beside a slow session, for a part of that
+\* one's set (Split).
 Dial(k) ==
-    /\ phase = "run" /\ st[k] = "idle" /\ pool /= {}
+    /\ phase = "run" /\ st[k] = "idle"
+    /\ pool /= {} \/ (Faults < MaxFaults /\ \E j \in Conns : st[j] = "open" /\ want[j] /= {})
     /\ st' = [st EXCEPT ![k] = "opening"]
     /\ UNCHANGED <<disk, pool, want, unsent, wire, tree, phase, writes, logged, fresh, touched, ev, begun>>
 
@@ -141,6 +146,23 @@ Open(k, S) ==
     /\ begun' = TRUE
     /\ UNCHANGED <<disk, wire, tree, phase, writes, logged, fresh, touched, ev>>
 
+\* Split: session j, open beside k, takes the later part S of what the
+\* receiver has not read of k's set. k's sender goes on sending S on k:
+\* k ends where its own part does (Read), at once when it has none left.
+\* What of S is on k's wire by then was sent for nothing, at most W
+\* chunks. Mutant "split-keeps": S stays k's too.
+Split(k, j, S) ==
+    /\ Faults < MaxFaults /\ phase = "run" /\ st[k] = "open" /\ st[j] = "opening"
+    /\ S \subseteq want[k]
+    /\ LET own == IF Mutant = "split-keeps" THEN want[k] ELSE want[k] \ S IN
+         /\ S /= {} /\ \A a \in want[k] \ S, b \in S : a < b
+         /\ want' = [want EXCEPT ![k] = own, ![j] = S]
+         /\ unsent' = [unsent EXCEPT ![k] = IF own = {} THEN {} ELSE @, ![j] = S]
+         /\ wire' = [wire EXCEPT ![k] = IF own = {} THEN <<>> ELSE @]
+         /\ st' = [st EXCEPT ![k] = IF own = {} THEN "idle" ELSE @, ![j] = "open"]
+    /\ ev' = Bump("split")
+    /\ UNCHANGED <<disk, pool, tree, phase, writes, logged, fresh, touched, begun>>
+
 Tree ==
     /\ phase = "run" /\ ~tree /\ \E k \in Conns : st[k] = "open"
     /\ tree' = TRUE
@@ -148,13 +170,16 @@ Tree ==
 
 \* Send: the sender's next chunk of k's set, in index order, while the
 \* stream window has room. Mutant "no-window": the window ignored.
+\* Mutant "split-empties": where c is another session's by now (Split), the
+\* start of its file, asked for whole, empties what that one wrote.
 Send(k) ==
     /\ st[k] = "open" /\ unsent[k] /= {}
     /\ Len(wire[k]) < W \/ Mutant = "no-window"
     /\ LET c == Min(unsent[k]) IN
          /\ wire' = [wire EXCEPT ![k] = Append(@, c)]
          /\ unsent' = [unsent EXCEPT ![k] = @ \ {c}]
-    /\ UNCHANGED <<disk, pool, want, st, tree, phase, writes, logged, fresh, touched, ev, begun>>
+         /\ disk' = IF Mutant = "split-empties" /\ c \notin want[k] THEN [disk EXCEPT ![c] = 0] ELSE disk
+    /\ UNCHANGED <<pool, want, st, tree, phase, writes, logged, fresh, touched, ev, begun>>
 
 \* Corrupt: a chunk on the wire is not the offer's (a sender's file
 \* changed, a bad disk there: Resume.tla Change, Rot).
@@ -167,8 +192,14 @@ Corrupt(k) ==
 \* End k's session from the receiver's side: every chunk of its set it
 \* did not write goes back into the pool. Mutant "lost-on-death": only
 \* those its sender had not sent (the sent ones taken as delivered).
+\* "split-returned": all its sender still sends, another session's part too;
+\* "split-lost": of a set another session's was split into, nothing.
+OnWire(k) == {wire[k][n] : n \in DOMAIN wire[k]} \cap Chunks
 Requeue(k) ==
-    IF Mutant = "lost-on-death" THEN pool \cup unsent[k] ELSE pool \cup want[k]
+    CASE Mutant = "lost-on-death" -> pool \cup unsent[k]
+      [] Mutant = "split-returned" -> pool \cup want[k] \cup unsent[k] \cup OnWire(k)
+      [] Mutant = "split-lost" /\ \E j \in Conns \ {k} : want[k] \cap (unsent[j] \cup OnWire(j)) /= {} -> pool
+      [] OTHER -> pool \cup want[k]
 EndSession(k) ==
     /\ st' = [st EXCEPT ![k] = "idle"]
     /\ pool' = Requeue(k)
@@ -180,7 +211,9 @@ EndSession(k) ==
 \* comes next (the smallest of the set not yet read) and written there.
 \* One that does not verify ends the session (Resume.tla Bad). Mutant
 \* "accept-unverified": written without verifying. The session ends
-\* cleanly once its set is read.
+\* cleanly once its set is read, or the receiver ends it there when the
+\* rest of what its sender sends is another session's (Split). Mutant
+\* "split-reads-on": it reads that too.
 Read(k) ==
     /\ phase = "run" /\ st[k] = "open" /\ tree /\ wire[k] /= <<>>
     /\ LET c == Head(wire[k])  at == Min(want[k]) IN
@@ -189,13 +222,16 @@ Read(k) ==
             /\ writes' = [writes EXCEPT ![at] = @ + 1]
             /\ logged' = logged \cup {at}
             /\ fresh' = fresh \cup {at}
-            /\ IF want[k] = {at}
-               THEN /\ st' = [st EXCEPT ![k] = "idle"]
+            /\ LET more == (unsent[k] \cup OnWire(k)) \ {at} IN
+               IF want[k] /= {at} \/ (Mutant = "split-reads-on" /\ more /= {})
+               THEN /\ want' = [want EXCEPT ![k] = IF @ = {at} THEN more ELSE @ \ {at}]
+                    /\ wire' = [wire EXCEPT ![k] = Tail(@)]
+                    /\ UNCHANGED <<st, unsent>>
+               ELSE /\ st' = [st EXCEPT ![k] = "idle"]
                     /\ want' = [want EXCEPT ![k] = {}]
-               ELSE /\ want' = [want EXCEPT ![k] = @ \ {at}]
-                    /\ UNCHANGED st
-            /\ wire' = [wire EXCEPT ![k] = Tail(@)]
-            /\ UNCHANGED <<pool, unsent>>
+                    /\ unsent' = [unsent EXCEPT ![k] = {}]
+                    /\ wire' = [wire EXCEPT ![k] = <<>>]
+            /\ UNCHANGED pool
        ELSE /\ EndSession(k)
             /\ UNCHANGED <<disk, writes, logged, fresh>>
     /\ UNCHANGED <<tree, phase, touched, ev, begun>>
@@ -320,6 +356,7 @@ Over == phase = "done" /\ UNCHANGED vars
 
 Next ==
     \/ \E k \in Conns, S \in SUBSET Chunks : Open(k, S)
+    \/ \E j, k \in Conns, S \in SUBSET Chunks : Split(k, j, S)
     \/ Tree
     \/ \E k \in Conns : Dial(k) \/ OpenBreak(k) \/ Spare(k)
     \/ \E k \in Conns : Send(k) \/ Corrupt(k) \/ Read(k) \/ Die(k) \/ Notice(k) \/ Close(k)
@@ -365,6 +402,10 @@ Done == <>(phase = "done")
 WitnessParallel == ~(\A k \in Conns : wire[k] /= <<>>)
 WitnessDiedThenCommit == ~(phase = "done" /\ ev.die >= 1)
 WitnessClosedThenCommit == ~(phase = "done" /\ ev.close >= 1)
+\* a commit after a set was split, by the receive that split it
+WitnessSplitThenCommit == ~(phase = "done" /\ ev.split >= 1 /\ ev.crash = 0 /\ fresh = Chunks)
+\* the session beside read a chunk before the slow one read its own part's last
+WitnessSplitOvertakes == ~(ev.split >= 1 /\ \E i, j \in Chunks : i < j /\ disk[i] = 0 /\ disk[j] /= 0 /\ \E k \in Conns : i \in want[k] /\ j \in unsent[k])
 WitnessRefusedThenCommit == ~(phase = "done" /\ ev.refuse >= 1)
 WitnessResumedCommit == ~(phase = "done" /\ ev.crash >= 1 /\ \E i \in Chunks : writes[i] = 0)
 \* a commit that read nothing back (every chunk fresh)

@@ -122,12 +122,12 @@ witnesses() {
 }
 
 coverage() {
-	tlc GrantRestore.cfg -coverage 1 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
+	tlc GrantRestore.cfg -coverage 1000 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
 	if ! grep -E '^<Restore line' "$work/cov.out" | grep -vqE ': 0:|: 0$'; then
 		echo "coverage: Restore is never taken in GrantRestore.cfg"
 		return 1
 	fi
-	tlc $spec.cfg -coverage 1 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
+	tlc $spec.cfg -coverage 1000 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
 	grep -E '^<[A-Za-z]+(\(.*\))? line' "$work/cov.out"
 	if grep -E '^<[A-Za-z]+(\(.*\))? line' "$work/cov.out" | grep -Ev "^<(${covskip:-^})[ (]" | grep -qE ': 0:|: 0$'; then
 		echo "coverage: an action is never taken"
@@ -135,7 +135,7 @@ coverage() {
 	fi
 	# Bad only in IssuerLog.cfg, Revoke only in IssuerBounds.cfg.
 	for c in IssuerBounds.cfg:Bad IssuerLog.cfg:Revoke; do
-		tlc ${c%:*} -coverage 1 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
+		tlc ${c%:*} -coverage 1000 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
 		if grep -E '^<[A-Z][A-Za-z]+(\(.*\))? line' "$work/cov.out" | grep -v "^<${c#*:}[ (]" | grep -qE ': 0:|: 0$'; then
 			grep -E '^<[A-Z][A-Za-z]+(\(.*\))? line' "$work/cov.out"
 			echo "coverage: an action is never taken in ${c%:*}"

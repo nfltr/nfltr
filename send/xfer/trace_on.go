@@ -76,6 +76,7 @@ type recvTrace struct {
 type sessTrace struct {
 	cur  int
 	open map[int]bool
+	n    int64 // its Send lines: the chunks of its set written
 }
 
 func traceAtomic() func() { traceMu.Lock(); return traceMu.Unlock }
@@ -405,6 +406,9 @@ func (r *receiver) trCut(s *sess) {
 // stripeLine writes ev of session s's entry (r.mu held), while its set
 // there is being read; an ev that ends it (its last chunk, Bad) ends it.
 func (r *receiver) stripeLine(s *sess, ev string, i int64) {
+	if ev == "Send" {
+		s.tr.n++
+	}
 	st := r.tr.st
 	if st == nil || !s.tr.open[s.tr.cur] {
 		return
@@ -439,9 +443,10 @@ func chunkList(ps []piece, i int) []int64 {
 	return out
 }
 
-// trPool: a receive starts on the stage with pool, k sessions at most.
-func (r *receiver) trPool(pool []piece, k int) {
-	r.tr.single = k == 1
+// trPool: a receive starts on the stage with pool, k sessions at most, and
+// with beside one more (Receiving.Beside).
+func (r *receiver) trPool(pool []piece, k int, beside bool) {
+	r.tr.single = k == 1 && !beside
 	st := r.tr.st
 	if st == nil {
 		return
@@ -467,8 +472,29 @@ func (r *receiver) trPool(pool []piece, k int) {
 	}
 }
 
+// trSplit: session to, open beside from, takes set of from's (Split, per
+// entry set has chunks of; r.mu held). from ends there when it has no other
+// chunk of the entry to write.
+func (r *receiver) trSplit(from, to *sess, set []piece) {
+	to.tr.open = map[int]bool{}
+	st := r.tr.st
+	if st == nil {
+		return
+	}
+	own := rest(from.set, from.tr.n)
+	for i, f := range st.stripes {
+		if part := chunkList(set, i); len(part) > 0 {
+			st.emit(f, map[string]any{"ev": "Split", "from": from.slot, "k": to.slot, "set": part})
+			to.tr.open[i] = true
+			if len(chunkList(own, i)) == 0 {
+				from.tr.open[i] = false
+			}
+		}
+	}
+}
+
 // trSet: session s opens with its set (Open, per entry it holds chunks of).
-func (r *receiver) trSet(s *sess) {
+func (r *receiver) trSet(s *sess, set []piece) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s.tr.open = map[int]bool{}
@@ -477,9 +503,9 @@ func (r *receiver) trSet(s *sess) {
 		return
 	}
 	for i, f := range st.stripes {
-		if set := chunkList(s.set, i); len(set) > 0 {
+		if part := chunkList(set, i); len(part) > 0 {
 			s.tr.open[i] = true
-			st.emit(f, map[string]any{"ev": "Open", "k": s.slot, "set": set})
+			st.emit(f, map[string]any{"ev": "Open", "k": s.slot, "set": part})
 		}
 	}
 }

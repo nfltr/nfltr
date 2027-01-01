@@ -236,7 +236,16 @@ The receiver ends a slow session itself to hand its set to idle ones
 receive spread over connections that loss bounds one by one,
 `Receiving.Spread`, `overdue`; or as its caller asks, `Receiving.Moves`,
 `movers`; or a silent one while a session its sender opened in its place
-waits, `Receiving.Waiting`, `quietest`; the model closes any, at any time). A chunk that does not verify (`Corrupt`) ends
+waits, `Receiving.Waiting`, `quietest`; or one that a session beside it is
+clearly faster than, `Receiving.Beside`, `besides.slower`; the model closes
+any, at any time). A receive that crawls opens that session beside those it
+has (`Dial`, with the pool empty) and gives it the later part of what a slow
+one has not read (`Split`, `receiver.split`): both go on, no chunk is in two
+sets, and the slow one's sender, which is told nothing, sends its whole first
+set: the receiver ends that session where its own part ends, so what of the
+given part is on its way by then, at most W chunks, was sent for nothing, and
+a file's start among it empties no file the other writes (`openFile`,
+`parted`; mutant `split-empties`). A chunk that does not verify (`Corrupt`) ends
 its session as Resume.tla's `Bad`. The receiver crashes (`Crash`): its
 sessions end, its memory goes, its disk loses any chunk since the last
 sync; the next receive verifies the disk (`Restart`, Resume.tla `Open`).
@@ -249,7 +258,7 @@ receive's last changes the mtime, and then every chunk is read back). Then the r
 wrote once it was complete (`Touch`: its mtime, `touched`; Offer.tla
 `Commit`), the stage kept for the next receive (`Restart`). A chunk this
 receive did not write can rot (`Rot`). `spec/check.sh` checks it the same
-way. C = 3 chunks, K = 2 sessions, W = 2, two faults: 58367 states (11 s).
+way. C = 3 chunks, K = 2 sessions, W = 2, two faults: 72373 states (24 s).
 
 | invariant / property | meaning |
 |---|---|
@@ -265,6 +274,8 @@ way. C = 3 chunks, K = 2 sessions, W = 2, two faults: 58367 states (11 s).
 | `WitnessParallel` | every session with chunks on its wire at once |
 | `WitnessDiedThenCommit` | a commit after a connection died mid-set |
 | `WitnessClosedThenCommit` | a commit after the receiver closed a slow session |
+| `WitnessSplitThenCommit` | a commit after a slow session's set was split, every chunk fresh |
+| `WitnessSplitOvertakes` | the session beside wrote a chunk while the slow one still had one of its own part to read |
 | `WitnessRefusedThenCommit` | a commit after a chunk was refused |
 | `WitnessResumedCommit` | a commit after a crash, keeping chunks written before it |
 | `WitnessTrustedCommit` | a commit that read nothing back (every chunk fresh) |
@@ -277,6 +288,11 @@ way. C = 3 chunks, K = 2 sessions, W = 2, two faults: 58367 states (11 s).
 |---|---|---|
 | `lost-on-death` | a dead session's sent but unread chunks taken as delivered: only its unsent ones go back to the pool (with `Done` alone: deadlock, the transfer never ends) | `Accounted` |
 | `steal-live` | a slow session's set given to others while it still sends (with `Once` alone: the offset written twice) | `Accounted` |
+| `split-keeps` | a set split with the slow session keeping the given part too | `Accounted` |
+| `split-returned` | a split session that dies gives back all its sender still had to send, the given part too | `Accounted` |
+| `split-lost` | a session beside that dies gives nothing back, its part taken as the slow one's still | `Accounted` |
+| `split-reads-on` | a split session reads past the end of its own part | `Accounted` |
+| `split-empties` | a split session's file, asked for whole, emptied at its start with the given part written in it | `Right` |
 | `resume-trust-log` | a restart from a progress record of chunks written, not from verifying the disk: a chunk the crash lost is never asked | `Accounted` |
 | `no-window` | a sender past its stream window | `Bounded` |
 | `accept-unverified` | a chunk written without verifying it at its offset | `Right` |
@@ -288,7 +304,8 @@ way. C = 3 chunks, K = 2 sessions, W = 2, two faults: 58367 states (11 s).
 Trace recorder: `xfer/trace_on.go` writes,
 per non-empty file of a stage's generation, `<stage>-s<entry>.ndjson`:
 `Start` (a receive's pool there: the chunks that do not verify on disk),
-`Open` (session `k`'s set), `Send` and `Bad` (`Read` of a chunk written,
+`Open` (session `k`'s set), `Split` (what `k`, opened beside `from`, took
+of its set), `Send` and `Bad` (`Read` of a chunk written,
 refused), `Cut` (`Die` then `Notice`), `Close` and `Finish`; the sessions
 are goroutines of one receive, their lines written under the receive's
 mutex in the order the receiver acted (a session's end is recorded by the
@@ -298,7 +315,8 @@ coordinator before the next `Open`), so one file is a linearization.
 next line. The mutant traces in `traces/`, each rejected: `out-of-order`
 (a chunk written at an offset its set does not say comes next: `Right`),
 `refetch-written` (a written chunk asked again: `Once`), `steal-live` (a
-live session's chunk in another's set: `Accounted`), `resume-trust-log`
+live session's chunk in another's set: `Accounted`), `split-reads-on` (a
+split session writes a chunk of the part it gave away), `resume-trust-log`
 (a restart pool missing a chunk the disk lost: `Accounted`),
 `commit-early` (`Safe`), `unknown-step`. `Bounded` (the stream window) is
 the sender's and QUIC's: no receiver line shows it, so no trace fixture;
@@ -903,7 +921,7 @@ faults of the code are `cmd/nfltr/internal/inboxd/testdata/mutants.txt`.
 | `End.tla` `Read` | `xfer/send.go` `Serve` (the answer read); `cmd/nfltr-send` `serve` (`--once` ends on it) |
 | `Offer.tla` `SendFile`, `Done` (the sender's checks), `Commit` (the receiver's recheck) | `xfer/send.go` `Serve`, `sendFile`, `unchanged`, `recheck`; `xfer/receive.go` `read`, `verify`, `recheck`, `commit` |
 | `Delivered.tla` `Write` (the echo: absolute, rate limited, never waited for), `ReadEcho`, `ReadAnswer`, `Reopen` (the want's count) | `xfer/receive.go` `read` (`keep`), `xfer/stripe.go` `wrote`; `xfer/send.go` `ServeContext`, `Serving` |
-| `Stripe.tla` | `cmd/nfltr-send` `receiveOnce`, `dialers` (K sessions of one receive, a Dialer each); `xfer/stripe.go` (`ReceiveFrom`, `stripe`: the pool, the sets, a session's rest, the slow tail, the one commit); `xfer/receive.go` `read` (a session's set, written in order), `need`; `xfer/send.go` `Serve`, `sendFile` (a want's set, sent in index order) |
+| `Stripe.tla` | `cmd/nfltr-send` `receiveOnce`, `dialers` (K sessions of one receive, a Dialer each); `xfer/stripe.go` (`ReceiveFrom`, `stripe`: the pool, the sets, a session's rest, the slow tail, the one commit), `xfer/beside.go` (`Split`: when a receive crawls, `split`, `takes`); `xfer/receive.go` `read` (a session's set, written in order), `need`; `xfer/send.go` `Serve`, `sendFile` (a want's set, sent in index order) |
 | `Reopen.tla` | `xfer/reopen.go` (`reopens`: `failed`, `cut`, `missed`, the budget, `Receiving.Outage`; `firstSession`), `xfer/stripe.go` `stripe` (`open`, `moved`), `reopenWait`; nfltr `cmd/nfltr/internal/anoncli/share.go` (`receiveOutage`, `answered`) |
 | `CopyEnd.tla` `Commit`, `List`, `Answer`, `Off` | `xfer/stripe.go` `ReceiveFrom` (`Receiving.Committed`), `stripe` (`Refusal`); nfltr `cmd/nfltr/internal/inboxd/recv.go` (`serve`, `stop`), `cmd/nfltr/internal/catcli/inbox.go` `ended` |
 | `CopyEnd.tla` `Last`, `Read`, `Cut`, `Reopen`, `Offline` | `xfer/send.go` `ServeContext` (`Serving.Asked`); `push/push.go` (`Stripe`); nfltr `cmd/nfltr/internal/connectcli/cp.go` (`runCp`) |

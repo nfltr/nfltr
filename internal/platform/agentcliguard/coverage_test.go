@@ -56,11 +56,11 @@ func walkedVendorDir(rel string) bool {
 	return ok && isRelayModulePath(p)
 }
 
-// relayLiterals are the quoted RelayEnv names other than HOME and
-// XDG_STATE_HOME, which plenty of non-relay code reads.
+// relayLiterals are the quoted RelayEnv names other than HOME and the
+// XDG ones, which plenty of non-relay code reads.
 var relayLiterals = func() (out []string) {
 	for _, k := range RelayEnv {
-		if k != "HOME" && k != "XDG_STATE_HOME" {
+		if k != "HOME" && !strings.HasPrefix(k, "XDG_") {
 			out = append(out, strconv.Quote(k))
 		}
 	}

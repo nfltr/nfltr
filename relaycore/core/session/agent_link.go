@@ -90,6 +90,7 @@ type linkUse struct {
 	// and not bound yet (openFresh): each is closed as its own binds.
 	ctl   chan struct{}
 	fresh map[string]chan struct{}
+	owned bool // an nf1 session of the link had a connection of its own (open)
 }
 
 // linkGrace is a token in its resume grace: its agent's next primary may
@@ -931,11 +932,14 @@ func (l *agentLink) open(ctx context.Context, p *tcpAgentStream, open *pb.TCPDat
 	}
 	// On a TCP link an nf1 session beside another rides a connection of
 	// its own (relay spec/RelayLeg.tla OneConn): one TCP connection's loss
-	// recovery would bound them all together.
+	// recovery would bound them all together. Once one did, every later one
+	// does too: a receiver closes the sessions that crawl for new ones, and
+	// the link's connection keeps the route it crawled on.
 	nf1 = nf1 && node == peerlink.Link(l.tcp)
-	own := nf1 && l.shared[p.token] > 0 && l.own[p.token] < agentLinkOwnMax
+	own := nf1 && (l.shared[p.token] > 0 || u.owned) && l.own[p.token] < agentLinkOwnMax
 	switch {
 	case own:
+		u.owned = true
 		l.own[p.token]++
 	case nf1:
 		l.shared[p.token]++
@@ -981,12 +985,14 @@ func (l *agentLink) open(ctx context.Context, p *tcpAgentStream, open *pb.TCPDat
 }
 
 // agentLinkOwnMax is the most connections of their own a primary's nf1
-// sessions hold at once on a TCP agent link (two transfers of 8 sessions);
+// sessions hold at once on a TCP agent link: two transfers of 8 sessions, or
+// one that left a bad route, whose 8 and the 4 beside them at most (send
+// xfer's Receiving.Beside) have yet to close as their 8 successors open;
 // a session past it shares the link's connections. agentLinkOwnWait bounds
 // the wait for one: a TCP and TLS handshake and the bind, a lost SYN's
 // second try included; past it the session shares the link's too.
 const (
-	agentLinkOwnMax  = 16
+	agentLinkOwnMax  = 20
 	agentLinkOwnWait = 3 * time.Second
 )
 

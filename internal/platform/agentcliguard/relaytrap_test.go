@@ -18,6 +18,7 @@ func TestIsolateRelayTrapsDialsAndRestoresEnv(t *testing.T) {
 	t.Setenv("NFLTR_SERVER", "relay.example.invalid:443")
 	t.Setenv("NFLTR_MACHINE_KEY", "host-key")
 	t.Setenv("NFLTR_PROXY_URL", "https://relay.example.invalid")
+	t.Setenv("XDG_CONFIG_HOME", "/host/config")
 	home := os.Getenv("HOME")
 	dials := isolateRelay()
 	addr := os.Getenv(TrapEnv)
@@ -30,6 +31,9 @@ func TestIsolateRelayTrapsDialsAndRestoresEnv(t *testing.T) {
 	if h := os.Getenv("HOME"); h == home || !strings.HasPrefix(os.Getenv("NFLTR_CONFIG"), h) {
 		t.Fatalf("HOME %q / NFLTR_CONFIG %q not moved to a temp dir", h, os.Getenv("NFLTR_CONFIG"))
 	}
+	if c, ok := os.LookupEnv("XDG_CONFIG_HOME"); ok {
+		t.Fatalf("XDG_CONFIG_HOME %q not cleared: a test's nfltr daemon install writes its unit there", c)
+	}
 	c, err := net.Dial("tcp", addr)
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +43,7 @@ func TestIsolateRelayTrapsDialsAndRestoresEnv(t *testing.T) {
 	if n := dials(); n != 1 {
 		t.Fatalf("dials = %d, want 1", n)
 	}
-	if os.Getenv("NFLTR_SERVER") != "relay.example.invalid:443" || os.Getenv("NFLTR_MACHINE_KEY") != "host-key" || os.Getenv("HOME") != home {
+	if os.Getenv("NFLTR_SERVER") != "relay.example.invalid:443" || os.Getenv("NFLTR_MACHINE_KEY") != "host-key" || os.Getenv("HOME") != home || os.Getenv("XDG_CONFIG_HOME") != "/host/config" {
 		t.Fatal("environment not restored")
 	}
 }

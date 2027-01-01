@@ -45,6 +45,9 @@ import (
 const (
 	shareReserve = 3 << 19
 	legCost      = 13 << 18
+	// stalledCost is what WithinBox counts a stalled connection at: what a
+	// QUIC one's window grew past it was asked of the pool.
+	stalledCost = 8 << 20
 )
 
 // The box: the limit's percent kept free, and the share relay's
@@ -113,8 +116,8 @@ func selfRSS(statm string) int64 {
 
 // WithinBox is l with its two caps held inside the box budget box (0: l
 // as it is): Sessions at most box over 1.5 MiB, Stalled at most half
-// the box at a connection's largest window (8 MiB) a stalled one (at
-// least 1). Each stays the smaller of the two.
+// the box at 8 MiB a stalled one (at least 1). Each stays the
+// smaller of the two.
 func (l Limits) WithinBox(box int64) Limits {
 	if box <= 0 {
 		return l
@@ -122,7 +125,7 @@ func (l Limits) WithinBox(box int64) Limits {
 	if n := int(box / shareReserve); l.Sessions <= 0 || n < l.Sessions {
 		l.Sessions = n
 	}
-	if n := max(int(box/2/relayMaxWindow), 1); l.Stalled <= 0 || n < l.Stalled {
+	if n := max(int(box/2/stalledCost), 1); l.Stalled <= 0 || n < l.Stalled {
 		l.Stalled = n
 	}
 	return l

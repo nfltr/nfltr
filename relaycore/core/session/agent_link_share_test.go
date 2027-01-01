@@ -10,6 +10,8 @@ import (
 	"net"
 	"net/http"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -211,3 +213,71 @@ func TestShareLinkBinds(t *testing.T) {
 		}
 	})
 }
+
+// TestShareLinkWindow: what a share's sender sends on the one connection of
+// its link, all its sessions together, is not held by the relay's receive
+// window on a long path: over 100 MB/s at a round trip of 100 ms.
+func TestShareLinkWindow(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		const sessions, warm, each = 4, 40 << 20, 75 << 20
+		n := simnet.NewDatagrams(1, simnet.DatagramFaults{Delay: 50 * time.Millisecond})
+		l := newSharedTestLink(t)
+		simSharePort(t, n, l)
+		tr := simQUICTransport(t, n, simAgentAddr)
+		agent := mustNode(quiclink.New(quiclink.Config{Connect: []string{"relay"}, Dial: func(ctx context.Context, _ string, qc *quic.Config) (*quic.Conn, error) {
+			c, err := tr.Dial(ctx, simRelayAddr, &tls.Config{InsecureSkipVerify: true, NextProtos: []string{dataplane.AgentLinkALPN}}, qc) //nolint:gosec // test-only self-signed relay cert
+			if err != nil {
+				return nil, err
+			}
+			return helloAgentLinkQUIC(ctx, c, agentLinkTestToken)
+		}}))
+		go func() {
+			_ = agent.Serve(func(_ string, _ []byte, s peerlink.Session) {
+				_, _ = io.CopyN(s, zeros{}, each)
+				_ = s.Close()
+			})
+		}()
+		t.Cleanup(func() {
+			done, cancel := context.WithCancel(context.Background())
+			cancel()
+			_ = agent.Drain(done)
+		})
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+		time.Sleep(time.Second) // the bind
+		l.Mu.Lock()
+		node := l.quicNode()
+		l.Mu.Unlock()
+		var wg sync.WaitGroup
+		var rate atomic.Int64
+		for range sessions {
+			wg.Go(func() {
+				s, err := node.Open(ctx, agentLinkTestToken, []byte("x"))
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				if _, err := io.CopyN(io.Discard, s, warm); err != nil {
+					t.Error(err)
+				}
+				began := time.Now()
+				if _, err := io.CopyN(io.Discard, s, each-warm); err != nil {
+					t.Error(err)
+				}
+				rate.Add(int64(float64(each-warm) / time.Since(began).Seconds()))
+				_ = s.Close()
+			})
+		}
+		wg.Wait()
+		if r := float64(rate.Load()) / 1e6; r < 100 {
+			t.Errorf("%.0f MB/s over the link's connection at 100 ms, want over 100", r)
+		} else {
+			t.Logf("%.0f MB/s", r)
+		}
+	})
+}
+
+type zeros struct{}
+
+func (zeros) Read(p []byte) (int, error) { return len(p), nil }

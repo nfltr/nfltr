@@ -169,29 +169,29 @@ coverage() {
 	# in Rebind.cfg (MaxRebinds 1), Backup and Restore only in
 	# EnrolRestore.cfg (MaxRestores 1), Flood and AnswerSame (no
 	# machine asks the same twice without it) only in EnrolFlood.cfg.
-	tlc Enrol.cfg -coverage 1 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
+	tlc Enrol.cfg -coverage 1000 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
 	grep -E '^<[A-Za-z]+(\(.*\))? line' "$work/cov.out"
 	if grep -E '^<[A-Za-z]+(\(.*\))? line' "$work/cov.out" | grep -v -e '^<EvilRotate' -e '^<IssueForged' -e '^<Lose' -e '^<Rebind' -e '^<Move' -e '^<Backup' -e '^<Restore' -e '^<Flood' -e '^<AnswerSame' | grep -qE ': 0:|: 0$'; then
 		echo "coverage: an action is never taken"
 		return 1
 	fi
-	tlc EnrolLoss.cfg -coverage 1 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
+	tlc EnrolLoss.cfg -coverage 1000 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
 	if grep -E '^<Lose line' "$work/cov.out" | grep -qE ': 0:|: 0$'; then
 		echo "coverage: Lose is never taken in EnrolLoss.cfg"
 		return 1
 	fi
-	tlc Rebind.cfg -coverage 1 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
+	tlc Rebind.cfg -coverage 1000 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
 	if grep -E '^<[A-Za-z]+(\(.*\))? line' "$work/cov.out" | grep -v -e '^<EvilRotate' -e '^<IssueForged' -e '^<Lose' -e '^<Forge' -e '^<Backup' -e '^<Restore' -e '^<Flood' -e '^<AnswerSame' | grep -qE ': 0:|: 0$'; then
 		grep -E '^<[A-Za-z]+(\(.*\))? line' "$work/cov.out"
 		echo "coverage: an action is never taken in Rebind.cfg"
 		return 1
 	fi
-	tlc EnrolRestore.cfg -coverage 1 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
+	tlc EnrolRestore.cfg -coverage 1000 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
 	if grep -E '^<(Backup|Restore|Revoke|Issue) line' "$work/cov.out" | grep -qE ': 0:|: 0$'; then
 		echo "coverage: a restore's action is never taken in EnrolRestore.cfg"
 		return 1
 	fi
-	tlc EnrolFlood.cfg -coverage 1 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
+	tlc EnrolFlood.cfg -coverage 1000 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
 	for a in Flood AnswerSame; do
 		if ! grep -E "^<$a line" "$work/cov.out" | grep -qE ': [1-9]'; then
 			echo "coverage: $a is never taken in EnrolFlood.cfg"
@@ -199,13 +199,13 @@ coverage() {
 		fi
 	done
 	# InstallForged: a leaked token (Other) or a mutant.
-	tlc Join.cfg -coverage 1 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
+	tlc Join.cfg -coverage 1000 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
 	grep -E '^<[A-Za-z]+(\(.*\))? line' "$work/cov.out"
 	if grep -E '^<[A-Za-z]+(\(.*\))? line' "$work/cov.out" | grep -v '^<InstallForged' | grep -qE ': 0:|: 0$'; then
 		echo "coverage: a Join.tla action is never taken"
 		return 1
 	fi
-	tlc RevokePush.cfg -coverage 1 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
+	tlc RevokePush.cfg -coverage 1000 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
 	grep -E '^<[A-Z][A-Za-z]+(\(.*\))? line' "$work/cov.out"
 	if grep -E '^<[A-Z][A-Za-z]+(\(.*\))? line' "$work/cov.out" | grep -qE ': 0:|: 0$'; then
 		echo "coverage: a RevokePush.tla action is never taken"
@@ -214,7 +214,7 @@ coverage() {
 	# ServeForged and ServeRoots: mutants copy-unsigned and roots-list-taken only; Deliver needs a second
 	# replica (CrlCarriersReplicas.cfg).
 	for c in CrlCarriers.cfg CrlCarriersReplicas.cfg; do
-		tlc $c -coverage 1 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
+		tlc $c -coverage 1000 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
 		grep -E '^<[A-Z][A-Za-z]+(\(.*\))? line' "$work/cov.out"
 		skip='^<ServeForged|^<ServeRoots'
 		[ $c = CrlCarriersReplicas.cfg ] || skip='^<ServeForged|^<ServeRoots|^<Deliver'
@@ -225,7 +225,7 @@ coverage() {
 	done
 	# Revoke: CertRideHost.cfg only (Revokes FALSE in CertRide.cfg).
 	for c in CertRide.cfg CertRideHost.cfg CertRideDay.cfg; do
-		tlc $c -coverage 1 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
+		tlc $c -coverage 1000 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
 		grep -E '^<[A-Z][A-Za-z]+(\(.*\))? line' "$work/cov.out"
 		skip='^<Revoke'
 		[ $c = CertRide.cfg ] || skip='^<none'
@@ -235,13 +235,13 @@ coverage() {
 		fi
 	done
 	# Drop, OtherPull: mutants only.
-	tlc Answers.cfg -coverage 1 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
+	tlc Answers.cfg -coverage 1000 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
 	grep -E '^<[A-Z][A-Za-z]+(\(.*\))? line' "$work/cov.out"
 	if grep -E '^<[A-Z][A-Za-z]+(\(.*\))? line' "$work/cov.out" | grep -v -e '^<Drop' -e '^<OtherPull' | grep -qE ': 0:|: 0$'; then
 		echo "coverage: an Answers.tla action is never taken"
 		return 1
 	fi
-	tlc SessionEnd.cfg -coverage 1 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
+	tlc SessionEnd.cfg -coverage 1000 >"$work/cov.out" 2>&1 || { tail -20 "$work/cov.out"; return 1; }
 	grep -E '^<[A-Z][A-Za-z]+(\(.*\))? line' "$work/cov.out"
 	if grep -E '^<[A-Z][A-Za-z]+(\(.*\))? line' "$work/cov.out" | grep -qE ': 0:|: 0$'; then
 		echo "coverage: a SessionEnd.tla action is never taken"

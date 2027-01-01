@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2" // nosemgrep: math-random-used -- a seeded test schedule
 	"net"
 	"net/http"
 	"os"
@@ -231,6 +232,39 @@ func (l *Lab) BlockUDP(side int) { l.udp.blocked[side].Store(true) }
 
 // PassUDP ends a BlockUDP of side: its datagrams pass from now on.
 func (l *Lab) PassUDP(side int) { l.udp.blocked[side].Store(false) }
+
+// Routes gives each connection of side to a relay, from now on, a route of
+// its own by the address it comes from, as a network of several equal ways
+// does: the nth one (from 0; a UDP socket or a TCP connection) loses
+// bad(n) of its packets, both ways, for its life. It returns how many
+// there were so far. A Split lab's, before the share opens.
+func (l *Lab) Routes(side int, bad func(n int) float64) (drawn func() int) {
+	var n atomic.Int64
+	draw := func() float64 { return bad(int(n.Add(1)) - 1) }
+	l.own[side].SetRoutes(draw)
+	l.udp.routes[side].Store(&routes{draw: draw, loss: map[string]float64{}, rng: rand.New(rand.NewPCG(uint64(side)+1, 0x5e))}) // #nosec G404 G115 -- a seeded test schedule, a side
+	return func() int { return int(n.Load()) }
+}
+
+// routes are one side's (Routes), by the address of its socket.
+type routes struct {
+	draw func() float64
+	mu   sync.Mutex
+	loss map[string]float64
+	rng  *rand.Rand
+}
+
+// loses reports whether a datagram of the socket at addr is lost.
+func (r *routes) loses(addr string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p, ok := r.loss[addr]
+	if !ok {
+		p = r.draw()
+		r.loss[addr] = p
+	}
+	return r.rng.Float64() < p
+}
 
 // Reach lets the two sides of a Chained lab reach each other too, once they
 // punch: a home router in front of each passes a datagram only from an
@@ -462,6 +496,7 @@ type router struct {
 	up            *anonrelaytest.LossRouter // a Split lab's datagrams from the sender to a relay
 	noDirect      atomic.Bool               // CutDirect
 	blocked       [2]atomic.Bool            // each side's UDP to the relays (BlockUDP)
+	routes        [2]atomic.Pointer[routes] // Routes'
 	silent        [2]atomic.Int64           // until when each side's are swallowed (Silence; UnixNano)
 	// bytes sent towards the receiver on each path, and by the sender to a
 	// relay; datagrams sent, and barred by the cell's path (not its loss)
@@ -521,8 +556,17 @@ func (r *router) SendPacket(p qsimnet.Packet) error {
 	case (from != 0 || to != 0) && (r.path == RelayTCP || r.blocked[max(from, to)-1].Load()):
 		r.barred.Add(1)
 		return nil
-	case to == 2:
-		r.relayIn.Add(int64(len(p.Data)))
+	case from != 0 || to != 0:
+		side, addr := from, p.From.String()
+		if to != 0 {
+			side, addr = to, p.To.String()
+		}
+		if rs := r.routes[side-1].Load(); rs != nil && rs.loses(addr) {
+			return nil
+		}
+		if to == 2 {
+			r.relayIn.Add(int64(len(p.Data)))
+		}
 	}
 	if from == 1 {
 		r.relayOut.Add(int64(len(p.Data)))

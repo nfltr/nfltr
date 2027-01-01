@@ -95,16 +95,19 @@ const (
 // covers 20 MB/s at 800 ms of round trip, a stalled reader's stays small.
 // The relay's receive side, a session and its connection both, starts at
 // relayWindow and grows to relayMaxWindow at most, the connection's within
-// the relay's budget (budget.go): 8 MiB covers 25 MB/s at 300 ms. What a
+// the relay's budget (budget.go). All the sessions of a share's sender ride
+// one connection, and an update goes out once a quarter of its window is
+// read: 16 MiB carries 126 MB/s at 100 ms (8 MiB: 64, under what a program
+// with a connection for each part had there). What a
 // window holds is the relay's heap, not the kernel's as on TCP, so the
-// first is 128 KiB (512 KiB before), and the two doublings more to 8 MiB
+// first is 128 KiB (512 KiB before), and the two doublings more
 // cost no throughput (check-scaling gate 1, 150 ms each way: 11.2 MB/s,
 // 11.0 before).
 const (
 	quicWindow     = 1 << 20
 	quicMaxWindow  = 16 << 20
 	relayWindow    = 128 << 10
-	relayMaxWindow = 8 << 20
+	relayMaxWindow = 16 << 20
 )
 
 // The race's sides.

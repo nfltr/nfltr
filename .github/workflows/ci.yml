@@ -37,9 +37,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [spec, spec-org, spec-proverif]
+        # All of `make spec-quick`, in jobs of under 30 minutes each: a new
+        # model of the Makefile goes into one of them.
+        target:
+          - spec-send spec-pipe
+          - spec-identity spec-phoneapprove spec-oneagent
+          - spec-relay
+          - spec-relaycore-1
+          - spec-relaycore-2
+          - spec-relaycore-3
+          - spec-org-enrol
+          - spec-org-orgmove spec-org-pair spec-org-orgidp spec-org-appenrol spec-org-onegroup spec-org-grant
+          - spec-org-codescope
+          - spec-org-crossgrant
+          - spec-org-partnerroot
+          - spec-org-people
+          - spec-proverif-relay
+          - spec-proverif-relaycore
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with: {persist-credentials: false}

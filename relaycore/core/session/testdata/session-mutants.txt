@@ -53,3 +53,5 @@ replaced-drain-unanswered | dispatcher_tcp_streams.go | 	if drainFor > 0 { | 	if
 # An address with no account that stays answers once a minute: 45 s of silence is no death (spec/ParkedAddr.tla)
 parked-silence | dispatcher.go | 	return max(d.Config.HeartbeatRecvThreshold, 3*d.parkedHeartbeat(ctx)) | 	return d.Config.HeartbeatRecvThreshold | TestParkedAgentMayBeSilent
 parked-heartbeat | dispatcher.go | 	if every := d.parkedHeartbeat(ctx); every > 0 { | 	if every := d.parkedHeartbeat(ctx); every < 0 { | TestParkedAgentMayBeSilent
+# What all the sessions of a share's sender have on their way on its one QUIC connection (TestShareLinkWindow)
+share-link-window | ../anonshare/quic.go | 	relayMaxWindow = 16 << 20 | 	relayMaxWindow = 8 << 20 | TestShareLinkWindow

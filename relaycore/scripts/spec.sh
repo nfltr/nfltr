@@ -87,8 +87,17 @@ tlc() {
 		-deadlock -noGenerateSpecTE -metadir "${META:-$work/states}" -config "$c" "$@" "$mod")
 }
 
-# run CFG MODULE [args]: TLC must pass.
+# run CFG MODULE [args]: TLC must pass. CHECK_PART=i/n runs every n-th
+# configuration, from the i-th: n jobs, one for each i, run them all.
+ran=0 check_i=1 check_n=1
+case ${CHECK_PART:-1/1} in
+[1-9]/[1-9]) check_i=${CHECK_PART:-1/1} check_n=${check_i#*/} check_i=${check_i%/*} ;;
+*) check_i=9 check_n=0 ;;
+esac
+[ "$check_i" -le "$check_n" ] || { echo "spec.sh: CHECK_PART=$CHECK_PART: want i/n, 1 <= i <= n <= 9" >&2; exit 2; }
 run() {
+	ran=$((ran + 1))
+	[ $((ran % check_n)) -eq $((check_i % check_n)) ] || return 0
 	echo "== $1"
 	st=0
 	tlc "$@" >"$work/check.out" 2>&1 || st=$?

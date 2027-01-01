@@ -61,6 +61,12 @@ type Receiving struct {
 	// (Open). It counts as no failure, and no transfer commits on it. nil:
 	// none.
 	Moves <-chan func(Session) bool
+	// Beside, when set, lets a receive that crawls try one more session, on a
+	// connection of its own, beside those it has, and leave the ones that it
+	// is clearly faster than (beside.go). Asked at each look: whether a new
+	// connection may find a better route now; the time it may not is not
+	// counted as slow. nil: none.
+	Beside func() bool
 	// Waiting, when set, gets a func for each session of the transfer that
 	// came while no Open waited for it: whether it waits still. A sender that
 	// dials (nfltr cp) opens one for a session it lost, which this end may
@@ -222,6 +228,10 @@ type Refusal struct{ Message, Word string }
 
 func (e *Refusal) Error() string { return e.Message }
 
+// errGiven ends a session at the end of its own part, once a session beside
+// it took the rest of its set (split).
+var errGiven = errors.New("the rest of the session's set is another's")
+
 // ErrMoved is a session that ended because its path went away (the
 // transport moved on): what it did not write goes back to the pool for a
 // new session, and up to 4 such ends per session at once count as no
@@ -291,6 +301,8 @@ type sess struct {
 	set     []piece
 	have    map[int][][2]int64 // the want: per file, the runs not in the set
 	done    atomic.Int64
+	taken   int64         // the set's chunks its reader took (r.mu)
+	given   bool          // a session beside it took the rest of what its sender sends (r.mu)
 	closing bool          // cut by the receiver (the slow tail, Moves), not a failure
 	moved   bool          // closing for Moves: none of the slow tail's closes
 	born    int           // the failures counted when it was opened (stripe's counted)
@@ -517,7 +529,7 @@ func (r *receiver) stripe(ctx context.Context, first *sess, pool []piece, p *reo
 	if o.Open == nil {
 		k = 1
 	}
-	r.trPool(pool, k)
+	r.trPool(pool, k, o.Beside != nil)
 	defer r.trCutPending()
 	type ended struct {
 		s   *sess
@@ -527,6 +539,7 @@ func (r *receiver) stripe(ctx context.Context, first *sess, pool []piece, p *reo
 		s      *sess
 		err    error
 		missed bool // Open failed, and not on an answer: an outage
+		beside bool // opened beside the others (Beside)
 		born   int
 		took   time.Duration // the open and its opening exchange
 	}
@@ -534,7 +547,7 @@ func (r *receiver) stripe(ctx context.Context, first *sess, pool []piece, p *reo
 		ends    = make(chan ended)
 		opens   = make(chan opened)
 		active  = map[*sess]bool{}
-		slots   = make([]bool, k+1)
+		slots   = make([]bool, k+1+besideMost) // from 1; the last for sessions beside them (Beside)
 		opening int
 		mark    int64 // r.written at the last failure
 		closes  int
@@ -546,6 +559,7 @@ func (r *receiver) stripe(ctx context.Context, first *sess, pool []piece, p *reo
 		bg      sync.WaitGroup // Part answers and closes
 		openers sync.WaitGroup // the o.Open calls
 		late    []func() bool  // the sessions that wait for an Open (Waiting)
+		beside  besides        // Beside
 	)
 	defer bg.Wait()
 	// An Open still waiting when the receive returns (its last session
@@ -565,15 +579,12 @@ func (r *receiver) stripe(ctx context.Context, first *sess, pool []piece, p *reo
 			}
 		}
 	}
-	start := func(s *sess) {
-		s.slot = slices.Index(slots[1:], false) + 1
-		slots[s.slot] = true
-		s.set, pool = take(pool, k-len(active))
+	run := func(s *sess, set []piece) { // s has its slot; its set is its own
+		s.set = set
 		s.have = r.haves(s.set)
 		active[s] = true
 		s.began = time.Now()
-		s.heard.r, s.c.r = s.c.r, &s.heard
-		r.trSet(s)
+		s.heard.r, s.c.r, s.heard.all = s.c.r, &s.heard, &r.came
 		go func() {
 			err := s.c.exclusive(func() error {
 				if err := writeWant(s.c, want{Version: Version, Parts: wantParts(s.have), Held: r.held, Claim: r.claim}); err != nil {
@@ -587,13 +598,30 @@ func (r *receiver) stripe(ctx context.Context, first *sess, pool []piece, p *reo
 			ends <- ended{s, err}
 		}()
 	}
+	slot := func(s *sess) {
+		s.slot = slices.Index(slots[1:], false) + 1
+		slots[s.slot] = true
+	}
+	start := func(s *sess) {
+		slot(s)
+		var set []piece
+		set, pool = take(pool, max(k+beside.more()-len(active), 1))
+		r.trSet(s, set)
+		run(s, set)
+	}
+	leave := func(ss []*sess) { // closed for new ones to take their rest: no failure, and no commit on them
+		for _, s := range ss {
+			s.closing, s.moved = true, true
+			bg.Go(func() { _ = s.s.Reset() }) // it may wait for a slow line; the new session does not
+		}
+	}
 	part := func(s *sess) { // a session of the transfer that is not the last: its own end
 		bg.Go(func() {
 			_, _ = answer(s.c, Answer{Part: true})
 			_ = s.s.Close()
 		})
 	}
-	open := func() {
+	open := func(beside bool) {
 		opening++
 		openers.Add(1)
 		born, t0 := p.counted, time.Now()
@@ -602,7 +630,7 @@ func (r *receiver) stripe(ctx context.Context, first *sess, pool []piece, p *reo
 			s, err := o.Open(openCtx)
 			openers.Done()
 			if err != nil {
-				send(opened{err: err, missed: !answers(err), born: born})
+				send(opened{err: err, missed: !answers(err), beside: beside, born: born})
 				return
 			}
 			c := newConn(s)
@@ -612,11 +640,11 @@ func (r *receiver) stripe(ctx context.Context, first *sess, pool []piece, p *reo
 			}
 			if err != nil {
 				_ = s.Reset()
-				send(opened{err: err, born: born})
+				send(opened{err: err, beside: beside, born: born})
 				return
 			}
 			_, p1 := p.paused()
-			send(opened{s: &sess{s: s, c: c, born: born}, took: time.Since(t0) - (p1 - p0)})
+			send(opened{s: &sess{s: s, c: c, born: born}, beside: beside, took: time.Since(t0) - (p1 - p0)})
 		}()
 	}
 	// abort cuts every session and waits for them, its opens cancelled:
@@ -703,9 +731,20 @@ func (r *receiver) stripe(ctx context.Context, first *sess, pool []piece, p *reo
 		// more sessions for the pool, or one to commit on when the last
 		// ended without its answer (a closed one that had its set in)
 		wait := time.Until(p.next)
-		for wait <= 0 && (len(pool) > 0 || len(active) == 0) && len(active)+opening < k && p.failures+opening < p.budget && o.Open != nil && (!p.down || opening == 0) &&
+		now := time.Now()
+		if paused, _ := p.paused(); paused || len(active) == 0 || o.Beside != nil && !o.Beside() {
+			beside.again(now, r.came.Load())
+		}
+		if beside.fresh != nil && !now.Before(beside.judge) {
+			leave(beside.slower(now, r.came.Load(), active))
+		}
+		if o.Beside != nil && o.Open != nil && opening == 0 && !p.down && len(active) > 0 && len(active) <= k+beside.more() && beside.try(now, r.came.Load()) {
+			beside.opening = true
+			open(true)
+		}
+		for wait <= 0 && (len(pool) > 0 || len(active) == 0) && len(active)+opening < k+beside.more() && p.failures+opening < p.budget && o.Open != nil && (!p.down || opening == 0) &&
 			(!o.Spread || opening < max(len(pool), 1)) { // Spread: no more opens than pieces for them
-			open()
+			open(false)
 		}
 		if len(active) == 0 && opening == 0 && (p.failures >= p.budget || o.Open == nil) {
 			return abort(p.lastErr)
@@ -743,6 +782,9 @@ func (r *receiver) stripe(ctx context.Context, first *sess, pool []piece, p *reo
 				}
 			}
 		}
+		if o.Beside != nil && len(active) > 0 && beside.lost < besideMost && (wait <= 0 || besideLook < wait) {
+			wait = besideLook
+		}
 		var wake <-chan time.Time // the next open is due, or Outage is over
 		if wait > 0 {
 			wake = time.After(wait)
@@ -757,12 +799,22 @@ func (r *receiver) stripe(ctx context.Context, first *sess, pool []piece, p *reo
 		case waits := <-o.Waiting:
 			late = append(late, waits)
 		case on := <-o.Moves:
-			for _, s := range movers(active, on) {
-				bg.Go(func() { _ = s.s.Reset() }) // it may wait for a slow line; the new session does not
-			}
+			leave(movers(active, on))
 		case op := <-opens:
 			opening--
 			switch {
+			case op.beside && op.err != nil: // the others go on: no failure of theirs
+				beside.failed(time.Now(), r.came.Load())
+			case op.beside && len(pool) == 0 && len(active) > 0:
+				slot(op.s)
+				if set := r.split(active, op.s); set != nil {
+					run(op.s, set)
+					beside.began(time.Now(), op.s, active)
+				} else {
+					slots[op.s.slot] = false
+					beside.failed(time.Now(), r.came.Load())
+					part(op.s)
+				}
 			case op.err != nil:
 				if op.missed {
 					moved()
@@ -781,6 +833,9 @@ func (r *receiver) stripe(ctx context.Context, first *sess, pool []piece, p *reo
 				p.down = false
 				took = max(took, op.took)
 				start(op.s) // with the pool empty and no other session: it commits
+				if op.beside {
+					beside.began(time.Now(), op.s, active)
+				}
 			}
 		case e := <-ends:
 			s := e.s
@@ -789,6 +844,13 @@ func (r *receiver) stripe(ctx context.Context, first *sess, pool []piece, p *reo
 			slots[s.slot] = false
 			pool = putBack(pool, rest(s.set, s.done.Load()))
 			r.trDone(s, e.err)
+			if s == beside.fresh { // its half is in, or it was cut
+				if e.err == nil {
+					leave(beside.slower(time.Now(), r.came.Load(), active))
+				} else {
+					beside.failed(time.Now(), r.came.Load())
+				}
+			}
 			switch {
 			case e.err == nil && !s.closing && len(pool) == 0 && len(active) == 0:
 				return r.final(s, o)
@@ -811,6 +873,8 @@ func (r *receiver) stripe(ctx context.Context, first *sess, pool []piece, p *reo
 			case errors.Is(e.err, errAgain):
 				_ = s.s.Reset()
 				return abort(e.err)
+			case errors.Is(e.err, errGiven): // its own part is in, and its sender sends on what another session has
+				bg.Go(func() { _ = s.s.Reset() })
 			case s.closing: // its set in or not: a session reset carries no answer (TestStripedReceiveNeverCommitsOnASessionItClosed)
 				if !o.Spread && !s.moved { // overdue's is counted as it is closed
 					closes++
@@ -849,13 +913,17 @@ const lostAfter = 3 * time.Second
 // it does not: the receive is busy with what it has).
 type heard struct {
 	r     io.Reader
-	since atomic.Int64 // UnixNano
+	since atomic.Int64  // UnixNano
+	n     atomic.Int64  // bytes read
+	all   *atomic.Int64 // and the receive's, every session's
 }
 
 func (h *heard) Read(p []byte) (int, error) {
 	h.since.Store(time.Now().UnixNano())
 	n, err := h.r.Read(p)
 	h.since.Store(0)
+	h.n.Add(int64(n))
+	h.all.Add(int64(n))
 	return n, err
 }
 
@@ -900,8 +968,8 @@ func tail(active map[*sess]bool, least int64) {
 	}
 }
 
-// movers are the sessions of active that on says yes of, closing from here
-// on, for the caller to reset and new ones to take their rest
+// movers are the sessions of active that on says yes of, for the caller to
+// close and new ones to take their rest
 // (Receiving.Moves; spec Stripe.tla Close); one closing already is not asked
 // of.
 func movers(active map[*sess]bool, on func(Session) bool) (out []*sess) {
@@ -915,7 +983,6 @@ func movers(active map[*sess]bool, on func(Session) bool) (out []*sess) {
 	slices.SortFunc(all, func(a, b *sess) int { return cmp.Compare(left(b), left(a)) })
 	for _, s := range all {
 		if on(s.s) {
-			s.closing, s.moved = true, true
 			out = append(out, s)
 		}
 	}

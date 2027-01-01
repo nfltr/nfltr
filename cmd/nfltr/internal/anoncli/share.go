@@ -2575,6 +2575,15 @@ func (in *Incoming) Accept(ctx context.Context, dir string, received func(n int6
 	}
 	moves := make(chan func(xfer.Session) bool)
 	o.Moves = moves
+	if d.beside() { // the page and the LAN have no other route to find
+		var was time.Time // it was last direct
+		o.Beside = func() bool {
+			if direct.Load() {
+				was = time.Now()
+			}
+			return time.Since(was) >= directRetry && !in.pause.quiet()
+		}
+	}
 	mctx, stopMoves := context.WithCancel(rctx)
 	var moving sync.WaitGroup
 	if in.Offer.Moving {

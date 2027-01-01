@@ -1,10 +1,13 @@
 #!/bin/sh
-# check.sh: TLC on Resume.tla, End.tla, Commit.tla, Offer.tla, Stripe.tla, Reopen.tla, SwitchStatus.tla, Delivered.tla, CopyEnd.tla, InboxLink.tla, InboxGrant.tla, InboxPair.tla, InboxStore.tla and OwnInbox.tla (spec/README.md): the model with -coverage 1
+# check.sh: TLC on Resume.tla, End.tla, Commit.tla, Offer.tla, Stripe.tla, Reopen.tla, SwitchStatus.tla, Delivered.tla, CopyEnd.tla, InboxLink.tla, InboxGrant.tla, InboxPair.tla, InboxStore.tla and OwnInbox.tla (spec/README.md): the model with -coverage 1000
 # (exit 1 on an action no state took), each witness violated, each mutant
 # caught. java and tla2tools.jar from $TLA_JAVA and $TLA_JAR, else
 # github.com/nfltr/link's scripts/fetch-tla.sh output (the pinned versions).
 # PhoneBuffer.tla is checked the same way, last. checks runs twice: once to
 # start every TLC run, TLC_JOBS (8) at once, then to judge their outputs in order.
+# -coverage takes minutes between interim reports, and the checks read every
+# report: with 1, a slow machine's first one still has actions no state took yet
+# (PhoneBufferCopies). 1000 leaves the one TLC prints at the end.
 set -eu
 cd "$(dirname "$0")"
 java=${TLA_JAVA:-java} jar=${TLA_JAR:?set TLA_JAR to tla2tools.jar (1.8.0)}
@@ -34,7 +37,7 @@ catch() { last=$2; tlc "$1" "$2" -deadlock; }
 miss() { tail -n 20 "$tmp/$last.out"; }
 checks() {
 fail=0
-tlc Resume Resume -coverage 1
+tlc Resume Resume -coverage 1000
 # zero coverage outside CleanEnd (enabled only under mutant commit-cut) and
 # the action properties' subscripts
 zero=$(awk '/^  <[A-Za-z]+ line/ {a=$1} / of module Resume: 0$/ && a != "<CleanEnd" && a != "<Action" {print}' "$tmp/Resume.out")
@@ -48,7 +51,7 @@ for m in accept-unverified resume-unverified adopt-unverified skip-missing resen
 	catch Resume "mutant-$m"
 	if v=$(grep -E -o '(Invariant|Action property) [A-Za-z]+ (of the PROPERTIES )?is violated' "$tmp/mutant-$m.out"); then echo "ok   mutant $m caught ($v)"; else echo "FAIL mutant $m not caught"; miss; fail=1; fi
 done
-tlc End End -coverage 1
+tlc End End -coverage 1000
 # zero coverage only in Close's mutant branch (close-cuts) and Over's subscript
 zero=$(awk '/^  <[A-Za-z]+ line/ {a=$1} / of module End: 0$/ && a != "<Close" {print}' "$tmp/End.out")
 if grep -q 'No error has been found' "$tmp/End.out" && [ -z "$zero" ]; then echo "ok   End: invariants and Done hold, every action taken"
@@ -61,7 +64,7 @@ for m in close-cuts exit-on-answer no-retell close-confirms sender-gives-up; do
 	catch End "End-mutant-$m"
 	if v=$(grep -E -o 'Invariant [A-Za-z]+ is violated' "$tmp/End-mutant-$m.out"); then echo "ok   End mutant $m caught ($v)"; else echo "FAIL End mutant $m not caught"; miss; fail=1; fi
 done
-tlc Commit Commit -coverage 1
+tlc Commit Commit -coverage 1000
 # zero coverage only in the action properties' subscripts
 zero=$(awk '/^  <[A-Za-z]+ line/ {a=$1} / of module Commit: 0$/ && a != "<Action" {print}' "$tmp/Commit.out")
 if grep -q 'No error has been found' "$tmp/Commit.out" && [ -z "$zero" ]; then echo "ok   Commit: invariants and Done hold, every action taken"
@@ -74,7 +77,7 @@ for m in drop-stage no-intent trust-foreign replace sweep-deletes-intent no-lock
 	catch Commit "Commit-mutant-$m"
 	if v=$(grep -E -o '(Invariant|Action property) [A-Za-z]+ (of the PROPERTIES )?is violated|Temporal propert(y [A-Za-z]+ was|ies were) violated' "$tmp/Commit-mutant-$m.out"); then echo "ok   Commit mutant $m caught ($v)"; else echo "FAIL Commit mutant $m not caught"; miss; fail=1; fi
 done
-tlc Offer Offer -coverage 1
+tlc Offer Offer -coverage 1000
 zero=$(grep ' of module Offer: 0$' "$tmp/Offer.out" || true)
 if grep -q 'No error has been found' "$tmp/Offer.out" && [ -z "$zero" ]; then echo "ok   Offer: invariants and Ended hold, every action taken"
 else echo "FAIL Offer"; cat "$tmp/Offer.out"; fail=1; fi
@@ -86,20 +89,20 @@ for m in no-sender-recheck no-receiver-recheck; do
 	catch Offer "Offer-mutant-$m"
 	if v=$(grep -E -o 'Invariant [A-Za-z]+ is violated' "$tmp/Offer-mutant-$m.out"); then echo "ok   Offer mutant $m caught ($v)"; else echo "FAIL Offer mutant $m not caught"; miss; fail=1; fi
 done
-tlc Stripe Stripe -coverage 1
+tlc Stripe Stripe -coverage 1000
 # zero coverage only in Close's mutant branch (steal-live), in the final report (a run over a minute also prints interim ones)
 zero=$(awk '/Model checking completed/ {z=""} /^  <[A-Za-z]+ line/ {a=$1} / of module Stripe: 0$/ && a != "<Close" {z=z $0 "\n"} END {printf "%s", z}' "$tmp/Stripe.out")
 if grep -q 'No error has been found' "$tmp/Stripe.out" && [ -z "$zero" ]; then echo "ok   Stripe: invariants and Done hold, every action taken"
 else echo "FAIL Stripe"; cat "$tmp/Stripe.out"; fail=1; fi
-for c in WitnessParallel WitnessDiedThenCommit WitnessClosedThenCommit WitnessRefusedThenCommit WitnessResumedCommit WitnessTrustedCommit WitnessRotThenCommit WitnessTouchedThenCommit WitnessBrokenOpenThenCommit WitnessReopenedCommit; do
+for c in WitnessParallel WitnessDiedThenCommit WitnessClosedThenCommit WitnessRefusedThenCommit WitnessResumedCommit WitnessTrustedCommit WitnessRotThenCommit WitnessTouchedThenCommit WitnessBrokenOpenThenCommit WitnessReopenedCommit WitnessSplitThenCommit WitnessSplitOvertakes; do
 	catch Stripe "Stripe$c"
 	if grep -q "Invariant $c is violated" "$tmp/Stripe$c.out"; then echo "ok   Stripe $c violated (reachable)"; else echo "FAIL Stripe $c not violated"; miss; fail=1; fi
 done
-for m in lost-on-death steal-live resume-trust-log no-window accept-unverified commit-early trust-resumed no-recheck fresh-across-runs; do
+for m in lost-on-death steal-live resume-trust-log no-window accept-unverified commit-early trust-resumed no-recheck fresh-across-runs split-keeps split-returned split-lost split-reads-on split-empties; do
 	catch Stripe "Stripe-mutant-$m"
 	if v=$(grep -E -o '(Invariant|Action property) [A-Za-z]+ (of the PROPERTIES )?is violated' "$tmp/Stripe-mutant-$m.out"); then echo "ok   Stripe mutant $m caught ($v)"; else echo "FAIL Stripe mutant $m not caught"; miss; fail=1; fi
 done
-tlc Reopen Reopen -coverage 1
+tlc Reopen Reopen -coverage 1000
 # zero coverage only in the UNCHANGED of Tick's ENABLED GiveUp and in the
 # action properties' subscripts: an action no state took has "0:0"
 if grep -q 'No error has been found' "$tmp/Reopen.out" && ! grep -qE '^<[A-Za-z]+ line .*>: 0:0$' "$tmp/Reopen.out"; then echo "ok   Reopen: Patient, Bounded, Paced and Ends hold, every action taken"
@@ -112,7 +115,7 @@ for m in no-backoff uncapped unbounded-retry count-opens first-once cut-counts-e
 	catch Reopen "Reopen-mutant-$m"
 	if v=$(grep -E -o '(Invariant|Action property) [A-Za-z]+ is violated|Temporal propert(y [A-Za-z]+ was|ies were) violated' "$tmp/Reopen-mutant-$m.out"); then echo "ok   Reopen mutant $m caught ($v)"; else echo "FAIL Reopen mutant $m not caught"; miss; fail=1; fi
 done
-tlc SwitchStatus SwitchStatus -coverage 1
+tlc SwitchStatus SwitchStatus -coverage 1000
 zero=$(awk '/^  <[A-Za-z]+ line/ {a=$1} / of module SwitchStatus: 0$/ {print}' "$tmp/SwitchStatus.out")
 if grep -q 'No error has been found' "$tmp/SwitchStatus.out" && [ -z "$zero" ]; then echo "ok   SwitchStatus: StatusKept and Done hold, every action taken"
 else echo "FAIL SwitchStatus"; cat "$tmp/SwitchStatus.out"; fail=1; fi
@@ -124,7 +127,7 @@ for m in register-after-open remove-before-acked sender-ends-early; do
 	catch SwitchStatus "SwitchStatus-mutant-$m"
 	if grep -q 'Invariant StatusKept is violated' "$tmp/SwitchStatus-mutant-$m.out"; then echo "ok   SwitchStatus mutant $m caught (StatusKept)"; else echo "FAIL SwitchStatus mutant $m not caught"; miss; fail=1; fi
 done
-tlc Delivered Delivered -coverage 1
+tlc Delivered Delivered -coverage 1000
 # zero coverage only in DoneAtTotal (enabled only under mutant done-at-total)
 # and Monotone's subscript
 zero=$(awk '/^  <[A-Za-z]+ line/ {a=$1} / of module Delivered: 0$/ && a != "<DoneAtTotal" && a != "<Action" {print}' "$tmp/Delivered.out")
@@ -141,7 +144,7 @@ for m in blocking-echo delta-echo done-waits-for-echo done-at-total; do
 	catch Delivered "Delivered-mutant-$m"
 	if v=$(grep -E -o 'Invariant [A-Za-z]+ is violated|Temporal propert(y [A-Za-z]+ was|ies were) violated' "$tmp/Delivered-mutant-$m.out"); then echo "ok   Delivered mutant $m caught ($v)"; else echo "FAIL Delivered mutant $m not caught"; miss; fail=1; fi
 done
-tlc CopyEnd CopyEnd -coverage 1
+tlc CopyEnd CopyEnd -coverage 1000
 # zero coverage only in the branches of planted failures (Off's off-cuts)
 if grep -q 'No error has been found' "$tmp/CopyEnd.out" && ! grep -qE '^  <[A-Za-z]+ line .*>: 0:0$' "$tmp/CopyEnd.out"; then echo "ok   CopyEnd: invariants, Ends and Listed hold, every action taken"
 else echo "FAIL CopyEnd"; cat "$tmp/CopyEnd.out"; fail=1; fi
@@ -153,7 +156,7 @@ for m in list-after-close off-cuts refusal-is-all part-is-the-end ten-opens cut-
 	catch CopyEnd "CopyEnd-mutant-$m"
 	if v=$(grep -E -o 'Invariant [A-Za-z]+ is violated|Temporal propert(y [A-Za-z]+ was|ies were) violated' "$tmp/CopyEnd-mutant-$m.out"); then echo "ok   CopyEnd mutant $m caught ($v)"; else echo "FAIL CopyEnd mutant $m not caught"; miss; fail=1; fi
 done
-tlc InboxLink InboxLink -coverage 1
+tlc InboxLink InboxLink -coverage 1000
 if grep -q 'No error has been found' "$tmp/InboxLink.out" && ! grep -qE '^  <[A-Za-z]+ line .*>: 0:0$' "$tmp/InboxLink.out"; then echo "ok   InboxLink: invariants and EndIsEnd hold, every action taken"
 else echo "FAIL InboxLink"; cat "$tmp/InboxLink.out"; fail=1; fi
 for c in WitnessServedAgain WitnessListedNoLink WitnessNumberAgain WitnessSaidAfterRestart WitnessGoesOnAfterRestart; do
@@ -169,7 +172,7 @@ done
 # -deadlock: a behaviour ends when its days, restarts and QRs are used up;
 # a transfer that could not end is RevokedEnds' to find.
 for c in InboxGrant InboxGrantPair; do
-	tlc InboxGrant "$c" -deadlock -coverage 1
+	tlc InboxGrant "$c" -deadlock -coverage 1000
 	skip='Late|Probe'
 	[ "$c" = InboxGrantPair ] || skip="$skip|Show|Answer|Enter|Refuse|Next"
 	if grep -q 'No error has been found' "$tmp/$c.out" && ! grep -E '^  <[A-Za-z]+ line .*>: 0:0$' "$tmp/$c.out" | grep -qvE "^  <($skip) "; then echo "ok   $c: invariants and RevokedEnds hold, every action taken"
@@ -183,7 +186,7 @@ for m in no-space-check check-apart note-late count-late resume-unchecked same-f
 	catch InboxGrant "InboxGrant-mutant-$m"
 	if v=$(grep -E -o 'Invariant [A-Za-z]+ is violated' "$tmp/InboxGrant-mutant-$m.out"); then echo "ok   InboxGrant mutant $m caught ($v)"; else echo "FAIL InboxGrant mutant $m not caught"; miss; fail=1; fi
 done
-tlc InboxStore InboxStore -coverage 1
+tlc InboxStore InboxStore -coverage 1000
 if grep -q 'No error has been found' "$tmp/InboxStore.out" && ! grep -qE '^  <[A-Za-z]+ line .*>: 0:0$' "$tmp/InboxStore.out"; then echo "ok   InboxStore: invariants and Ends hold, every action taken"
 else echo "FAIL InboxStore"; cat "$tmp/InboxStore.out"; fail=1; fi
 for c in WitnessCompletedUnseen WitnessOrphan WitnessSentAgain WitnessTwiceTold WitnessSwept; do
@@ -201,7 +204,7 @@ done
 for c in InboxPair InboxPairOld InboxPairUp; do
 	idle='ReadAgain|DoneEarly'
 	[ "$c" = InboxPairUp ] || idle="$idle|Offer|Let|LetNot|TurnOn|Make|TurnOff|Tell|HearOff|Say|AskOff"
-	tlc InboxPair "$c" -deadlock -coverage 1
+	tlc InboxPair "$c" -deadlock -coverage 1000
 	if grep -q 'No error has been found' "$tmp/$c.out" && ! grep -E '^  <[A-Za-z]+ line .*>: 0:0$' "$tmp/$c.out" | grep -vqE "<($idle) "; then echo "ok   $c: invariants and properties hold, every action taken"
 	else echo "FAIL $c"; cat "$tmp/$c.out"; fail=1; fi
 done
@@ -215,7 +218,7 @@ for m in no-question qr-again scan-unasked done-early unsure-kept late-word hear
 done
 # OwnInbox: a phone sends to a computer with no account. -deadlock: a
 # behaviour ends when its cuts and turns are used up.
-tlc OwnInbox OwnInbox -deadlock -coverage 1
+tlc OwnInbox OwnInbox -deadlock -coverage 1000
 if grep -q 'No error has been found' "$tmp/OwnInbox.out" && ! grep -qE '^  <[A-Za-z]+ line .*>: 0:0$' "$tmp/OwnInbox.out"; then echo "ok   OwnInbox: invariants, Ended and UpServes hold, every action taken"
 else echo "FAIL OwnInbox"; cat "$tmp/OwnInbox.out"; fail=1; fi
 for c in WitnessShareDone WitnessGoesOnByShare WitnessBothPaths WitnessUpGoesOn WitnessLimit WitnessRefused WitnessSameShare WitnessAnotherShare; do
@@ -232,7 +235,7 @@ done
 # behaviour ends when its items and crashes are used up; an item that could not
 # end is Ends' to find.
 for c in PhoneBuffer PhoneBufferCopies; do
-	tlc PhoneBuffer "$c" -deadlock -coverage 1
+	tlc PhoneBuffer "$c" -deadlock -coverage 1000
 	never='Ask|Yield|Again|AskOther'
 	[ "$c" = PhoneBufferCopies ] || never="$never|CopySync|Swap"
 	if grep -q 'No error has been found' "$tmp/$c.out" && ! grep -E '^  <[A-Za-z]+ line .*>: 0:0$' "$tmp/$c.out" | grep -qvE "^  <($never) "; then echo "ok   $c: invariants and Ends hold, every action taken"

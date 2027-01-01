@@ -13,7 +13,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 tlc() { cfg=$1; shift; "$java" -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers 2 -cleanup -noGenerateSpecTE -metadir "$tmp/$cfg" "$@" -config "$cfg.cfg" Pipe.tla >"$tmp/$cfg.out" 2>&1 || true; }
 fail=0
-tlc Pipe -coverage 1
+tlc Pipe -coverage 1000 # minutes: only the report at the end, which is whole
 # an action no state took (lines only a mutant takes are inside actions)
 zero=$(grep -E '^<[A-Za-z]+ line .* of module Pipe>: [0-9]+:0$' "$tmp/Pipe.out" || true)
 if grep -q 'No error has been found' "$tmp/Pipe.out" && [ -z "$zero" ]; then echo "ok   Pipe: invariants and Terminates hold, every action taken"

@@ -46,7 +46,7 @@ tlc() {
 consts() { sed -n '/^CONSTANTS/,/^SPECIFICATION/p' $dir/Identity.cfg | grep -v -e Mutant -e '^SPECIFICATION'; }
 
 coverage() {
-	if ! tlc Identity.cfg -coverage 1 >"$work/cov.out" 2>&1; then
+	if ! tlc Identity.cfg -coverage 1000 >"$work/cov.out" 2>&1; then
 		tail -40 "$work/cov.out"
 		echo "Identity.cfg: FAILED"
 		return 1
@@ -154,7 +154,7 @@ traces() {
 keep() {
 	export SPEC_MODULE=Keep
 	: >"$work/kfails"
-	if tlc Keep.cfg -coverage 1 >"$work/k.out" 2>&1 && ! grep -E '^<[A-Za-z]+(\(.*\))? line' "$work/k.out" | grep -qE ': 0:|: 0$'; then
+	if tlc Keep.cfg -coverage 1000 >"$work/k.out" 2>&1 && ! grep -E '^<[A-Za-z]+(\(.*\))? line' "$work/k.out" | grep -qE ': 0:|: 0$'; then
 		echo "Keep.cfg: ok ($(grep -m1 'distinct states found, 0 states left' "$work/k.out" | sed 's/.* generated, //; s/, 0 states left.*//'))"
 	else
 		tail -40 "$work/k.out"
@@ -193,7 +193,7 @@ keep() {
 signout() {
 	export SPEC_MODULE=SignOut
 	: >"$work/sfails"
-	if tlc SignOut.cfg -coverage 1 >"$work/s.out" 2>&1 && ! grep -E '^<[A-Za-z]+(\(.*\))? line' "$work/s.out" | grep -v '^<Make' | grep -q ': 0:0$'; then
+	if tlc SignOut.cfg -coverage 1000 >"$work/s.out" 2>&1 && ! grep -E '^<[A-Za-z]+(\(.*\))? line' "$work/s.out" | grep -v '^<Make' | grep -q ': 0:0$'; then
 		echo "SignOut.cfg: ok ($(grep -m1 'distinct states found, 0 states left' "$work/s.out" | sed 's/.* generated, //; s/, 0 states left.*//'))"
 	else
 		tail -60 "$work/s.out"

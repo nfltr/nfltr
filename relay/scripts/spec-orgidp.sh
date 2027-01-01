@@ -33,7 +33,7 @@ tlc() {
 consts() { sed -n '/^CONSTANTS/,/^SPECIFICATION/p' $dir/OrgIdP.cfg | grep -v -e Mutant -e '^SPECIFICATION'; }
 
 coverage() {
-	if ! tlc OrgIdP.cfg -coverage 1 >"$work/cov.out" 2>&1; then
+	if ! tlc OrgIdP.cfg -coverage 1000 >"$work/cov.out" 2>&1; then
 		tail -40 "$work/cov.out"
 		echo "OrgIdP.cfg: FAILED"
 		return 1

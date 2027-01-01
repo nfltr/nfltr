@@ -63,7 +63,7 @@ func (a *agent) Connect(ctx context.Context) error {
 				pc := udp()
 				tr := &quic.Transport{Conn: pc}
 				context.AfterFunc(ctx, func() { _ = tr.Close(); _ = pc.Close() })
-				a.cfg.testQUIC = &QUICDialer{Host: host, TLS: q.TLS, Transport: tr, failures: new(sync.Map)}
+				a.cfg.testQUIC = &QUICDialer{Host: host, TLS: q.TLS, Transport: tr, udp: func() (net.PacketConn, error) { return udp(), nil }, failures: new(sync.Map)}
 				a.cfg.Transport = TransportAuto
 			}
 		}

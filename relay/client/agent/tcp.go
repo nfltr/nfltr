@@ -769,6 +769,9 @@ func runTCPTunnel(ctx context.Context, client pb.DispatcherClient, dial RelayDia
 		if tr := targets.services.DirectTransport(); tr != nil && dial.QUIC != nil {
 			q := *dial.QUIC // the agent link on the direct paths' socket: its NAT mapping is QAD's
 			q.Transport, q.socket, q.names = tr, targets.services.directServer().ep.Transport, targets.services.directServer().ep.names
+			if open := targets.services.directServer().ep.again.open; open != nil {
+				q.udp = func() (net.PacketConn, error) { return open(0) }
+			}
 			dial.QUIC = &q
 		}
 		if targets.services.directServer() != nil {

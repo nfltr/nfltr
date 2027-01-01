@@ -43,6 +43,12 @@ const (
 	movesLost = 5
 )
 
+// directRetry is how long a share that was direct tries no other relayed
+// connection (xfer.Receiving.Beside): its sessions try the direct path
+// again after 20 s (agent's directBackoff), and the end of the one that
+// does is a try lost.
+const directRetry = 30 * time.Second
+
 // tcpLook is how often a receive with no session on TCP looks for one: a
 // leg may fall to TCP in the middle of a share.
 const tcpLook = 5 * time.Second

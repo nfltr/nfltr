@@ -70,6 +70,9 @@ type QUICDialer struct {
 	// socket, when set, is Transport now: the endpoint makes a new one when
 	// its socket dies.
 	socket func() *quic.Transport
+	// udp opens another UDP socket on the same network (a share's link off
+	// a bad route, link_route.go); nil: this host's.
+	udp func() (net.PacketConn, error)
 	// failures, when set, holds this dialer's QUIC failures per network;
 	// nil: quicfirst.Failures, the process's (a test scopes its own).
 	failures *sync.Map
@@ -998,6 +1001,19 @@ func (l *agentLink) dialQUIC(ctx context.Context, qc *quic.Config, won *linkRace
 	if now := l.dial.QUIC.socket; now != nil {
 		tr = now()
 	}
+	udp := l.dial.QUIC.udp
+	if udp == nil {
+		udp = func() (net.PacketConn, error) { return listenUDP(0) }
+	}
+	end := func() {}
+	if tr == nil && l.dial.share { // its own socket, for the link to come back to (routed)
+		pc, err := udp()
+		if err != nil {
+			return nil, err
+		}
+		tr = &quic.Transport{Conn: pc}
+		end = func() { _ = tr.Close(); _ = pc.Close() }
+	}
 	if tr != nil {
 		var at netip.AddrPort
 		if at, err = l.dial.QUIC.names.Resolve(dctx, addr); err == nil {
@@ -1009,8 +1025,10 @@ func (l *agentLink) dialQUIC(ctx context.Context, qc *quic.Config, won *linkRace
 		q, err = quic.DialAddr(dctx, addr, tc, qc)
 	}
 	if err != nil {
+		end()
 		return nil, relaytrust.Explain(err)
 	}
+	context.AfterFunc(q.Context(), end)
 	if won != nil && !won.take() {
 		_ = q.CloseWithError(quiclink.CodeDone, "lost the race")
 		return nil, errRaceLost
@@ -1029,6 +1047,9 @@ func (l *agentLink) dialQUIC(ctx context.Context, qc *quic.Config, won *linkRace
 			won.free()
 		}
 		return nil, err
+	}
+	if l.dial.share {
+		go (&routed{q: q, tr: tr, udp: udp}).keepRoute()
 	}
 	return q, nil
 }

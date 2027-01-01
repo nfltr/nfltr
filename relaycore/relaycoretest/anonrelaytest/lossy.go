@@ -37,7 +37,8 @@ type Lossy struct {
 	lost      int
 	conns     []*lossyConn
 	stopped   bool
-	stop      chan struct{} // closed by Stop
+	stop      chan struct{}  // closed by Stop
+	route     func() float64 // SetRoutes' (nil: every carrier loses loss)
 }
 
 func (b *Lossy) stopLocked() chan struct{} {
@@ -61,6 +62,15 @@ func (b *Lossy) SetLoss(loss float64) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.loss = loss
+}
+
+// SetRoutes has each carrier dialled from now on lose what route says, asked
+// once as it is dialled, for its life and both ways: a network that sends
+// each connection one of several ways. nil: none.
+func (b *Lossy) SetRoutes(route func() float64) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.route = route
 }
 
 // SetRate limits each direction of every carrier to rate bytes a second
@@ -95,7 +105,16 @@ func (b *Lossy) HTTPClient(n *memnettest.Net) *http.Client {
 }
 
 func (b *Lossy) wrap(cli, srv net.Conn) (net.Conn, net.Conn) {
-	return b.conn(cli), b.conn(srv)
+	b.mu.Lock()
+	route := b.route
+	b.mu.Unlock()
+	c, s := b.conn(cli), b.conn(srv)
+	if route != nil {
+		c.routed, s.routed = true, true
+		c.loss = route()
+		s.loss = c.loss
+	}
+	return c, s
 }
 
 // Stop ends every carrier at once, its bytes in flight lost, and waits
@@ -174,6 +193,8 @@ type lossyConn struct {
 	closing bool
 	stop    chan struct{} // the box stopped: drop the queue
 	closed  chan struct{} // the pump returned
+	routed  bool          // it loses loss, not b's (SetRoutes)
+	loss    float64
 }
 
 type lossySeg struct {
@@ -227,7 +248,11 @@ func (c *lossyConn) Write(p []byte) (int, error) {
 			at = maxTime(at, c.last.Add(time.Duration(int64(len(seg))*int64(time.Second)/c.b.rate)))
 		}
 		c.b.segs++
-		if c.b.loss > 0 && c.b.rng.Float64() < c.b.loss {
+		loss := c.b.loss
+		if c.routed {
+			loss = c.loss
+		}
+		if loss > 0 && c.b.rng.Float64() < loss {
 			c.b.lost++
 			c.rto = min(max(2*c.rto, 200*time.Millisecond), 3200*time.Millisecond)
 			at = at.Add(c.rto)

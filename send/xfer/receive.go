@@ -141,6 +141,8 @@ func Retell(rw io.ReadWriter, a Answer) error {
 
 type receiver struct {
 	claim     string                 // Receiving.Claim's ("": none)
+	came      atomic.Int64           // the bytes read on every session of it
+	parted    map[int]bool           // the entries with chunks one session gave another (split; mu)
 	keep      keeper                 // the receiver itself: its files are in the stage's directory
 	landing   func() (func(), error) // Receiving.Landing
 	hold      func()                 // its done, while the commit runs
@@ -946,6 +948,16 @@ func (r *receiver) readSet(s *sess, tell func(int64)) error {
 			if f == nil || len(todo) == 0 || got < treeNeed(size, off/maxData) || int64(len(p)) != min(maxData, size-off) {
 				return fail("data before its tree, past the end or not a chunk of entry %d", cur)
 			}
+			if !r.takes(s) { // as a cut: the chunks read that verify are kept
+				for len(q) > 0 {
+					if err := keep(); err != nil {
+						return err
+					}
+				}
+				closeOut()
+				f = nil
+				return errGiven
+			}
 			if len(q) == inFlight {
 				if err := keep(); err != nil {
 					return err
@@ -1080,6 +1092,7 @@ func (r *receiver) dirMode() fs.FileMode {
 func (r *receiver) openFile(i int, kept bool) (*os.File, error) {
 	r.mu.Lock() // the sessions': os.Root's MkdirAll is not safe against another at once
 	defer r.mu.Unlock()
+	kept = kept || r.parted[i] // its session gave chunks of it away after it asked for all: they may be in
 	e := r.m.Entries[i]
 	if d := path.Dir(e.Path); d != "." {
 		if err := r.sr.MkdirAll(d, r.dirMode()); err != nil {

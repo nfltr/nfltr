@@ -64,12 +64,12 @@ echo "$n traces checked"
 # accepted trace (TraceNotDone violated) is the one that took every line.
 for a in TOpen TSend TBad TFinish TCut TServed HRot HCrash HChange TraceCommit:TOpen TBusy TTaken TWrite TVerify \
 	TraceCommit:TCut TBegin TBeginRefused TRename TGone TRenameRefused TStop TraceCommit:TFinish TSettle TTake TExpire HForeign HReplace HTake \
-	TraceStripe:TStart TRestart TraceStripe:TOpen TraceStripe:TSend TraceStripe:TBad TraceStripe:TCut TClose TraceStripe:TFinish HDial HCorrupt HDie TraceStripe:HCrash \
+	TraceStripe:TStart TRestart TraceStripe:TOpen TSplit TraceStripe:TSend TraceStripe:TBad TraceStripe:TCut TClose TraceStripe:TFinish HDial HCorrupt HDie TraceStripe:HCrash \
 	TracePhoneBuffer:TPut TracePhoneBuffer:TSync TracePhoneBuffer:TDrop TracePhoneBuffer:TSay TracePhoneBuffer:TEnd TracePhoneBuffer:TExpire TracePhoneBuffer:TRemove \
 	TracePhoneBuffer:TFetch TracePhoneBuffer:TWhole TracePhoneBuffer:TLand TracePhoneBuffer:TForget TracePhoneBuffer:TSign \
 	TracePhoneBuffer:TConfirm TracePhoneBuffer:TCopyLost TracePhoneBuffer:TCopySync TracePhoneBuffer:TSwap \
 	TracePhoneBuffer:TAnswerWaits TracePhoneBuffer:TAnswerFetched TracePhoneBuffer:TAnswerGone TracePhoneBuffer:TDone TracePhoneBuffer:TOver TracePhoneBuffer:TShed; do
-	case $a in TraceCommit:*) mod=TraceCommit a=${a#*:} ;; TraceStripe:*) mod=TraceStripe a=${a#*:} ;; TracePhoneBuffer:*) mod=TracePhoneBuffer a=${a#*:} ;; TStart | TRestart | TClose | HDial | HCorrupt | HDie) mod=TraceStripe ;; TBusy | TTaken | TWrite | TVerify | TBegin* | TRename* | TGone | TStop | TSettle | TTake | TExpire | HForeign | HReplace | HTake) mod=TraceCommit ;; *) mod=TraceResume ;; esac
+	case $a in TraceCommit:*) mod=TraceCommit a=${a#*:} ;; TraceStripe:*) mod=TraceStripe a=${a#*:} ;; TracePhoneBuffer:*) mod=TracePhoneBuffer a=${a#*:} ;; TStart | TRestart | TSplit | TClose | HDial | HCorrupt | HDie) mod=TraceStripe ;; TBusy | TTaken | TWrite | TVerify | TBegin* | TRename* | TGone | TStop | TSettle | TTake | TExpire | HForeign | HReplace | HTake) mod=TraceCommit ;; *) mod=TraceResume ;; esac
 
 	grep -qE "^State [0-9]+: <$a line .* of module $mod>" "$tmp/cov" || echo "test gap: no trace takes $mod $a"
 	[ -z "${TRACE_WHO:-}" ] || grep -lE "^State [0-9]+: <$a line .* of module $mod>" "$tmp"/t/*.out | sed "s|^|  $mod $a: |"

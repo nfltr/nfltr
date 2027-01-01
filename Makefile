@@ -6,7 +6,7 @@ AGENT_PLATFORMS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd
 PROGRAMS := ./cmd/nfltr ./send/cmd/nfltr-send ./pipe/cmd/nfltr-pipe
 PKGS ?= ./...
 
-.PHONY: check build build-cross test test-race vet fmt docs-generate spec spec-quick spec-long spec-org spec-proverif spec-send spec-pipe
+.PHONY: check build build-cross test test-race vet fmt docs-generate spec spec-quick spec-long spec-org spec-proverif spec-send spec-pipe spec-identity spec-phoneapprove spec-oneagent spec-relay spec-relaycore spec-proverif-relay spec-proverif-relaycore
 
 check: fmt build vet
 
@@ -42,12 +42,15 @@ spec-quick: spec spec-org spec-proverif
 spec-long: $(addprefix spec-org-,$(ORG_LONG))
 
 # The TLA+ models of the client, the protocol, the relay core, send and pipe.
-spec: spec-send spec-pipe
-	./scripts/spec-identity.sh ci
-	./scripts/spec-phoneapprove.sh ci
-	./scripts/spec-oneagent.sh ci
+spec: spec-send spec-pipe spec-identity spec-phoneapprove spec-oneagent spec-relay spec-relaycore
+spec-identity spec-phoneapprove spec-oneagent:
+	./scripts/$@.sh ci
+spec-relay:
 	cd relay && ./scripts/spec.sh check
-	cd relaycore && GOFLAGS=-mod=readonly ./scripts/spec.sh check # reads a model of the link module, which vendor/ has not
+# Each of the three runs a third of the configurations.
+spec-relaycore: spec-relaycore-1 spec-relaycore-2 spec-relaycore-3
+spec-relaycore-%:
+	cd relaycore && CHECK_PART=$*/3 GOFLAGS=-mod=readonly ./scripts/spec.sh check # reads a model of the link module, which vendor/ has not
 spec-send spec-pipe: spec-%:
 	cd $* && t=$$(sh scripts/fetch-tla.sh) && \
 		TLA_JAVA=$$(echo "$$t" | sed -n 1p) TLA_JAR=$$(echo "$$t" | sed -n 2p) sh spec/check.sh
@@ -56,6 +59,6 @@ ORG_SPECS := enrol orgmove pair orgidp appenrol onegroup codescope grant crossgr
 spec-org: $(addprefix spec-org-,$(ORG_SPECS))
 spec-org-%:
 	cd relay && ./scripts/spec-$*.sh ci
-spec-proverif:
-	cd relay && ./spec/proverif/run.sh
-	cd relaycore && ./spec/proverif/run.sh
+spec-proverif: spec-proverif-relay spec-proverif-relaycore
+spec-proverif-relay spec-proverif-relaycore: spec-proverif-%:
+	cd $* && ./spec/proverif/run.sh

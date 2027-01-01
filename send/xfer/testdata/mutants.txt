@@ -6,7 +6,7 @@
 cut-spends-budget | stripe.go | 			p.failures, mark = 0, w | 			p.failures, mark = p.failures, w | TestStripedReceiveGoesOnAfterCutsThatMoved
 # The budget counted in the sessions at once, not the caller's K: a
 # receive of one piece ends at its first failed session.
-budget-per-piece | stripe.go | 	r.trPool(pool, k) | 	p.sessions(k); r.trPool(pool, k) | TestStripedReceiveOfOnePieceReopensACutSession
+budget-per-piece | stripe.go | 	r.trPool(pool, k, o.Beside != nil) | 	p.sessions(k); r.trPool(pool, k, o.Beside != nil) | TestStripedReceiveOfOnePieceReopensACutSession
 # Reopen.tla's: the relay away is waited for, paced and not for ever.
 reopen-no-backoff | stripe.go | 	return d - rand.N(d/2+1) // #nosec G404 -- a retry's jitter, not a secret | 	return (d - rand.N(d/2+1)) / 1000 | TestOutageOfTheRelayIsOutlasted
 outage-counts-opens | reopen.go | 	if p.outage > 0 { // no failure of the budget | 	if p.outage > time.Hour { | TestOutageOfTheRelayIsOutlasted
@@ -82,7 +82,7 @@ refusal-names-the-directory | xfer.go | 		a.Message = full.of("the receiving dir
 # A session the caller asked to move (Receiving.Moves): closed, no failure,
 # never committed on, its rest a new session's.
 move-counts-as-failure | stripe.go | 			s.closing, s.moved = true, true | 			s.moved = true | TestStripedReceiveMovesASessionWhenAsked
-move-not-reset | stripe.go | 				bg.Go(func() { _ = s.s.Reset() }) // it may wait for a slow line; the new session does not | 				_ = s | TestStripedReceiveMovesASessionWhenAsked
+move-not-reset | stripe.go | 			bg.Go(func() { _ = s.s.Reset() }) // it may wait for a slow line; the new session does not | 				_ = s | TestStripedReceiveMovesASessionWhenAsked
 pause-is-outage | reopen.go | 	left := p.outage - (time.Since(p.since) - (all - p.before)) | 	left := p.outage - (time.Since(p.since) - 0*(all - p.before)) | TestPauseIsNoOutage
 # The end of a transfer (CopyEnd.tla): what the caller keeps comes before the
 # answer, a stop with a word tells every session, a session that waits takes
@@ -157,3 +157,17 @@ stage-name-by-case | receive.go | 	return strings.HasPrefix(name, ".") && string
 # A sent name the disk takes for one of the stage's own files, or cannot hold.
 ours-unasked | receive.go | 	} else if err = askDisk(root, r.stage, m.Entries); err == nil && created { | 	} else if created { | TestNamesADiskWouldTakeForOurs
 unholdable-unasked | receive.go | 	} else if err = askDisk(root, r.stage, m.Entries); err == nil && created { | 	} else if created { | TestNamesTheDiskCannotHoldAreRefused
+# A receive that crawls tries one more session beside the others, a few
+# times and ever more rarely, and leaves those it is clearly faster than
+# (spec Stripe.tla Split, Close).
+beside-never | stripe.go | 		if o.Beside != nil && o.Open != nil && opening == 0 && !p.down && len(active) > 0 && len(active) <= k+beside.more() && beside.try(now, r.came.Load()) { | 		if o.Beside != nil && ctx == nil && o.Open != nil && opening == 0 && !p.down && len(active) > 0 && len(active) <= k+beside.more() && beside.try(now, r.came.Load()) { | TestBesideLeavesSlowSessions
+beside-at-a-normal-rate | beside.go | 	slowRate    = 512 << 10 // bytes a second | 	slowRate    = 512 << 20 // bytes a second | TestBesideOnlyWhenSlow
+beside-no-pause | beside.go | 	b.next = now.Add(besidePause << b.lost) | 	b.next = now | TestBesideEndsOnASlowLine
+beside-for-ever | beside.go | 	besideMost  = 4 | 	besideMost  = 40 | TestBesideEndsOnASlowLine
+beside-leaves-any | beside.go | 		if active[s] && !s.closing && got >= maxData && got >= clearly*(s.heard.n.Load()-n) { | 		if active[s] && !s.closing && got >= maxData && got >= 0*(s.heard.n.Load()-n) { | TestBesideKeepsEqualSessions
+beside-open-is-a-failure | stripe.go | 			case op.beside && op.err != nil: // the others go on: no failure of theirs | 			case op.beside && ctx == nil && op.err != nil: // the others go on: no failure of theirs | TestBesideOpenFails
+split-keeps-its-rest | beside.go | 	from.set, from.given = first(from.set, own), true | 	from.given = true | TestBesideLeavesSlowSessions
+split-reads-on | beside.go | 	if s.given && s.taken == setLen(s.set) { | 	if s.given && s.taken == 1<<40 { | TestBesideEndsOnASlowLine
+split-empties | receive.go | 	kept = kept || r.parted[i] // its session gave chunks of it away after it asked for all: they may be in | 	kept = kept || false | TestBesideKeepsWhatTheOtherWrote
+beside-in-a-silence | beside.go | 	return now.Sub(b.since) >= slowFor && quiet < besideQuiet | 	return now.Sub(b.since) >= slowFor | TestBesideWaitsOutASilence
+beside-counts-a-no | stripe.go | 		if paused, _ := p.paused(); paused || len(active) == 0 || o.Beside != nil && !o.Beside() { | 		if paused, _ := p.paused(); paused || len(active) == 0 { | TestBesideCountsFromItsYes

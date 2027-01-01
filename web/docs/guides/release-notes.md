@@ -10,6 +10,13 @@ lead: "What changed in each release, newest first. A behaviour change that can s
 
 <!-- nfltr-doccheck: skip-file historical -->
 
+## v2.1.166 {#v2-1-166}
+
+### Improvements {#v2-1-166-improvements}
+
+- **A transfer through the relay leaves a bad route.** A connection keeps the internet route it was given, and some routes lose so much that a transfer crawled to its end. Now nfltr tries another connection after about 10 seconds of crawling and goes on with the faster one. Both sides need this version for both halves of the way.
+- **A sender far from the relay sends faster through it.** The relay lets up to 16 MiB be on its way from a sender, before 8 MiB. In our tests 1 GB from a sender 100 ms away took 9 seconds, before 17.
+
 ## v2.1.165 {#v2-1-165}
 
 ### Fixes {#v2-1-165-fixes}
