@@ -1,0 +1,12 @@
+# Mutants of the agent's session queue (Service.Queue: queue.go). Each
+# line: <mutant> | <file> | <exact line> | <replacement> | <test that must
+# fail>. scripts/go-mutants.sh; make test-go-mutants.
+answer-at-enqueue | queue.go | 	if err := q.wait(ctx, e); err != nil { | 	if err := error(nil); err != nil { | TestQueueAnswersAtAccept
+unbounded-backlog | queue.go | 	case len(q.pending) >= q.backlog: | 	case false: | TestQueueBacklogRefuses
+close-is-reset | queue.go | 	c.end(nil) | 	c.end(link.ErrReset) | TestQueueClientCloseKeepsTheTail
+reset-is-close | queue.go | 		_ = v.Reset() | 		_ = v.Close() | TestQueueFrameSessions
+reset-drops-written | queue.go | 		c.w.fail(reset) | 		c.w.fail(reset); c.w.buf = pipeBuf{} | TestQueueResetDeliversWhatItWrote
+reset-after-done | queue.go | 		c.w.fail(reset) | 		_ = c.w | TestQueueResetComesBeforeDone
+# A Reset of Accept's conn while its Close waits on a relayed session
+# reaches nobody: Join passed the clean end on and reads the conn no more.
+relayed-reset-uncut | queue_close.go | 		q.cut.CompareAndSwap(nil, &cut) | 		_ = cut | TestQueueResetCutsAWaitingRelayedClose

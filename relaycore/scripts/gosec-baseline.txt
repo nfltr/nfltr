@@ -1,0 +1,2 @@
+# The findings of gosec that we accept: rule, file, hash of the line, the line.
+# Each group says why. A finding that is not here fails `make check-gosec`.

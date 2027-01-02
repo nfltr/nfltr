@@ -1,0 +1,19 @@
+# Planted bugs of orggossip (scripts/go-mutants.sh client/orggossip/testdata/mutants.txt,
+# make test-go-mutants): each line "<mutant> | <file> | <exact line text> | <replacement> | <test>".
+# Model: spec/rootheld/MemberLog.tla Sync, SessionsAdmitted.
+gossip-not-taken | orggossip.go | 	took, err := g.TakeGossip(in.Entries, peer.Issuers, peer.Checkpoint) // a peer's bad entry is refused, the rest taken | 	took, err := false, error(nil) | TestExchangeHeads
+# A gossip this end could not keep is reported, not ignored.
+gossip-not-kept-ignored | orggossip.go | 		notKept = err | 		_ = err | TestExchangeHeadsReportsGossipNotKept
+gossip-skips-issuers | orggossip.go | 	if peer.Head == mine.Head && peer.N == mine.N && bytes.Equal(peer.Issuers, mine.Issuers) && bytes.Equal(peer.Checkpoint, mine.Checkpoint) { | 	if peer.Head == mine.Head && peer.N == mine.N && (bytes.Equal(peer.Issuers, mine.Issuers) || true) && bytes.Equal(peer.Checkpoint, mine.Checkpoint) { | TestExchangeHeads
+gossip-skips-checkpoint | orggossip.go | 	if peer.Head == mine.Head && peer.N == mine.N && bytes.Equal(peer.Issuers, mine.Issuers) && bytes.Equal(peer.Checkpoint, mine.Checkpoint) { | 	if peer.Head == mine.Head && peer.N == mine.N && bytes.Equal(peer.Issuers, mine.Issuers) { | TestExchangeHeads
+# Cross-organisation exchange: a waiting server sends a
+# client naming its own organisation nothing; the proof is followed by
+# the client's check.
+serve-vendor-own-org | orggossip.go | 	if peer.Org == "" || peer.Org == mine.Org { | 	if false { | TestCrossOrgExchange
+cross-org-no-recheck | orggossip.go | 			} else if admit != nil { | 			} else if false { | TestCrossOrgExchange
+# An admission ends by the wall clock, also on a machine that slept.
+hold-by-the-timer | hold.go | func Nap(until, now time.Time) time.Duration { return min(until.Round(0).Sub(now.Round(0)), napMost) } | func Nap(until, now time.Time) time.Duration { return min(until.Round(0).Sub(now.Round(0)), 1<<60) } | TestHoldEndsByTheWallClock
+hold-ends-at-the-first-nap | hold.go | 			if n := now(); !n.Round(0).Before(until.Round(0)) { | 			if n := now(); !n.IsZero() { | TestHoldEndsByTheWallClock
+hold-end-not-moved | hold.go | 			until = u | 			_ = u | TestHoldEndsByTheWallClock
+# A later release adds a field to the first frame: this one passes it over.
+later-field-refused | orggossip.go | 	return json.Unmarshal(b, v) | 	d := json.NewDecoder(bytes.NewReader(b)); d.DisallowUnknownFields(); return d.Decode(v) | TestLaterFieldIsPassedOver

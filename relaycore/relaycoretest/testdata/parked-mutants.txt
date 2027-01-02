@@ -1,0 +1,5 @@
+# Addresses with no account that stay, end to end (scripts/go-mutants.sh, make test-go-mutants): spec/ParkedAddr.tla.
+class-ignored | ../grpcauth/nf1anon_interceptor.go | 		p, release, err := r.Register(firstValue(ctx, agentservices.Header), metadata.ValueFromIncomingContext(ctx, agentservices.RegHeader), ip, register, firstValue(ctx, agentservices.ParkedHeader) == "1") | 		p, release, err := r.Register(firstValue(ctx, agentservices.Header), metadata.ValueFromIncomingContext(ctx, agentservices.RegHeader), ip, register, false) | TestParkedMessage
+leg-of-the-others | ../core/nf1anon/nf1anon.go | 	if l := r.parkedLeg(agentID); l != nil { | 	if l := r.parkedLeg(agentID); false { | TestParkedCarriesNoFile
+link-of-the-others | ../../relay/client/nfnet/listen.go | 		acfg.Liveness = agentwire.LivenessMobile // it waits for days: the fewest frames a link may keep | 		_ = agentwire.LivenessMobile | TestParkedHeartbeat
+message-not-told | ../../relay/client/agent/direct_nf1.go | 		p.message = l.Anonymous() // the service is told: it serves nothing else on it | 		p.message = false | TestParkedMessage

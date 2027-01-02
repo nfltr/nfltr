@@ -1,0 +1,4 @@
+# readahead: one read of up to Size takes what the socket holds, never a buffer while it waits (scripts/go-mutants.sh)
+no-ahead | readahead.go | 		if c.rc == nil || len(p) >= Size { | 		if true { | TestFullReadTakesTheQueue
+keep-buffer | readahead.go | 		c.buf = nil // drained | 		_ = 0 | TestFullReadTakesTheQueue
+buffer-while-waiting | readahead.go | 	c.put(c.buf) // nothing queued: wait for bytes without a buffer | 	return false | TestWaitingReadHoldsNothing

@@ -1,0 +1,162 @@
+(* Copyright 2026 nfltr
+   SPDX-License-Identifier: Apache-2.0
+
+   anon_cpace.pv: the anonymous share's PAKE composition, wire v4
+   (core/anonshare cpace.go, session.go):
+   CPace (draft-irtf-cfrg-cpace-21) with a DH over the password-derived
+   generator (no EKE abstraction), run with an empty sid; CI carries the
+   negotiated version, both sides' ranges and the relay's routing id
+   (draft 4.1, 10.5); ISK over K and transcript_ir(Ya, ADa, Yb, ADb); the
+   key confirmation of draft 10.4 (mac_key = H("CPaceMac" || sid || ISK),
+   Ta = MAC(mac_key, lv_cat(Ya, ADa)), Tb = MAC(mac_key, lv_cat(Yb, ADb)));
+   the keyed session id is sid_output = H("CPaceSidOutput" ||
+   transcript_ir) (draft 10.6), not the relay's id. anon_share.pv keeps
+   the record layer and the weak-secret query; this model is about what
+   the handshake binds.
+
+   Attacker: the relay and the network. It chooses the routing id given
+   to both sides, the opener's version range returned in the claim
+   answer, each side's build range and AD settings (every configuration
+   is covered), rewrites any frame, and may run sessions whose password
+   it knows. Online guessing is not modelled (a password here is a fresh
+   private name): guess counting is spec/AnonGuess.tla.
+
+   Versions: two wire versions vlo < vhi; a build speaks rlo (vlo only)
+   or rboth (vlo..vhi). The receiver (initiator) picks pick(own, opener
+   range from the relay) and sends version, own range, Ya, ADa; the
+   sender (responder) refuses a version that is not pick(claimer's
+   range, own range).
+
+   Variants (run.sh flags): "-" v4 as specified. Mutants, each must fail
+   its query: version-not-in-ci (CI is the routing id alone: the relay
+   rewrites the ranges and the version, 3-6), relay-sid-keyed (the keys
+   use the relay's id: two runs share a keyed sid, 9), no-reflect-check
+   (the receiver takes its own Ya back as Yb: its own tag comes back as
+   Tb, 3), ad-not-in-isk (ISK without the ADs: Ta covers only Ya, ADa,
+   so the sender completes while the relay gave the receiver another
+   ADb, 4), ad-not-in-isk,tag-no-ad (the ADs bound by nothing, 3-4),
+   no-confirm-s (the receiver skips Tb, 3), no-pw (generator without the
+   password, 1-4). tag-no-ad alone keeps every query (ISK still binds the
+   ADs); its line is evidence that the draft's tags add the binding only
+   together with ISK.
+
+   Not modelled: the identity checks of scalar_mult_vfy (no neutral
+   element here), offline guessing (anon_share.pv code, weaksecret), the
+   records after the handshake (anon_share.pv). *)
+
+type G.
+type exponent.
+type key.
+
+free c: channel.
+
+fun h2g(bitstring, bitstring): G.                     (* generator(PRS, CI, sid = empty) *)
+fun exp(G, exponent): G.                              (* Y = scalar_mult(y, g) *)
+fun dh(exponent, G): G.                               (* K = scalar_mult_vfy(y, Y') *)
+equation forall b: G, x: exponent, y: exponent; dh(x, exp(b, y)) = dh(y, exp(b, x)).
+
+fun isk(G, G, bitstring, G, bitstring): key.           (* H(lv_cat(DSI_ISK, "", K) || transcript_ir(Ya, ADa, Yb, ADb)) *)
+fun sidout(G, bitstring, G, bitstring): bitstring.     (* H("CPaceSidOutput" || transcript_ir(Ya, ADa, Yb, ADb)) *)
+fun mackey(key): key.                                  (* H("CPaceMac" || "" || ISK) *)
+fun hk(key, bitstring, bitstring): key.                (* HKDF-SHA256(ISK, salt = sid_output, info = label || " " || name) *)
+fun hmac(key, bitstring): bitstring.
+fun senc(key, bitstring): bitstring.
+reduc forall k: key, m: bitstring; sdec(k, senc(k, m)) = m.
+
+const vlo, vhi, rlo, rboth: bitstring.
+fun civ(bitstring, bitstring, bitstring, bitstring): bitstring. (* lv_cat(label, kind, form, v, rangeA, rangeB, rid) *)
+fun cirid(bitstring): bitstring.                       (* mutant: lv_cat(label, kind, form, rid) *)
+const toS, toR, nopw, nil, pub: bitstring.
+
+reduc pick(rlo, rlo) = vlo; pick(rlo, rboth) = vlo; pick(rboth, rlo) = vlo; pick(rboth, rboth) = vhi.
+
+free secR, secS: bitstring [private].
+
+event RCommit(bitstring, bitstring, bitstring, bitstring, bitstring, G, G, bitstring, bitstring).
+event RDone(bitstring, bitstring, bitstring, bitstring, bitstring, G, G, bitstring, bitstring).
+event SDone(bitstring, bitstring, bitstring, bitstring, bitstring, G, G, bitstring, bitstring).
+event RDoneV(bitstring, G, G, bitstring, bitstring).
+event SDoneV(bitstring, G, G, bitstring, bitstring).
+event SKeyed(bitstring, G).
+
+(* 1, 2: session key secrecy (data under each direction's record key) *)
+query attacker(secR).
+query attacker(secS).
+(* 3: the receiver completes only if the sender ran with the same keyed
+   sid, version, both ranges, Ya, Yb and ADs (injective) *)
+query so: bitstring, v: bitstring, ra: bitstring, rb: bitstring, ya: G, yb: G, a: bitstring, b: bitstring;
+  inj-event(RDone(secR, so, v, ra, rb, ya, yb, a, b)) ==> inj-event(SDone(secS, so, v, ra, rb, ya, yb, a, b)).
+(* 4: the sender completes only if the receiver ran with the same values *)
+query so: bitstring, v: bitstring, ra: bitstring, rb: bitstring, ya: G, yb: G, a: bitstring, b: bitstring;
+  inj-event(SDone(secS, so, v, ra, rb, ya, yb, a, b)) ==> inj-event(RCommit(secR, so, v, ra, rb, ya, yb, a, b)).
+(* 5, 6: no downgrade: two vlo..vhi builds never complete one run on vlo *)
+query ya: G, yb: G, v: bitstring;
+  event(RDoneV(secR, ya, yb, rboth, vlo)) && event(SDoneV(secS, ya, yb, rboth, v)) ==> false.
+query ya: G, yb: G, v: bitstring;
+  event(SDoneV(secS, ya, yb, rboth, vlo)) && event(RDoneV(secR, ya, yb, rboth, v)) ==> false.
+(* 7, 8: witnesses (must read false: the runs exist, so 3-6 are not vacuous) *)
+query so: bitstring, v: bitstring, ra: bitstring, rb: bitstring, ya: G, yb: G, a: bitstring, b: bitstring;
+  event(RDone(secR, so, v, ra, rb, ya, yb, a, b)) ==> false.
+query ya: G, yb: G;
+  event(RDoneV(secR, ya, yb, rboth, vhi)) && event(SDoneV(secS, ya, yb, rboth, vhi)) ==> false.
+(* 9: the relay cannot choose the keyed sid: two sender runs never key
+   with the same one *)
+query so: bitstring, y1: G, y2: G; event(SKeyed(so, y1)) && event(SKeyed(so, y2)) ==> y1 = y2.
+
+let Receiver(pw: bitstring, sec: bitstring) =
+  in(c, (rR: bitstring, adA: bitstring));              (* this build's range, its caps/credit/TLV *)
+  in(c, (rid: bitstring, rO: bitstring));              (* claim answer: routing id, "opener" range *)
+  let v = pick(rR, rO) in
+  let ci = civ(v, rR, rO, rid) in (* NOT:version-not-in-ci *)
+  let ci = cirid(rid) in (* ONLY:version-not-in-ci *)
+  new ya: exponent;
+  let gen = h2g(pw, ci) in (* NOT:no-pw *)
+  let gen = h2g(nopw, ci) in (* ONLY:no-pw *)
+  let Ya = exp(gen, ya) in
+  out(c, (v, rR, Ya, adA));
+  in(c, (Yb: G, adB: bitstring));
+  if Yb <> Ya then (* NOT:no-reflect-check *)
+  let k = isk(dh(ya, Yb), Ya, adA, Yb, adB) in (* NOT:ad-not-in-isk *)
+  let k = isk(dh(ya, Yb), Ya, nil, Yb, nil) in (* ONLY:ad-not-in-isk *)
+  let so = sidout(Ya, adA, Yb, adB) in (* NOT:relay-sid-keyed *)
+  let so = rid in (* ONLY:relay-sid-keyed *)
+  event RCommit(sec, so, v, rR, rO, Ya, Yb, adA, adB);
+  out(c, hmac(mackey(k), (Ya, adA))); (* NOT:tag-no-ad *)
+  out(c, hmac(mackey(k), (Ya, nil))); (* ONLY:tag-no-ad *)
+  in(c, m0: bitstring);
+  let m = m0 in (* NOT:no-confirm-s *)
+  let m = hmac(mackey(k), (Yb, adB)) in (* ONLY:no-confirm-s *)
+  if m = hmac(mackey(k), (Yb, adB)) then (* NOT:tag-no-ad *)
+  if m = hmac(mackey(k), (Yb, nil)) then (* ONLY:tag-no-ad *)
+  event RDone(sec, so, v, rR, rO, Ya, Yb, adA, adB);
+  event RDoneV(sec, Ya, Yb, rR, v);
+  out(c, senc(hk(k, so, toS), sec)).
+
+let Sender(pw: bitstring, sec: bitstring) =
+  in(c, (rS: bitstring, adB: bitstring, rid: bitstring)); (* this build's range, settings; open answer's routing id *)
+  in(c, (v: bitstring, rA: bitstring, Ya: G, adA: bitstring));
+  if v = pick(rA, rS) then
+  let ci = civ(v, rA, rS, rid) in (* NOT:version-not-in-ci *)
+  let ci = cirid(rid) in (* ONLY:version-not-in-ci *)
+  new yb: exponent;
+  let gen = h2g(pw, ci) in (* NOT:no-pw *)
+  let gen = h2g(nopw, ci) in (* ONLY:no-pw *)
+  let Yb = exp(gen, yb) in
+  let k = isk(dh(yb, Ya), Ya, adA, Yb, adB) in (* NOT:ad-not-in-isk *)
+  let k = isk(dh(yb, Ya), Ya, nil, Yb, nil) in (* ONLY:ad-not-in-isk *)
+  let so = sidout(Ya, adA, Yb, adB) in (* NOT:relay-sid-keyed *)
+  let so = rid in (* ONLY:relay-sid-keyed *)
+  event SKeyed(so, Yb);
+  out(c, (Yb, adB));
+  in(c, m: bitstring);
+  if m = hmac(mackey(k), (Ya, adA)) then (* NOT:tag-no-ad *)
+  if m = hmac(mackey(k), (Ya, nil)) then (* ONLY:tag-no-ad *)
+  event SDone(sec, so, v, rA, rS, Ya, Yb, adA, adB);
+  event SDoneV(sec, Ya, Yb, rS, v);
+  out(c, hmac(mackey(k), (Yb, adB))); (* NOT:tag-no-ad *)
+  out(c, hmac(mackey(k), (Yb, nil))); (* ONLY:tag-no-ad *)
+  out(c, senc(hk(k, so, toR), sec)).
+
+process
+  (! new pw: bitstring; ((! Sender(pw, secS)) | (! Receiver(pw, secR))))
+  | (! new pw: bitstring; out(c, pw); ((! Sender(pw, pub)) | (! Receiver(pw, pub))))

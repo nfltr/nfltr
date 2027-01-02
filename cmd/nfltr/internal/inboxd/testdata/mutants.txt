@@ -1,0 +1,145 @@
+# Planted bugs of the files that a computer keeps for a phone (send/spec/PhoneBuffer.tla
+# and its mutants' names where it has them; MUTANTS_PKG=cmd/nfltr/internal/inboxd
+# scripts/orgpki-mutants.sh, make test-orgpki-mutants).
+# The switch is off and the computer takes items
+off-takes | waiting.go | 	if !w.S.ForPhones().On { | 	if false { | TestWhoMayLeaveFiles
+# the authorisation's end is not looked up
+auth-unread | waiting.go | 	if d.Made <= max(ends[hex.EncodeToString(d.Sender)], ends[hex.EncodeToString(d.Phone)]) { | 	if d.Made <= ends[hex.EncodeToString(d.Phone)] { | TestWhoMayLeaveFiles
+# it is not read again before the item is put in place
+land-unread | waiting.go | 		return why, w.drop(id) |  | TestAnEndDeletesWhatIsThere
+# an authorisation for another computer, or shown by another sender, is taken
+another-computer | waiting.go | 	if !d.Sender.Equal(key) || d.CheckComputer(at.Key) != nil { | 	if false { | TestWhoMayLeaveFiles
+# another phone gets an item by its name
+any-holder | waiting.go | 	case !ok || k.state.At == 0 || f.May(key, k.item, w.now()) != nil: | 	case !ok || k.state.At == 0: | TestAnotherPhoneGetsNothing
+# the item goes once its last byte was sent
+delete-on-sent | waiting.go | 		off += int64(n) | 		if off += int64(n); off == k.item.Size { _ = w.drop(k.id) } | TestNoFileIsLostToAKill
+# it goes on a receipt that the phone did not sign
+receipt-unread | waiting.go | 	r, err := phonebuffer.OpenReceipt(q.Receipt, k.envelope) | 	r, err := phonebuffer.Receipt{}, error(nil) | TestOnlyThePhonesReceiptEndsAnItem
+# an item whose time is not over is deleted
+early-end | waiting.go | 		case k.state.Gone == "" && now.Unix() >= k.state.Ends: | 		case k.state.Gone == "": | TestAnItemsTimeEnds
+# one whose time is over is still listed and given
+late-given | waiting.go | 			if k.waits(w.now()) && f.May(key, k.item, w.now()) == nil { | 			if true { | TestAnItemsTimeEnds
+late-given | waiting.go | 	if !k.waits(w.now()) || off > k.item.Size { | 	if off > k.item.Size { | TestAnItemsTimeEnds
+late-given | waiting.go | 		if ctx.Err() != nil || !k.waits(w.now()) { | 		if ctx.Err() != nil { | TestAnItemsTimeEnds
+late-given | waiting.go | 	case !ok || k.state.At == 0 || f.May(key, k.item, w.now()) != nil: | 	case !ok || k.state.At == 0: | TestAnItemsTimeEnds
+# the sender is told before the item is one that waits
+say-early | waiting.go | 	if why, err = w.land(id, i, auth, key, at); why != "" || err != nil { | 	_ = say(push.BufferWord{Here: true, Ends: i.Expires}); if why, err = w.land(id, i, auth, key, at); why != "" || err != nil { | TestNoFileIsLostToAKill
+# the sealed item goes and no readable copy was made
+copy-skipped | waiting.go | 		if err := w.copy(ctx, k, [phonebuffer.KeySize]byte(q.Key), putCopy); err != nil { | 		if err := error(nil); err != nil { | TestFilesWaitForAPhone
+# the phone releases the key of an item whose sender was told of no copy
+copy-untold | collect.go | 	r, err := phonebuffer.SignReceipt(c.To.Device, l.Item, i.Size, [32]byte(i.Hash), i.Keep, time.Now()) | 	r, err := phonebuffer.SignReceipt(c.To.Device, l.Item, i.Size, [32]byte(i.Hash), true, time.Now()) | TestFilesWaitForAPhone
+copy-untold | collect.go | 	if i.Keep { | 	if true { | TestFilesWaitForAPhone
+# a full disk is not looked at
+disk-unread | waiting.go | 	return !known || n-freeMargin >= need | 	return true || !known || n-freeMargin >= need | TestWhoMayLeaveFiles
+# an item that was cut comes from its start again
+from-the-start | waiting.go | 	have, err := f.Seek(0, io.SeekEnd) | 	have, err := f.Seek(0, io.SeekStart) | TestACutGoesOn
+# the phone of a computer that was switched off does not get what waits there
+off-forgets | waiting.go | 	if !ok && !set.On { | 	if !set.On { | TestTheSwitchGoesOffWhileItemsWait
+# the phone confirms files that it did not put in place
+sign-early | collect.go | 			if err := landItem(ctx, gate, id, x, max(ends, i.Expires)+int64(GrantPart/time.Second), false); err != nil { | 			if err := error(nil); err != nil { | TestFilesWaitForAPhone
+# it does not check what it fetched: bytes that a crash lost are never fetched again
+sign-damaged | collect.go | 			hash, err = x.Check() | 			hash = [32]byte(i.Hash) | TestWhatAPhoneLostIsFetchedAgain
+# files that came by themselves come as an item too
+twice | grantserve.go | 	if g.twice(st, gr, key, same, until != 0) { | 	if false { | TestTheSameFilesComeOnce
+# a phone with no room begins
+no-room | collect.go | 	return !known || n >= 2*i.Size-have | 	return !known || n >= 0*have | TestAPhoneWithNoRoom
+# what the phone fetched of an item that ended stays
+part-stays | collect.go | 		_ = os.Remove(filepath.Join(c.Dir, e.Name())) |  | TestAnItemsTimeEnds
+# a session that waited for an earlier one begins an item that landed
+begin-unread | waiting.go | 	if k, _, err := w.read(id); err != nil || k.state.At != 0 { | 	if k, _, err := w.read(id); err != nil || k.state.At < 0 { | TestAnItemThatLandedMeanwhile
+# one sender takes every place where items come in
+places-unshared | waiting.go | 	if busy >= waitingComes || own >= waitingComes/2 { | 	if busy >= waitingComes { | TestASenderCannotKeepOthersOut
+# a byte now and then keeps its session
+slow-stays | waiting.go | 		if have >= next { | 		if next >= 0 { | TestASenderCannotKeepOthersOut
+# a session of an ended sender goes on until its last byte
+end-unheard | waiting.go | 		if c.to.Equal(phone) && (c.from.Equal(q.Sender) || phone.Equal(q.Sender)) { | 		if false { | TestASenderCannotKeepOthersOut
+# one sender's records use up those of all
+records-unshared | waiting.go | 	if its-takes+i.Size > d.Space || all > waitingSpace || n >= waitingMost || mine >= waitingOwn { | 	if its-takes+i.Size > d.Space || all > waitingSpace || n >= waitingMost || mine < 0 { | TestASenderCannotKeepOthersOut
+# a record stays until the end that its sender wrote
+record-stays | waiting.go | 		case k.state.Gone != "" && now.Unix() >= k.state.Ends: | 		case k.state.Gone != "" && over: | TestASenderCannotKeepOthersOut
+# a sender hears that its item waits for a phone that cannot fetch it
+gone-phone-said | waiting.go | 	if g, ok := w.S.device(k.item.To, w.now()); !ok || g.Over(w.now()) != nil { // nobody can fetch it now | 	if false { | TestASenderHearsThatThePhoneIsGone
+# an item comes again under the sender's new pairing
+twice-new-pairing | collect.go | 	if !gate.itemLanded(id) { | 	if _, ok := gate.already(itemTransfer(id)); !ok { | TestAnItemComesOnceOverANewPairing
+# the phone's own limits stop a copy, and its item waits for ever
+copy-limited | grantserve.go | 	copied := g.copies[key] | 	copied := false | TestACopyIsNotThePhones
+# a phone waits for a silent computer for ever
+silent-phone | collect.go | 	quiet := time.AfterFunc(phoneQuiet, func() { _ = conn.Reset() }) | 	quiet := time.AfterFunc(phoneQuiet, func() {}) | TestASilentComputerEndsASession
+# a sender does
+silent-sender | leave.go | 	a.alive = func() { slow.Reset(phoneQuiet) } | 	a.alive = func() { slow.Stop() } | TestASilentComputerEndsASession
+# what waits from a sender that the phone removed stays
+removed-stays | waiting.go | 		st.Gone = goneSender | 		st.Gone = "" | TestAnEndDeletesWhatIsThere
+# what it left once it was paired again goes too
+removed-takes-new | waiting.go | 		if phone.Equal(q.Sender) || k.state.At == 0 || k.state.Gone != "" || k.state.Made > q.Until || w.copying[k.id] { | 		if phone.Equal(q.Sender) || k.state.At == 0 || k.state.Gone != "" || w.copying[k.id] { | TestAnEndDeletesWhatIsThere
+# a computer that the phone dropped goes on taking files for it
+dropped-takes | waiting.go | 	if d.Made <= max(ends[hex.EncodeToString(d.Sender)], ends[hex.EncodeToString(d.Phone)]) { | 	if d.Made <= ends[hex.EncodeToString(d.Sender)] { | TestAPhoneTakesLeaveOfItsComputer
+# the phone does not tell the computer that it drops it
+drop-untold | collect.go | 	if !c.Leave || next != nil || err != nil && !stays(err) { | 	if true { | TestAPhoneTakesLeaveOfItsComputer
+# what came in while the phone took leave is not fetched
+drop-leaves | collect.go | 	return c.all(ctx, s, r, take) | 	return nil, nil | TestAPhoneTakesLeaveOfItsComputer
+# the room that a copy needs is not counted
+floor-no-copy | waiting.go | 		copied = i.Size | 		copied = 0 | TestTheDisksFloor
+# the phone counts as waiting what it has
+counted-landed | collect.go | 		if r.waits[from] -= n; r.waits[from] == 0 { | 		if n < 0 { | TestWhatStillWaitsIsCounted
+# a computer that says nothing holds up the next one
+next-waits | leave.go | 		case <-next.C: | 		case <-ctx.Done(): | TestASenderTriesTheNextComputer
+# only the first computer is asked
+next-unasked | leave.go | 			err = a.err | 			err, none = a.err, a.err | TestASenderTriesTheNextComputer
+# one item for both kinds of computer: a copy where "none" was said, or none where a copy was
+one-for-both | leave.go | 		if it = items[k.Keep]; it == nil { | 		if it = items[ks[0].Keep]; it == nil { | TestFilesAtTwoComputersComeOnce
+# at the end the sender hears of no copy
+left-copy-unsaid | leave.go | 	got.Copy = a.k.Keep | 	got.Copy = false | TestASenderTriesTheNextComputer
+# one that takes nothing of it is asked again for ever
+never-forgotten | leave.go | 		l.Never[k.Address] = true | 		_ = k | TestASenderTriesTheNextComputer
+# two computers' runs bring one item at once
+alone-unasked | collect.go | 		if !ok { // the other run has it | 		if !ok && id[0] > 255-1 { | TestFilesAtTwoComputersComeOnce
+# A sender's questions about what it left (waiting.go Asked, asked.go).
+# whoever asks hears what became of an item (PhoneBuffer.tla other-answered)
+other-answered | waiting.go | 	case !d.Of(k.item): | 	case !ok: | TestAnotherSendersItemIsNotAnswered
+# an answer comes as soon as it is known: the time says whether the item was there
+answer-fast | waiting.go | 	said := time.NewTimer(askedTakes) | 	said := time.NewTimer(askedTakes * 0) | TestAnotherSendersItemIsNotAnswered
+# a sender that the phone removed is answered
+ask-removed | waiting.go | 	if d.Made <= ends[hex.EncodeToString(d.Sender)] { | 	if d.Made <= ends[""] { | TestWhoMayAsk
+# another's authorisation is good for a question
+ask-unproved | waiting.go | 	switch err := d.Asks(key, w.now()); { | 	switch err := d.Asks(d.Sender, w.now()); { | TestWhoMayAsk
+# the receipt is not told once the item went (receipt-early), or after its date
+receipt-early | waiting.go | 	case k.state.Gone == goneReceipt && w.now().Unix() < k.state.Ends: | 	case k.state.Gone == goneReceipt && w.now().Unix() < k.state.At: | TestTheReceiptStaysUntilTheItemsDate
+receipt-late | waiting.go | 	case k.state.Gone == goneReceipt && w.now().Unix() < k.state.Ends: | 	case k.state.Gone == goneReceipt: | TestTheReceiptStaysUntilTheItemsDate
+# a part that comes in goes on after its sender heard "gone" (part-stays), or ends on another's question
+part-stays | waiting.go | 		if c != nil && c.from.Equal(key) { | 		if c != nil && c.from.Equal(d.Phone) { | TestAQuestionEndsAPart
+part-cut-by-any | waiting.go | 		if c != nil && c.from.Equal(key) { | 		if c != nil { | TestAQuestionEndsAPart
+ask-unlimited | waiting.go | 	return a.n <= askedMost | 	return a.n <= 2*askedMost | TestQuestionsAreLimited
+# "fetched" is believed with no receipt (done-unsigned)
+done-unsigned | asked.go | 				if r, err := phonebuffer.OpenReceipt(is[n].Receipt, l.Envelope); err == nil { | 				if r, _ := phonebuffer.OpenReceipt(is[n].Receipt, l.Envelope); l.Done == 0 { | TestFetchedNeedsThePhonesReceipt
+done-unsigned | asked.go | 					l.Done = r.At | 					l.Done = r.At + 1 | TestFetchedNeedsThePhonesReceipt
+# one computer that lost the item ends the waiting (one-gone)
+one-gone | asked.go | 			if !a.Gone { | 			if !slices.ContainsFunc(l.At, func(a LeftAt) bool { return a.Gone }) { | TestOneReceiptEndsItAtBoth
+# an answer from before the item went there again counts (stale-word)
+stale-word | asked.go | 			at := slices.IndexFunc(l.At, func(a LeftAt) bool { return a.Address == address && a.Tries == i.tries }) | 			at := slices.IndexFunc(l.At, func(a LeftAt) bool { return a.Address == address }) | TestAnAnswerFromBeforeTheItemWentThereIsVoid
+# the computer whose last word was lost is not asked
+last-word-lost | leave.go | 		if err := l.goes(a, 0, due); err != nil { // its last word may be lost | 		if err := l.Keep(a.k.Keep, a.it.item); err != nil { | TestALostLastWordIsAskedFor
+# A sender that stops while it leaves files for a phone keeps its place: before the item, in it, at the last word.
+leave-silent-stays | recv.go | 	RecvTransferWait = 30 * time.Second | 	RecvTransferWait = 30 * time.Hour | TestStuckSendersKeepNobodyFromThePhone
+leave-stopped-stays | waiting.go | 			_ = c.SetReadDeadline(time.Now().Add(waitingQuiet)) | 			_ = c.SetReadDeadline(time.Time{}) | TestStuckSendersKeepNobodyFromThePhone
+leave-deaf-stays | waiting.go | 		_ = c.SetWriteDeadline(time.Now().Add(waitingWord)) | 		_ = c.SetWriteDeadline(time.Time{}) | TestStuckSendersKeepNobodyFromThePhone
+# Who has a place for its time gives it to those who wait.
+turn-fastest-goes | turns.go | 		} else if rate := float64(n) / d.Seconds(); s == nil || rate < least { | 		} else if rate := float64(n) / d.Seconds(); s == nil || rate > least { | TestTheSlowestGoesFirst
+turn-own-work-counts | turns.go | 	return time.Since(t.began) - t.own, t.bytes, true | 	return time.Since(t.began), t.bytes, true | TestTheSlowestGoesFirst
+turn-out-of-line | turns.go | 		if p.line[0] == t { | 		if p.line[len(p.line)-1] == t { | TestThePlacesGoInTurn
+hello-unbounded | recv.go | 	_ = c.SetDeadline(time.Now().Add(RecvTransferWait)) // a sender that reads nothing has the session no longer either | 	_ = c.SetReadDeadline(time.Now().Add(RecvTransferWait)) | TestTheFirstWordsAreBounded
+# A peer that never moves on is left: a list without end, a word that says nothing new.
+list-again | collect.go | 		if r.listed[id] || len(r.listed) == waitingMost { // it would never end | 		if len(r.listed) == waitingMost { | TestAListWithoutEndIsLeft
+leave-talk-is-life | leave.go | 			if n := min(word.Have, s.Size); n > there.Load() { // the same again is no sign of life | 			if n := min(word.Have, s.Size); true { | TestAComputerThatOnlyTalksIsLeft
+# A pass opens a share where the free limits refuse it (relaycore/spec/PlusLend.tla).
+lend-to-a-link | parked.go | 		pass = anoncli.InboxPass{Lent: lent, Own: from.Holder == HolderDevice, For: "inbox/" + transferKey(t.ID)} | 		pass = anoncli.InboxPass{Lent: lent, Own: true, For: "inbox/" + transferKey(t.ID)} | TestParkedPass
+lend-unsaid | parked.go | 		a.Lend, a.Fetch = !t.Pass && !fetch, !t.Pass && fetch | 		a.Lend, a.Fetch = false, !t.Pass && fetch | TestParkedPass
+lend-stale-refusal | parked.go | 	if err != nil { // asked again at once, as with a pass, it is another | 	if false { // asked again at once, as with a pass, it is another | TestParkedPass
+# Files left at a phone's computer pay once, and only when they are there.
+leave-counts-again | leave.go | 				next.At[n].Pass = false | 				_ = n | TestAPassCountsOnce
+leave-lost-word-free | leave.go | 	due := it.item.paysAt(a.k.Address) // from a try whose answer was lost, or that was cut | 	due := false | TestAPassCountsOnce
+# A phone's fetch from its computer is paid by the phone, once (relaycore/spec/PlusLend.tla computer-pays, settles-again).
+fetch-computer-pays | parked.go | 	if fetch && t.Pass && len(lent) == 0 { | 	if false { | TestAFetchIsPaidByThePhone
+fetch-old-phone-asks | parked.go | 		a.Lend, a.Fetch = !t.Pass && !fetch, !t.Pass && fetch | 		a.Lend, a.Fetch = !t.Pass, !t.Pass && fetch | TestAFetchIsPaidByThePhone
+fetch-unnoted | collect.go | 	return atomicfile.Write(c.at(id)+passExt, []byte(name), 0o600) | 	return nil | TestAFetchPaysOnceAtEachKill
+fetch-settled-early | collect.go | 	name := c.due(id) | 	name := c.due(id); _ = c.setDue(id, "") | TestAFetchPaysOnceAtEachKill
+fetch-two-on-one | collect.go | 		if alone { | 		if alone && false { | TestAFetchPaysOnceAtEachKill

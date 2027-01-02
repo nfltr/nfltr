@@ -1,0 +1,5 @@
+NAME         LOCAL                            KIND  E2EE  DIRECT  INSTANCES  UP
+db/pg        pg.db.acme.nfltr.internal        tcp   e2ee  on      2          1
+m3-worker    -                                -     -     -       1          1
+m4-old       -                                -     -     -       1          1
+web-1/admin  admin.web-1.acme.nfltr.internal  http  -     -       1          1

@@ -1,0 +1,207 @@
+(* Copyright 2026 nfltr
+   SPDX-License-Identifier: Apache-2.0
+
+   pair_qr.pv: pair a computer to a person by scanning a QR (design
+   spec/proverif/README.md
+   "pair_qr.pv"; the member log's single use, expiry and revocation are
+   spec/PairQr.tla's).
+
+   The computer (machine key skC) shows a QR: the relay session id sn, a
+   fresh 128-bit secret s and fp(pk(skC)). The phone of person alice scans
+   it (the camera: a private channel; flag "leaked": the attacker also
+   photographed it), and both run ONE CPace with s as the password, the
+   phone confirming first (anon_share.pv's abstraction and key schedule).
+   The computer offers pk(skC) in an AEAD record; the phone checks it
+   against the QR's fp and, on the person's tap, its approver key skA
+   signs the pair act (org, alice, pk, sn), which the member log (Issuer)
+   takes from a key it binds; the phone then hands the computer its join
+   bundle (the org's root key, alice, pk, and the bundle's private part)
+   in an AEAD record. The log's entry for the act is signed by the org's
+   root. Commit before reveal: after the
+   offer the phone sends the org's root key first; only then the computer
+   draws a fresh nonce n and reveals it signed by its machine key
+   (sign(skC, (revealTag, sn, n)): the key whose fp is in the QR), and it
+   later takes a join bundle only of that committed root. The phone
+   checks the reveal against the offered key and shows its person four
+   words of words(root, bind(sn, s, n)) (the private channel eye: the
+   person's eyes). Before
+   it joins, the computer asks its local person "Join <org> (<words>) as
+   <person>?", org, person and root read from that signed entry and the
+   words of that root and its own session; the person presses Enter only
+   for alice and only if the phone shows these same words (the design
+   1). The relay is the attacker: it names sn,
+   owns the network, holds its own signing key and runs its own
+   organisation (its root signs any entry). The words are 44 bits and the
+   attacker's hash rate is unbounded (a GPU farm fits 2^44 in the QR's 10
+   minutes): at any time it may grind a root key whose words under a
+   binding it can name equal any target (grindk), or a nonce that makes a
+   root's words equal any target (grindn). Both are public functions, so
+   the words protect only what the attacker must fix before it can name
+   the binding: its root, committed before n exists.
+
+   Flags: leaked (the attacker saw the QR); mutants no-fp (the phone does
+   not check the offered key against the QR), any-key (the log takes an act
+   of a key it does not bind), no-pake (the shares are not bound to s),
+   no-confirm (the computer joins without the local confirmation),
+   fp-words (the words of the root's fingerprint alone, as the first
+   draft: the same in every session, so grindable before the QR),
+   reveal-first (the computer reveals n before the root commit: the
+   attacker grinds its root after n), unsigned-reveal (the phone takes n
+   unauthenticated: the attacker, holding the QR secret, poses as the
+   computer and grinds n). *)
+
+type G.
+type exponent.
+type key.
+type skey.
+type pkey.
+
+free c: channel.
+free cam: channel [private]. (* the QR on the computer's screen, read by the phone's camera *)
+free eye: channel [private]. (* the phone's screen, read by its person at the computer *)
+
+const g: G.
+fun exp(G, exponent): G.
+equation forall x: exponent, y: exponent; exp(exp(g, x), y) = exp(exp(g, y), x).
+fun penc(G, bitstring, bitstring): G.
+fun pdec(G, bitstring, bitstring): G.
+equation forall x: G, p: bitstring, s: bitstring; pdec(penc(x, p, s), p, s) = x.
+equation forall x: G, p: bitstring, s: bitstring; penc(pdec(x, p, s), p, s) = x.
+
+fun isk(G, bitstring, G, G): key.
+fun kconfP(key): key.
+fun kconfC(key): key.
+fun kc2p(key): key.
+fun kp2c(key): key.
+fun hmac(key, bitstring): bitstring.
+fun senc(key, bitstring): bitstring.
+reduc forall k: key, m: bitstring; sdec(k, senc(k, m)) = m.
+
+fun pk(skey): pkey.
+fun sign(skey, bitstring): bitstring.
+reduc forall k: skey, m: bitstring; checksign(sign(k, m), pk(k)) = m.
+reduc forall k: skey, m: bitstring; getmess(sign(k, m)) = m.
+fun fp(pkey): bitstring.
+(* the four confirm words: the first 44 bits of SHA-256 over the root's
+   fingerprint and the session binding bind(sn, s, n); unbounded hash
+   rate: grindk(w, b) a root key whose words under b are w, grindn(w, k,
+   sn, s) a nonce that gives k the words w; both public *)
+fun bind(bitstring, bitstring, bitstring): bitstring.
+fun words(pkey, bitstring): bitstring.
+fun grindk(bitstring, bitstring): skey.
+fun grindn(bitstring, pkey, bitstring, bitstring): bitstring.
+equation forall w: bitstring, b: bitstring; words(pk(grindk(w, b)), b) = w.
+equation forall w: bitstring, k: pkey, x: bitstring, y: bitstring; words(k, bind(x, y, grindn(w, k, x, y))) = w.
+const fponly: bitstring.
+
+const tagP, tagC, offerTag, commitTag, revealTag, pairTag, bundleTag, enrolTag: bitstring.
+free org, alice: bitstring.
+
+event CShow(bitstring, pkey).
+event CRun(bitstring, G, G).
+event CConfirmed(bitstring, G, G).
+event CJoined(bitstring, pkey, bitstring, pkey).
+event PRun(bitstring, G, G).
+event PConfirmed(bitstring, G, G).
+event PApprove(bitstring, G, pkey, bitstring, pkey).
+event Enrol(bitstring, pkey, bitstring).
+
+(* Q1: the join bundle's private part stays secret from the relay *)
+query secret bnd.
+(* Q2: a computer joins only as the person whose own phone approved its key for that QR, in the org (root) that phone committed: with a photographed QR, the attacker claiming first or a hostile relay, and unbounded hash rate, it does not join the attacker's org *)
+query sn: bitstring, ya: G, k: pkey, p: bitstring, o: pkey; event(CJoined(sn, k, p, o)) ==> event(PApprove(sn, ya, k, p, o)).
+(* Q3: the log enrols for alice only the key of a computer that showed that QR: an attacker who saw it does not get its own key in *)
+query sn: bitstring, k: pkey; event(Enrol(sn, k, alice)) ==> event(CShow(sn, k)).
+(* Q4: no enrolment without the phone's approve *)
+query sn: bitstring, k: pkey, ya: G, o: pkey; event(Enrol(sn, k, alice)) ==> event(PApprove(sn, ya, k, alice, o)).
+(* Q5: a phone that confirmed ran with the computer that ran with it (injective) *)
+query sn: bitstring, a: G, b: G; inj-event(PConfirmed(sn, a, b)) ==> inj-event(CRun(sn, a, b)).
+(* Q6: a computer that confirmed ran with the phone (injective) *)
+query sn: bitstring, a: G, b: G; inj-event(CConfirmed(sn, a, b)) ==> inj-event(PRun(sn, a, b)).
+
+let Computer(skC: skey, pkO: pkey) =
+	in(c, sn: bitstring); (* the relay names the session *)
+	new s: bitstring;
+	event CShow(sn, pk(skC));
+	out(cam, (sn, s, fp(pk(skC))));
+	out(c, (sn, s, fp(pk(skC)))); (* ONLY:leaked *)
+	new a: exponent;
+	let ya = exp(g, a) in
+	out(c, (sn, penc(ya, s, sn))); (* NOT:no-pake *)
+	out(c, (sn, ya)); (* ONLY:no-pake *)
+	in(c, (=sn, wb: G));
+	let yb = pdec(wb, s, sn) in (* NOT:no-pake *)
+	let yb = wb in (* ONLY:no-pake *)
+	let k = isk(exp(yb, a), sn, ya, yb) in
+	event CRun(sn, ya, yb);
+	in(c, tp: bitstring);
+	if tp = hmac(kconfP(k), (tagP, sn, ya, yb)) then
+	event CConfirmed(sn, ya, yb);
+	out(c, hmac(kconfC(k), (tagC, sn, ya, yb)));
+	out(c, senc(kc2p(k), (offerTag, pk(skC))));
+	new n: bitstring; (* ONLY:reveal-first *)
+	out(c, senc(kc2p(k), (revealTag, n, sign(skC, (revealTag, sn, n))))); (* ONLY:reveal-first *)
+	(* the claimer commits its org's root before the nonce exists *)
+	in(c, ec: bitstring);
+	let (=commitTag, opk: pkey) = sdec(kp2c(k), ec) in
+	new n: bitstring; (* NOT:reveal-first *)
+	out(c, senc(kc2p(k), (revealTag, n, sign(skC, (revealTag, sn, n))))); (* NOT:reveal-first *)
+	in(c, eb: bitstring);
+	let (=bundleTag, =opk, p: bitstring, =pk(skC), b: bitstring) = sdec(kp2c(k), eb) in
+	in(c, e: bitstring); (* the log entry it redeems *)
+	let (=enrolTag, =sn, =pk(skC), =p) = checksign(e, opk) in
+	let bw = bind(sn, s, n) in (* NOT:fp-words *)
+	let bw = fponly in (* ONLY:fp-words *)
+	(* "Join <org> (<words>) as <person>? [Enter / Ctrl-C]": the local
+	   person (alice) presses Enter only if their phone shows these words *)
+	in(eye, w: bitstring); (* NOT:no-confirm *)
+	if p = alice && words(opk, bw) = w then (* NOT:no-confirm *)
+	event CJoined(sn, pk(skC), p, opk).
+
+let Phone(skA: skey, per: bitstring, pkO: pkey) =
+	in(cam, (sn: bitstring, s: bitstring, f: bitstring));
+	in(c, (=sn, wa: G));
+	let ya = pdec(wa, s, sn) in (* NOT:no-pake *)
+	let ya = wa in (* ONLY:no-pake *)
+	new b: exponent;
+	let yb = exp(g, b) in
+	out(c, (sn, penc(yb, s, sn))); (* NOT:no-pake *)
+	out(c, (sn, yb)); (* ONLY:no-pake *)
+	let k = isk(exp(ya, b), sn, ya, yb) in
+	event PRun(sn, ya, yb);
+	out(c, hmac(kconfP(k), (tagP, sn, ya, yb)));
+	in(c, tc: bitstring);
+	if tc = hmac(kconfC(k), (tagC, sn, ya, yb)) then
+	event PConfirmed(sn, ya, yb);
+	in(c, eo: bitstring);
+	let (=offerTag, kc: pkey) = sdec(kc2p(k), eo) in
+	if fp(kc) = f then (* NOT:no-fp *)
+	out(c, senc(kp2c(k), (commitTag, pkO)));
+	in(c, er: bitstring);
+	let (=revealTag, n: bitstring, sr: bitstring) = sdec(kc2p(k), er) in
+	if checksign(sr, kc) = (revealTag, sn, n) then (* NOT:unsigned-reveal *)
+	(* the one security decision: the person taps Approve *)
+	event PApprove(sn, ya, kc, per, pkO);
+	out(c, sign(skA, (pairTag, org, per, kc, sn)));
+	new bnd: bitstring;
+	out(c, senc(kp2c(k), (bundleTag, pkO, per, kc, bnd)));
+	let bw = bind(sn, s, n) in (* NOT:fp-words *)
+	let bw = fponly in (* ONLY:fp-words *)
+	(* "the computer asks to join Acme (w1 w2 w3 w4) as you" *)
+	out(eye, words(pkO, bw)).
+
+(* The member log: a pair act signed by a key it binds to alice; the
+   entry is signed by the org's root. *)
+let Issuer(pkA: pkey, skO: skey) =
+	in(c, act: bitstring);
+	let (=pairTag, =org, p: bitstring, kc: pkey, sn: bitstring) = checksign(act, pkA) in (* NOT:any-key *)
+	let (=pairTag, =org, p: bitstring, kc: pkey, sn: bitstring) = getmess(act) in (* ONLY:any-key *)
+	if p = alice then
+	event Enrol(sn, kc, p);
+	out(c, sign(skO, (enrolTag, sn, kc, p))).
+
+process
+	new skA: skey; out(c, pk(skA));
+	new skC: skey; out(c, pk(skC));
+	new skO: skey; out(c, pk(skO));
+	( !Computer(skC, pk(skO)) | !Phone(skA, alice, pk(skO)) | !Issuer(pk(skA), skO) )

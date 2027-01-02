@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<title>Agent-to-Agent Communication — Direct A2A Messaging | NFLTR</title>
+<meta name="description" content="Send messages and commands between NFLTR agents, even behind NAT. Bidirectional channels for IoT, edge computing, and distributed coordination.">
+<meta name="keywords" content="agent-to-agent, A2A, peer messaging, IoT communication, edge coordination, bidirectional messaging, remote command">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://nfltr.xyz/docs/features/agent-to-agent">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Agent-to-Agent Communication — Direct A2A Messaging | NFLTR">
+<meta property="og:description" content="Send messages and commands between agents behind NAT. Bidirectional channels for IoT and edge computing.">
+<meta property="og:url" content="https://nfltr.xyz/docs/features/agent-to-agent">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0d1117">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","headline":"Agent-to-Agent Communication","description":"Bidirectional A2A messaging between NFLTR agents across NAT boundaries.","url":"https://nfltr.xyz/docs/features/agent-to-agent","publisher":{"@type":"Organization","name":"NFLTR","url":"https://nfltr.xyz"}}
+</script>
+    <link rel="stylesheet" href="/docs/doc.css">
+<script src="/docs/components.js"></script>
+</head>
+<body>
+
+<nfltr-header></nfltr-header>
+
+<div class="page-layout">
+  <nfltr-sidebar></nfltr-sidebar>
+
+  <main id="main" class="content">
+    <div class="breadcrumb"><a href="/">NFLTR</a><span>›</span><a href="/docs/">Docs</a><span>›</span>Agent-to-Agent</div>
+
+    <h1>Agent-to-Agent Communication <span class="tag">A2A</span></h1>
+    <p>Send messages, files, and commands between any two NFLTR agents — even behind NAT, firewalls, or in different cloud VPCs. No port forwarding, no VPN, no direct IP connectivity required.</p>
+    <p>Tutorial: <a href="/docs/guides/send-files-and-messages">Send files and messages between machines</a></p>
+    <hr>
+
+    <h2>How It Works</h2>
+    <p>Each machine makes one outgoing TLS connection to the relay (TCP by default, gRPC as a fallback). When Agent A opens a session to Agent B, the relay carries it over those connections; the session moves to a direct UDP path between the two machines when both ends ask for it and their networks allow, and back to the relay when that path fails. Neither agent needs to accept inbound connections.</p>
+
+    <div class="diagram-box">
+      <svg viewBox="0 0 740 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Agent-to-agent message routing diagram">
+        <rect x="10" y="30" width="180" height="140" rx="12" fill="#161b22" stroke="#e3b341"/>
+        <text x="100" y="58" text-anchor="middle" fill="#e3b341" font-size="11" font-weight="600">AGENT A — SENDER</text>
+        <text x="100" y="78" text-anchor="middle" fill="#8b949e" font-size="9">Behind corporate firewall</text>
+        <rect x="25" y="92" width="150" height="24" rx="5" fill="#21262d" stroke="#30363d"/>
+        <text x="100" y="109" text-anchor="middle" fill="#c9d1d9" font-size="10">nfltr pipe b/inbox</text>
+        <rect x="25" y="126" width="150" height="28" rx="5" fill="#1c2d1c" stroke="#238636"/>
+        <text x="100" y="145" text-anchor="middle" fill="#3fb950" font-size="10">TLS ← outbound</text>
+
+        <rect x="260" y="30" width="220" height="140" rx="12" fill="#1a2233" stroke="#388bfd44"/>
+        <text x="370" y="58" text-anchor="middle" fill="#58a6ff" font-size="11" font-weight="600">NFLTR SERVER</text>
+        <rect x="280" y="74" width="180" height="28" rx="5" fill="#0d419d" stroke="#388bfd"/>
+        <text x="370" y="93" text-anchor="middle" fill="#fff" font-size="10">Message Dispatcher</text>
+        <rect x="280" y="110" width="85" height="24" rx="5" fill="#21262d" stroke="#30363d"/>
+        <text x="322" y="127" text-anchor="middle" fill="#c9d1d9" font-size="9">Auth check</text>
+        <rect x="375" y="110" width="85" height="24" rx="5" fill="#21262d" stroke="#30363d"/>
+        <text x="417" y="127" text-anchor="middle" fill="#c9d1d9" font-size="9">Route lookup</text>
+        <text x="370" y="158" text-anchor="middle" fill="#8b949e" font-size="9">Replica link across replicas</text>
+
+        <rect x="550" y="30" width="180" height="140" rx="12" fill="#161b22" stroke="#3fb950"/>
+        <text x="640" y="58" text-anchor="middle" fill="#3fb950" font-size="11" font-weight="600">AGENT B — RECEIVER</text>
+        <text x="640" y="78" text-anchor="middle" fill="#8b949e" font-size="9">Behind home NAT</text>
+        <rect x="565" y="92" width="150" height="24" rx="5" fill="#21262d" stroke="#30363d"/>
+        <text x="640" y="109" text-anchor="middle" fill="#c9d1d9" font-size="10">Message received</text>
+        <rect x="565" y="126" width="150" height="28" rx="5" fill="#1c2d1c" stroke="#238636"/>
+        <text x="640" y="145" text-anchor="middle" fill="#3fb950" font-size="10">TLS ← outbound</text>
+
+        <line x1="192" y1="88" x2="258" y2="88" stroke="#e3b341" stroke-width="2" marker-end="url(#a2a1)"/>
+        <line x1="482" y1="88" x2="548" y2="88" stroke="#3fb950" stroke-width="2" marker-end="url(#a2a2)"/>
+        <defs>
+          <marker id="a2a1" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#e3b341"/></marker>
+          <marker id="a2a2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#3fb950"/></marker>
+        </defs>
+      </svg>
+    </div>
+
+    <h2>CLI Examples</h2>
+
+    <p>Both machines are enrolled in your organisation (<code>nfltr machines add</code> on the issuer's machine, then <code>nfltr join</code> on the new one); each service admits the clients your organisation's access rules let use it, here group <code>ops</code> on <code>agent-b</code> (once, on the root's machine: <code>nfltr access allow ops 'agent-b/*'</code>). A service is reached as <code>&lt;machine&gt;/&lt;service&gt;</code>, here <code>agent-b/&lt;service&gt;</code>.</p>
+
+    <h3>Send a message</h3>
+    <pre><code># On Agent B: serve one session on the terminal
+nfltr serve inbox --e2ee
+
+# From Agent A: open it; what you type appears on Agent B, both ways
+nfltr pipe agent-b/inbox</code></pre>
+
+    <h3>Run a command</h3>
+    <pre><code># On Agent B: run one fixed command per session (no shell, no client arguments)
+nfltr serve status --exec --e2ee -- systemctl status nginx
+
+# From Agent A: its output arrives on stdout; a non-zero exit is exit 11
+nfltr pipe agent-b/status</code></pre>
+
+    <h3>Send a file</h3>
+    <pre><code># On Agent B: receive one transfer into a directory
+nfltr serve drop --recv ./inbox --once --e2ee
+
+# From Agent A: files and directories, one stream
+nfltr cp config.yaml agent-b/drop</code></pre>
+
+    <h2>Capabilities</h2>
+    <div class="feature-grid">
+      <div class="feature-card">
+        <h4>🔐 Authenticated</h4>
+        <p>Both agents must have valid credentials. The server verifies identities before routing.</p>
+      </div>
+      <div class="feature-card">
+        <h4>🌐 NAT Traversal</h4>
+        <p>Neither agent opens inbound ports. Sessions run over each machine's outgoing connection to the relay, or on a direct path when one forms.</p>
+      </div>
+      <div class="feature-card">
+        <h4>📦 Multi-Type</h4>
+        <p>Send text messages, files, or commands. The receiver processes each type appropriately.</p>
+      </div>
+      <div class="feature-card">
+        <h4>🔀 Multi-Replica Routing</h4>
+        <p>Works across replicas of one relay: the replica link forwards a session, so Agent A and Agent B can be connected to different replicas.</p>
+      </div>
+      <div class="feature-card">
+        <h4>🔑 SSH Integration</h4>
+        <p>Combine with SSH tunneling for full remote shell access between agents. With the embedded SSH server, <code>ssh</code> checks the organisation's host certificate: no host keys to distribute.</p>
+      </div>
+    </div>
+
+    <h2>Use Cases</h2>
+    <ul>
+      <li><strong>IoT fleet coordination</strong> — Send configuration updates or commands to specific edge devices.</li>
+      <li><strong>Distributed CI/CD</strong> — Trigger builds on remote build servers, collect results back.</li>
+      <li><strong>Multi-site operations</strong> — Coordinate actions between agents in different datacenters or offices.</li>
+      <li><strong>File distribution</strong> — Push binaries, configs, or data files to remote agents without external transfer services.</li>
+    </ul>
+
+    <div class="cta-box">
+      <h3>Connect your agents</h3>
+      <p>Bidirectional messaging between any two agents — zero firewall changes.</p>
+      <a href="/docs/cli" class="btn btn-primary">CLI Reference</a>
+      <a href="/docs/guides/send-files-and-messages" class="btn btn-secondary" style="margin-left:.5rem">Send files and messages →</a>
+    </div>
+  </main>
+</div>
+
+<nfltr-footer></nfltr-footer>
+</body>
+</html>

@@ -1,0 +1,67 @@
+# <model> <flags> <results>: run.sh. T holds, F attack, ? not proved.
+# The query of each position is in README.md; a flag is a mutant: the
+# query it targets reads F (or ?) where the model holds T.
+e2ee_share - TF
+e2ee_share gate-skipped-here FF
+e2ee_share gate-skipped-on-link FF
+e2ee_share share-not-carried-on-link FF
+e2ee_share agent-skips-credential FF
+# anon_share.pv (README.md "anon_share.pv"): "-" the QR, "code" the code.
+# Position 9 is the sealed address (sec under k_addr); "code" adds 10.
+anon_share - TTTTTTTTT
+anon_share code TTTTTTTTTT
+anon_share no-pake FFFFFFFFF
+anon_share no-confirm TTFTTTTTT
+anon_share offer-clear TTTTFTTTT
+anon_share secret-to-server FFFFFFFFF
+anon_share untyped TTTTTFFFT
+anon_share close-is-end TTTTTTFTT
+anon_share ack-unauth TTTTTTTFT
+anon_share code,confirm-by-pw TTFTTTTTTF
+anon_share code,no-pake FFFFFFFFFT
+anon_share seal-routing-id TTTTTTTTF
+anon_share code,seal-routing-id TTTTTTTTFT
+# pair_qr.pv (README.md "pair_qr.pv"): "-" the QR seen by the phone only;
+# "leaked" the attacker photographed it too ("?": derived, no trace rebuilt).
+# The attacker grinds roots and nonces at any time (unbounded hash rate).
+pair_qr - TTTTTT
+pair_qr leaked ?TTTF?
+pair_qr leaked,no-confirm ??TTF?
+pair_qr leaked,no-fp F?FTF?
+pair_qr any-key TTFFTT
+pair_qr no-pake ?TTTF?
+pair_qr leaked,fp-words ??TTF?
+pair_qr fp-words TTTTTT
+pair_qr leaked,reveal-first ??TTF?
+pair_qr leaked,unsigned-reveal F?TTF?
+# plus_pass.pv (README.md "plus_pass.pv"): the issuer and relays (the
+# attacker, holding the signing key) cannot link a spent Plus pass to its
+# purchase; ? is ProVerif's verdict on a broken equivalence.
+plus_pass - T
+plus_pass no-blind ?
+plus_pass any-key ?
+# anon_cpace.pv (README.md "anon_cpace.pv", wire v4): 1-2 secrecy, 3-4
+# agreement on (keyed sid, version, both ranges, Ya, Yb, ADa, ADb), 5-6 no
+# downgrade, 7-8 witnesses (F), 9 the relay cannot choose the keyed sid.
+anon_cpace - TTTTTTFFT
+anon_cpace version-not-in-ci TTFFFFFFT
+anon_cpace relay-sid-keyed TTTTTTFFF
+anon_cpace no-reflect-check TTFTTTFFT
+anon_cpace ad-not-in-isk TTTFTTFFT
+anon_cpace tag-no-ad TTTTTTFFT
+anon_cpace ad-not-in-isk,tag-no-ad TTFFTTFFT
+anon_cpace no-confirm-s TTFTTTFFT
+anon_cpace no-pw FFFFTTFFT
+# share_park.pv (README.md "share_park.pv"): 1 paused, 2 back only on the
+# other end's own word, each once; 3 the data session's secret with the code
+# leaked; 4-5 witnesses (F); 6 an end counts as able to pause only when it
+# said so itself; 7 the receiver pairs only on the sender's own answer
+# (notice-pairs "?": derived, no trace rebuilt); 8 a witness (F).
+share_park - TTTFFTTF
+share_park park-clear FTTFFTTF
+share_park back-clear TFTFFTTF
+share_park code-key FFTFFTTF
+share_park no-number FFTFFTTF
+share_park one-key FFTFFTTF
+share_park cap-clear TTTFFFTF
+share_park notice-pairs TTTFF??F

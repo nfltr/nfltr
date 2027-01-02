@@ -1,0 +1,17 @@
+# <mutant> <property> [<cfg>]: TLC on OrgMoveRestore.cfg's constants with
+# that Mutant must report <property> violated (scripts/spec-orgmove.sh
+# restore).
+revive-behind CRLMonotone
+revive-behind RevokedStaysRevoked
+revive-while-held AtMostOneIssuer
+merge-skipped RevokedStaysRevoked
+merge-skipped CRLMonotone
+number-not-above-published CRLMonotone
+revive-keeps-tokens TokenOnce
+restore-older-crl RestoreNotBehindFleet OrgMoveRestoreOlder.cfg
+# the restored issuer forgets what it merged once the lost issuer's
+# certificates ended (the code before): it renews a revoked name, and its
+# next CRL drops one the fleet saw.
+drop-revoked-after-machinelife IssuerKeepsRevoked
+drop-revoked-after-machinelife RevokedStaysRevoked
+merge-skipped IssuerKeepsRevoked

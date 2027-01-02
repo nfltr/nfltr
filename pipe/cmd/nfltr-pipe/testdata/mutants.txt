@@ -1,0 +1,4 @@
+# Planted bugs of nfltr-pipe (MUTANTS_PKG=pipe/cmd/nfltr-pipe
+# scripts/orgpki-mutants.sh, make test-orgpki-mutants).
+# The stream's version byte is not checked: a newer stream form is read as data.
+version-unchecked | main.go | 	if _, err := io.ReadFull(c, b[:]); err == io.EOF || err == nil && b[0] != streamVersion { | 	if _, err := io.ReadFull(c, b[:]); false && (err == io.EOF || err == nil && b[0] != streamVersion) { | TestStreamVersionByte

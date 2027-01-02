@@ -1,0 +1,213 @@
+(* Copyright 2026 nfltr
+   SPDX-License-Identifier: Apache-2.0
+
+   anon_share.pv: anonymous phone-to-phone share (design
+   spec/proverif/README.md
+   "anon_share.pv"; the relay's claim/burn state is spec/AnonShare.tla).
+
+   Two phones, no account: the sender shows one code (a channel number
+   and three words), typed or as a link/QR carrying it; both run ONE CPace
+   (draft-irtf-cfrg-cpace) with the code's words as the password, then
+   explicit key confirmation, receiver first. The relay is the attacker:
+   it owns the network, names the session (sn) and may play either phone,
+   so it may make one online guess with each party (the sender runs once,
+   the receiver never retries: AnonShare.tla OneGuessPerParty).
+
+   CPace symbolically: ProVerif does not terminate with the DH equation
+   over a password-derived generator, so the password binding of each DH
+   share is abstracted the standard way (Bellovin-Merritt EKE, the
+   ProVerif manual's weak-secret example): a share is g^x under a
+   password- and session-keyed permutation whose inverse succeeds on any
+   value, so a wrong guess decrypts to a plausible share (no test), as a
+   wrong-password generator in CPace yields a uniform point.
+   Wire v4 (anon_cpace.pv models the handshake bytes): the password
+   binding is keyed by CI, which carries the relay's routing id sn (CPace
+   runs with an empty sid); ISK = H(K, Ya, Yb); the keyed session id is
+   sid_output = H(Ya, Yb), never sn; key confirmation is draft-21 10.4:
+   Ta = MAC(mac_key, Ya), Tb = MAC(mac_key, Yb), mac_key = H(ISK) (no AD
+   here: anon_cpace.pv binds the ADs); the initiator refuses its own
+   share reflected back, else its tag comes back as the peer's.
+
+   Variants (run.sh flags): "-" any number of sessions, each its own
+   password; "code" one code, one sender run and
+   one receiver run (burned after), with weaksecret: a failed or
+   eavesdropped run gives no offline test of the words.
+   Mutants: no-pake (DH not bound to the password), no-confirm (the sender
+   offers without the receiver's confirmation), offer-clear (name and
+   size outsne the PAKE key), secret-to-server (the QR's secret sent to a
+   server, e.g. in an https path instead of the fragment), confirm-by-pw
+   (code: confirmation keyed by the code, not the ISK), untyped (records carry no type: the relay replays
+   the offer as the data), close-is-end (the receiver takes the relay's
+   plaintext CLOSE(done) after the first DATA as the end: truncation reads
+   as complete), ack-unauth (the sender takes a plaintext CLOSE(done) for
+   the receiver's ACK).
+
+   The end: two DATA records, each typed and numbered inside the
+   AEAD (the code's counter nonce), then END naming the count, then the
+   receiver's ACK of that count under the other direction's key. The
+   receiver completes only on an END whose count matches what it opened;
+   the sender succeeds only on the ACK. A CLOSE of any reason before them
+   is "incomplete" on both sides (not modelled: it is no event).
+
+   The sealed address (W1,
+   W3): after confirmation the sender sends its ADDRESS, the nf1 address
+   secret sec sealed under k_addr = HKDF(ISK, sid_output, "address S->R")
+   (kaddr). Mutant seal-routing-id: k_addr derived from the routing id sn,
+   which the relay allocates and knows. *)
+
+type G.
+type exponent.
+type key.
+
+free c: channel.
+
+const g: G.
+fun exp(G, exponent): G.
+equation forall x: exponent, y: exponent; exp(exp(g, x), y) = exp(exp(g, y), x).
+(* the password binding of a share (CPace: calc_generator(pw, sn)) *)
+fun penc(G, bitstring, bitstring): G.
+fun pdec(G, bitstring, bitstring): G.
+equation forall x: G, p: bitstring, s: bitstring; pdec(penc(x, p, s), p, s) = x.
+equation forall x: G, p: bitstring, s: bitstring; penc(pdec(x, p, s), p, s) = x.
+
+(* ISK = H(K, Ya, Yb); mackey the confirmation key (draft-21 10.4);
+   sidout the keyed session id (draft 10.6); HKDF labels below: ktx
+   sender-to-receiver, krx receiver-to-sender (one key per direction, as
+   TLS 1.3; with typed records one key both ways is not attackable here
+   either, so no mutant) *)
+fun isk(G, G, G): key.
+fun mackey(key): key.
+fun sidout(G, G): bitstring.
+fun ktx(key): key.
+fun krx(key): key.
+fun pwkey(bitstring): key.
+(* k_addr: HKDF of the ISK salted with sid_output; ridkey the mutant's key
+   from the routing id *)
+fun kaddr(key, bitstring): key.
+fun ridkey(bitstring): key.
+fun hmac(key, bitstring): bitstring.
+fun senc(key, bitstring): bitstring.
+reduc forall k: key, m: bitstring; sdec(k, senc(k, m)) = m.
+
+const addrTag, offerTag, acceptTag, dataTag, endTag, ackTag: bitstring.
+const one, two, closeDone, nodata, noad: bitstring.
+
+event SRun(bitstring, G, G).
+event SConfirmed(bitstring, G, G).
+event RRun(bitstring, G, G).
+event RConfirmed(bitstring, G, G).
+event SOffer(bitstring, bitstring).
+event RAccept(bitstring, bitstring).
+event SSent(bitstring, bitstring).
+event RGot(bitstring, bitstring).
+event SEnd(bitstring, bitstring, bitstring).
+event RDone(bitstring, bitstring, bitstring).
+event SDone(bitstring, bitstring, bitstring).
+
+(* Q1, Q2: the transfer key and the data stay secret from the relay *)
+query secret kts.
+query secret d.
+(* Q3: a sender that confirmed ran with the one receiver that ran with it *)
+query s: bitstring, a: G, b: G; inj-event(SConfirmed(s, a, b)) ==> inj-event(RRun(s, a, b)).
+(* Q4: a receiver that confirmed ran with the sender *)
+query s: bitstring, a: G, b: G; inj-event(RConfirmed(s, a, b)) ==> inj-event(SRun(s, a, b)).
+(* Q5: the name and size the receiver accepts are the sender's *)
+query s: bitstring, n: bitstring; event(RAccept(s, n)) ==> event(SOffer(s, n)).
+(* Q6: the data received is the sender's *)
+query s: bitstring, m: bitstring; event(RGot(s, m)) ==> event(SSent(s, m)).
+(* Q8: a receiver that completes got every record the sender ended with *)
+query s: bitstring, m: bitstring, m2: bitstring; event(RDone(s, m, m2)) ==> event(SEnd(s, m, m2)).
+(* Q9: a sender that reports success was acknowledged by that receiver *)
+query s: bitstring, m: bitstring, m2: bitstring; event(SDone(s, m, m2)) ==> event(RDone(s, m, m2)).
+(* Q10: the nf1 address secret sent under k_addr stays secret from the relay *)
+query secret sec.
+(* Q7 (code): no offline guess of the code *)
+free code: bitstring [private]. (* ONLY:code *)
+weaksecret code. (* ONLY:code *)
+
+let Sender(pw: bitstring, sn: bitstring, name: bitstring, d: bitstring, d2: bitstring, sec: bitstring) =
+	new a: exponent;
+	let ya = exp(g, a) in
+	out(c, (sn, penc(ya, pw, sn))); (* NOT:no-pake *)
+	out(c, (sn, ya)); (* ONLY:no-pake *)
+	in(c, (=sn, wb: G));
+	let yb = pdec(wb, pw, sn) in (* NOT:no-pake *)
+	let yb = wb in (* ONLY:no-pake *)
+	if yb <> ya then
+	let k = isk(exp(yb, a), ya, yb) in
+	let so = sidout(ya, yb) in
+	let kts = ktx(k) in
+	let want = hmac(mackey(k), (yb, noad)) in (* NOT:confirm-by-pw *)
+	let want = hmac(pwkey(pw), (yb, noad)) in (* ONLY:confirm-by-pw *)
+	in(c, tr: bitstring); (* NOT:no-confirm *)
+	if tr = want then (* NOT:no-confirm *)
+	event SRun(so, ya, yb); (* NOT:no-confirm *)
+	out(c, hmac(mackey(k), (ya, noad))); (* NOT:no-confirm *)
+	event SConfirmed(so, ya, yb);
+	let ka = kaddr(k, so) in (* NOT:seal-routing-id *)
+	let ka = ridkey(sn) in (* ONLY:seal-routing-id *)
+	out(c, senc(ka, (addrTag, sec)));
+	event SOffer(so, name);
+	out(c, senc(kts, (offerTag, name))); (* NOT:offer-clear *)
+	out(c, (offerTag, name)); (* ONLY:offer-clear *)
+	in(c, acc: bitstring);
+	if sdec(krx(k), acc) = acceptTag then
+	event SSent(so, d);
+	out(c, senc(kts, (dataTag, one, d))); (* NOT:untyped *)
+	out(c, senc(kts, d)); (* ONLY:untyped *)
+	event SSent(so, d2);
+	out(c, senc(kts, (dataTag, two, d2)));
+	event SEnd(so, d, d2);
+	out(c, senc(kts, (endTag, two)));
+	in(c, ea: bitstring);
+	if sdec(krx(k), ea) = (ackTag, two) then (* NOT:ack-unauth *)
+	if ea = closeDone then (* ONLY:ack-unauth *)
+	event SDone(so, d, d2).
+
+let Receiver(pw: bitstring, sn: bitstring) =
+	in(c, (=sn, wa: G));
+	let ya = pdec(wa, pw, sn) in (* NOT:no-pake *)
+	let ya = wa in (* ONLY:no-pake *)
+	new b: exponent;
+	let yb = exp(g, b) in
+	out(c, (sn, penc(yb, pw, sn))); (* NOT:no-pake *)
+	out(c, (sn, yb)); (* ONLY:no-pake *)
+	let k = isk(exp(ya, b), ya, yb) in
+	let so = sidout(ya, yb) in
+	event RRun(so, ya, yb);
+	out(c, hmac(mackey(k), (yb, noad))); (* NOT:confirm-by-pw *)
+	out(c, hmac(pwkey(pw), (yb, noad))); (* ONLY:confirm-by-pw *)
+	in(c, ts: bitstring);
+	if ts = hmac(mackey(k), (ya, noad)) then
+	event RConfirmed(so, ya, yb);
+	in(c, eo: bitstring);
+	let (=offerTag, name: bitstring) = sdec(ktx(k), eo) in (* NOT:offer-clear *)
+	let (=offerTag, name: bitstring) = eo in (* ONLY:offer-clear *)
+	(* the one security decision: the person taps Accept *)
+	event RAccept(so, name);
+	out(c, senc(krx(k), acceptTag));
+	in(c, ed: bitstring);
+	let (=dataTag, =one, m: bitstring) = sdec(ktx(k), ed) in (* NOT:untyped *)
+	let m = sdec(ktx(k), ed) in (* ONLY:untyped *)
+	event RGot(so, m);
+	in(c, ed2: bitstring);
+	if ed2 = closeDone then event RDone(so, m, nodata) else (* ONLY:close-is-end *)
+	let (=dataTag, =two, m2: bitstring) = sdec(ktx(k), ed2) in
+	event RGot(so, m2);
+	in(c, ee: bitstring);
+	if sdec(ktx(k), ee) = (endTag, two) then
+	event RDone(so, m, m2);
+	out(c, senc(krx(k), (ackTag, two))).
+
+process
+	!( (* NOT:code *)
+	in(c, sn: bitstring);
+	new s: bitstring; (* NOT:code *)
+	out(c, s); (* ONLY:secret-to-server *)
+	let s = code in (* ONLY:code *)
+	new name: bitstring;
+	new d: bitstring;
+	new d2: bitstring;
+	new sec: bitstring;
+	(Sender(s, sn, name, d, d2, sec) | Receiver(s, sn))
+	) (* NOT:code *)

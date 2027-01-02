@@ -1,0 +1,1 @@
+Error: agent "home" is already served on this machine by process 4242 (nfltr serve web --forward localhost:80): add --agent db to run this one beside it, or pass --replace to take the agent over (the running one exits 13)

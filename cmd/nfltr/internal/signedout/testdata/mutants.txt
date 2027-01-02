@@ -1,0 +1,9 @@
+# Planted bugs of the sign-out that keeps an organisation (spec/identity/SignOut.tla;
+# scripts/orgpki-mutants.sh, make test-orgpki-mutants): "<mutant> | <file> |
+# <exact line> | <replacement> | <test>".
+moved-while-served | signedout.go | 	free, err := orgenrol.HoldServeLock(ctx, org) | 	free, err := func() {}, error(nil) | TestKeepRefuses
+put-over-another | signedout.go | 	if _, err := os.Lstat(org); err == nil { | 	if _, err := os.Lstat(org); err == nil && os.RemoveAll(org) != nil { | TestResumeOverwritesNothing
+damaged-is-none | signedout.go | 	if _, err := os.Lstat(dir); errors.Is(err, os.ErrNotExist) { | 	if _, err := os.Lstat(filepath.Join(dir, orgissuer.LogFile)); errors.Is(err, os.ErrNotExist) { | TestDamagedIsNotNone
+anothers-by-name | signedout.go | 		return account, org == k.OrgID, nil | 		return account, org == k.OrgID || account == k.Account, nil | TestOwns
+offline-is-mine | signedout.go | 		return "", false, err | 		return "", true, nil | TestOwns
+others-unnamed | signedout.go | 		if n == self || !orgpki.Renews(m.until, now) { | 		if n == self || !now.Before(m.until) { | TestOthers

@@ -1,0 +1,26 @@
+# <mutant> <property>: TLC on People.cfg with that Mutant must report
+# <property> violated (scripts/spec-people.sh mutants).
+admin-invites-admin AuthorizedActs
+admin-changes-role AuthorizedActs
+admin-offboards-admin AuthorizedActs
+role-from-request AdminsByOwner
+role-unlogged AdminsByOwner
+idp-alone-enrols JoinNeedsInvite
+code-outlives-offboard NoOrphan
+offboard-misses-machine NoOrphan
+relay-not-filed ReachBound
+no-fail-closed ReachBound
+relay-persons-only ReachBound
+relay-ids-only ReachBound
+revoke-no-cut ReachBound
+revoke-relay-only RevokedNoLive
+removal-keeps-grants NoGrantOfRemoved
+removal-keeps-approvals NoGrantOfRemoved
+offboard-unlogged AuditComplete
+rejoin-old-invite RemovedStaysOut
+rejoin-takes-invite-role RejoinKeepsRole
+reinvite-with-machine ReinviteNeedsNoMachine
+cancel-ignored CancelledNeverRedeemed
+admin-cancels-admin AuthorizedActs
+append-stale NoOrphan
+append-before-policy LoggedCertified
