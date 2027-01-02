@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/netip"
 	"slices"
 	"strings"
 	"testing"
@@ -81,6 +82,30 @@ func TestDirectDifferingQADAnswersAreReportedNotPolicy(t *testing.T) {
 		echo(t, tc, 1<<20, func() { waitPath(t, events, PathDirect) })
 		if st := r.d.Stats(); st.QAD[QADDiffer] != 1 || st.QAD[QADAgentRelay] != 1 || st.Punches["ok"] != 1 {
 			t.Fatalf("qad %v punches %v, want differ and agent_relay counted, the punch ok", st.QAD, st.Punches)
+		}
+	})
+}
+
+// TestDirectPublicRelayMakesNoPrivateNetwork: a relay that is at no private
+// address says that it sees this machine at one: its word alone lets nobody
+// have this machine send into its private network (aimOrg).
+func TestDirectPublicRelayMakesNoPrivateNetwork(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		settleAtEnd(t)
+		h := newMemHost()
+		e, err := newDirectEndpoint(h.listen(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer e.Close() //nolint:errcheck
+		seen := netip.MustParseAddrPort("10.1.2.3:7")
+		got, err := e.QAD(t.Context(), lyingQADOn(t, h, seen.String()), &tls.Config{InsecureSkipVerify: true}) // #nosec G402 -- a test's relay
+		if err != nil || got != seen {
+			t.Fatalf("the relay's answer: %v, %v", got, err)
+		}
+		if to := e.aimOrg("m", netip.MustParseAddrPort("10.9.0.4:7")); len(to) != 0 {
+			t.Errorf("sends to %v", to)
 		}
 	})
 }

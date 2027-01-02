@@ -88,7 +88,7 @@ Fixed in v2.1.104:
 
 </div>
 
-On a direct path, each end learns the other's public address and port and its LAN addresses. Direct paths are on by default in organisation mode; `off` (`direct: false`, `--direct=off`) is the opt-out, and hides the machine's addresses from its peers.
+On a direct path, each end learns the other's public address and port and its LAN addresses. Direct paths are on by default in organisation mode; `off` (`direct: false`, `--direct=off`) is the opt-out, and hides the machine's addresses from its peers. The addresses an end names are ones the other sends a few small packets to, 32 a minute at most. A private address counts only if the machine is in its network. There is one exception: where the relay itself is at a private address and sees the machine at one, another machine of the same organisation may name any private address but a link-local one, so an admitted machine can have such packets sent to other hosts of that private network.
 
 ## Revocation {#revocation}
 

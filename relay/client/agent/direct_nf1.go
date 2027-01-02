@@ -139,7 +139,7 @@ func serveNF1Direct(ctx context.Context, s net.Conn, p sessionPlan, logger *slog
 		defer tc.Close() //nolint:errcheck
 		_ = tc.SetDeadline(time.Now().Add(directControlBound))
 		mode := d.modes[p.bind.service]
-		if err := d.control(tc, p.relay, "", func(string) DirectMode { return mode }); err != nil {
+		if err := d.control(tc, p.relay, "", false, func(string) DirectMode { return mode }); err != nil {
 			logger.Info("nf1 direct path: control exchange ended", "error", err)
 		}
 	case nf1MarkAttach:

@@ -71,7 +71,7 @@ func (l *learnRig) offers(t *testing.T, relay *qadTarget) bool {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = l.d.control(s, relay, "", func(string) DirectMode { return DirectOn })
+		_ = l.d.control(s, relay, "", false, func(string) DirectMode { return DirectOn })
 		_ = s.Close()
 	}()
 	var o directOffer
@@ -167,7 +167,7 @@ func TestLaterFieldInADirectExchange(t *testing.T) {
 	c, s := net.Pipe()
 	done := make(chan error, 1)
 	go func() {
-		done <- l.d.control(s, nil, "", func(service string) DirectMode {
+		done <- l.d.control(s, nil, "", false, func(service string) DirectMode {
 			if service != "share" {
 				return DirectOff
 			}

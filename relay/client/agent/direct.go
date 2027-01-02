@@ -165,6 +165,7 @@ type DirectEndpoint struct {
 	bounds    map[string]time.Duration                // tests: a protocol a fake gateway answers (protoPCP, ...) waits this long for each answer, unresent: a bound only against a hang (askBound)
 	edm       atomic.Int32                            // its NAT's mapping: edmUnknown, edmEasy, edmHard (direct_birthday.go)
 	mappedAt  atomic.Pointer[netip.AddrPort]          // the gateway's last port mapping (ownOf)
+	private   atomic.Bool                             // the relay and this socket as it sees it are at private addresses (aimOrg)
 	lastQAD   atomic.Pointer[netip.AddrPort]          // its relay's last QAD answer: the spray's target (direct_birthday.go)
 	bk        birthdayKnobs                           // tests: the spray's sizes and ports
 	sent      targets                                 // the addresses each peer had it send to lately (direct_targets.go)
@@ -234,7 +235,11 @@ func (e *DirectEndpoint) QAD(ctx context.Context, addr string, tc *tls.Config) (
 	if err != nil {
 		return netip.AddrPort{}, fmt.Errorf("qad: %w", err)
 	}
-	return e.candidate(string(b))
+	a, err := e.candidate(string(b))
+	if err == nil && isPrivate(at.Addr()) && isPrivate(a.Addr()) {
+		e.private.Store(true)
+	}
+	return a, err
 }
 
 // gather is this end's candidates, trickled (RFC 8838, spec/DirectPunch.tla

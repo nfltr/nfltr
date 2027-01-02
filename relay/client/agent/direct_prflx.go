@@ -187,7 +187,7 @@ func (e *DirectEndpoint) lanOf() func(netip.AddrPort) bool {
 
 // punch dials cands at once (quiclink.Punch) and every address a probe
 // on learned names that it does not dial yet, where peer, who named them, may
-// have it send (aim), at most
+// have it send (aim; org, a machine of the organisation: aimOrg), at most
 // quiclink.MaxCandidates dials in all and none once one won. It keeps the
 // first connection whose handshake passes tc's check, unless a LAN one
 // passes later: a LAN path replaces a non-LAN winner, the LAN dials
@@ -195,8 +195,12 @@ func (e *DirectEndpoint) lanOf() func(netip.AddrPort) bool {
 // it (a LAN path first, then the lowest handshake RTT;
 // DirectPunch.tla PreferLan). It closes every other connection and
 // returns once no dial of it is left (OneConnection). ctx bounds it.
-func (e *DirectEndpoint) punch(ctx context.Context, peer string, cands []netip.AddrPort, learned <-chan netip.AddrPort, tc *tls.Config, qc *quic.Config) (*quic.Conn, error) {
-	cands = e.aim(peer, cands...)
+func (e *DirectEndpoint) punch(ctx context.Context, peer string, org bool, cands []netip.AddrPort, learned <-chan netip.AddrPort, tc *tls.Config, qc *quic.Config) (*quic.Conn, error) {
+	aim := e.aim
+	if org {
+		aim = e.aimOrg
+	}
+	cands = aim(peer, cands...)
 	isLAN := e.lanOf()
 	pubCtx, cancelPub := context.WithCancel(ctx)
 	defer cancelPub()
@@ -256,7 +260,7 @@ func (e *DirectEndpoint) punch(ctx context.Context, peer string, cands []netip.A
 			a = netip.AddrPortFrom(a.Addr().Unmap(), a.Port())
 			_, bad := e.candidate(a.String())
 			lan := isLAN(a)
-			dial := (won == nil || grace != nil && lan) && ctx.Err() == nil && len(dialled) < quiclink.MaxCandidates && !slices.Contains(dialled, a) && bad == nil && len(e.aim(peer, a)) > 0
+			dial := (won == nil || grace != nil && lan) && ctx.Err() == nil && len(dialled) < quiclink.MaxCandidates && !slices.Contains(dialled, a) && bad == nil && len(aim(peer, a)) > 0
 			tr.learn(a.String(), lan, dial)
 			if dial {
 				start(a)

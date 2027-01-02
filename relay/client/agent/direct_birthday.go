@@ -113,6 +113,7 @@ func (e *DirectEndpoint) measureEDM(ctx context.Context, addr string, tc *tls.Co
 func (e *DirectEndpoint) forgetNAT() {
 	e.edm.Store(edmUnknown)
 	e.lastQAD.Store(nil)
+	e.private.Store(false)
 	e.names.Forget()
 }
 

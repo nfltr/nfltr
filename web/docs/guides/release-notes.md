@@ -10,6 +10,12 @@ lead: "What changed in each release, newest first. A behaviour change that can s
 
 <!-- nfltr-doccheck: skip-file historical -->
 
+## v2.1.171 {#v2-1-171}
+
+### Fixes {#v2-1-171-fixes}
+
+- **Machines of one organisation go direct again inside a private network.** Since v2.1.155, an organisation whose own relay is at a private address, with sites behind routers in that network, had every session between two sites go through the relay. The sessions worked, but slower. They now go direct as before. Nothing changes through nfltr.xyz's relay, or for links and capability addresses ([what each end may ask](/docs/guides/threat-model)).
+
 ## v2.1.170 {#v2-1-170}
 
 ### Improvements {#v2-1-170-improvements}

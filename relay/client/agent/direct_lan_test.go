@@ -98,7 +98,7 @@ func TestDirectPunchPrefersLAN(t *testing.T) {
 		tc := &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS13} // #nosec G402 -- test peers
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		q, err := e.punch(ctx, "peer", []netip.AddrPort{pub, lan}, nil, tc, nil)
+		q, err := e.punch(ctx, "peer", true, []netip.AddrPort{pub, lan}, nil, tc, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -116,7 +116,7 @@ func TestDirectPunchPrefersLAN(t *testing.T) {
 		// 8a8ea47); DirectPunch.tla's trace check holds the loop to its model.
 		pub = quicPeer(t, h, open)
 		other := quicPeer(t, h, nil)
-		q, err = e.punch(ctx, "peer", []netip.AddrPort{pub, other}, nil, tc, nil)
+		q, err = e.punch(ctx, "peer", true, []netip.AddrPort{pub, other}, nil, tc, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

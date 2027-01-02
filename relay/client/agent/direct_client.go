@@ -1428,12 +1428,23 @@ func (s *DirectSession) punch(p *directPair, n int, tr roundTrace) (reason strin
 	}
 	p.tag = tag
 	tr.sync(acct.rtt)
-	go s.d.ep.sendLate(tc, mine, late)
 	auxReady := make(chan struct{})
 	var auxOnce sync.Once
 	p.own.reset()
 	p.offered.reset()
 	p.offered.add(theirs)
+	go func() {
+		s.d.ep.sendLate(tc, mine, late)
+		if !s.d.ep.private.Load() {
+			return
+		}
+		for _, a := range p.offered.all() { // the punch began before the relay's answer said that these count (aimOrg)
+			select {
+			case learned <- a:
+			default:
+			}
+		}
+	}()
 	if own, err := s.d.ep.candidates(offer.Own); err == nil {
 		p.own.add(own)
 	}
@@ -1503,7 +1514,7 @@ func connEnded(q *quic.Conn) bool { return q.Context().Err() != nil }
 func (d *DirectClient) dialPair(ctx context.Context, p *directPair, learned <-chan netip.AddrPort) (*quic.Conn, error) {
 	ctx, cancel := context.WithTimeout(ctx, d.punchBound)
 	defer cancel()
-	q, err := d.ep.punch(ctx, p.peer(), p.cands, learned, d.punchTLS(p), d.node.QUICConfig())
+	q, err := d.ep.punch(ctx, p.peer(), p.nf1 == nil, p.cands, learned, d.punchTLS(p), d.node.QUICConfig())
 	if err != nil {
 		return nil, err
 	}

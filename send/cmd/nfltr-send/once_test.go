@@ -6,6 +6,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"flag"
 	"io"
 	"net"
 	"os"
@@ -39,6 +40,13 @@ func TestMain(m *testing.M) {
 	}
 	// No test reads this machine's nfltr config (its saved relay).
 	_ = os.Setenv("NFLTR_CONFIG", filepath.Join(os.TempDir(), "nfltr-send-test-no-config", "nfltr.json"))
+	// -timeout is a hang bound, 30 min as in the root Makefile: the simulated
+	// paths are CPU-bound, and on a busy machine they passed go test's 10 min
+	// default while still moving.
+	flag.Parse()
+	if f := flag.Lookup("test.timeout"); f.Value.String() == (10 * time.Minute).String() {
+		_ = f.Value.Set("30m")
+	}
 	os.Exit(m.Run())
 }
 

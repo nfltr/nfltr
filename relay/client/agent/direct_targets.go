@@ -18,7 +18,11 @@ import (
 // addresses a minute at most. What that costs: two machines in different
 // subnets of one routed private network, or behind one carrier's NAT, reach
 // each other by their public addresses if the NAT sends such packets back
-// in, else over the relay.
+// in, else over the relay. An organisation with a relay inside its private
+// network has no public addresses to fall back on: between two machines of it,
+// each named to the other by its organisation's certificate, any private
+// address counts (aimOrg) where the relay is at a private one and sees this
+// machine at one. maxTargets holds there too.
 
 const (
 	// targetsEvery is the time maxTargets counts over.
@@ -87,21 +91,43 @@ func (e *DirectEndpoint) aim(peer string, as ...netip.AddrPort) (out []netip.Add
 	return out
 }
 
+// aimOrg is aim for peer, a machine whose organisation certificate was
+// checked: where the way to the relay is a private network (QAD), any address
+// of a private one counts.
+func (e *DirectEndpoint) aimOrg(peer string, as ...netip.AddrPort) (out []netip.AddrPort) {
+	if !e.private.Load() {
+		return e.aim(peer, as...)
+	}
+	on := e.networks()
+	for _, a := range as {
+		if (sendable(a.Addr(), on) || isPrivate(a.Addr()) && !broadcast(a.Addr(), on)) && e.sent.take(peer, a) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// isPrivate: a is an address of a private network, or of a carrier's or an
+// overlay's (RFC 6598). Never a link-local one, which no router passes on.
+func isPrivate(a netip.Addr) bool {
+	a = a.Unmap()
+	return a.IsPrivate() || carrierShared.Contains(a)
+}
+
 // sendable: a is a public address, or one of the networks on; never the
 // broadcast of one of them.
 func sendable(a netip.Addr, on []netip.Prefix) bool {
 	a = a.Unmap()
-	inside := false
-	for _, n := range on {
-		if !n.Contains(a) {
-			continue
-		}
-		if a.Is4() && n.Bits() < 31 && (a == n.Masked().Addr() || !n.Contains(a.Next())) {
-			return false
-		}
-		inside = true
-	}
-	return inside || isPublic(a) || a.IsLoopback() // loopback: candidate's to refuse
+	inside := slices.ContainsFunc(on, func(n netip.Prefix) bool { return n.Contains(a) })
+	return !broadcast(a, on) && (inside || isPublic(a) || a.IsLoopback()) // loopback: candidate's to refuse
+}
+
+// broadcast: a is the first or the last address of one of the networks on.
+func broadcast(a netip.Addr, on []netip.Prefix) bool {
+	a = a.Unmap()
+	return slices.ContainsFunc(on, func(n netip.Prefix) bool {
+		return n.Contains(a) && a.Is4() && n.Bits() < 31 && (a == n.Masked().Addr() || !n.Contains(a.Next()))
+	})
 }
 
 // networks are the subnets this machine is on now: its interfaces'. A list

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/nfltr/nfltr/internal/platform/stalltest"
@@ -201,13 +202,15 @@ func TestNamesLookupSideBySide(t *testing.T) {
 		}
 		return []byte(`{"agents":[{"agent_id":"` + web1 + `-web-1","services":[{"name":"ssh"}]}]}`), http.StatusOK, nil
 	}
-	d, _ := ParseDest("web-1/ssh")
-	start := time.Now()
-	got, err := (&Names{Get: get}).Target(context.Background(), d)
-	if err != nil || got.String() != "web-1.web-1/ssh" {
-		t.Fatalf("web-1/ssh: %v, %v", got, err)
-	}
-	if el := time.Since(start); el >= rtt+rtt/2 {
-		t.Fatalf("the lookup took %v, want under %v: its requests ran one after the other", el, rtt+rtt/2)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		d, _ := ParseDest("web-1/ssh")
+		start := time.Now()
+		got, err := (&Names{Get: get}).Target(context.Background(), d)
+		if err != nil || got.String() != "web-1.web-1/ssh" {
+			t.Fatalf("web-1/ssh: %v, %v", got, err)
+		}
+		if el := time.Since(start); el != rtt {
+			t.Fatalf("the lookup took %v, want %v: its requests ran one after the other", el, rtt)
+		}
+	})
 }

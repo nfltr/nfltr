@@ -2,9 +2,19 @@
 # test-go-mutants): each brings a fault back that a session once met.
 # The addresses a peer names (direct_targets.go): one in a network this
 # machine is not in, a network's broadcast address, and any number of them.
-target-any-private | direct_targets.go | 	return inside || isPublic(a) || a.IsLoopback() // loopback: candidate's to refuse | 	return inside || true | TestDirectPrivateTargetsAreOnOurNetworks
-target-broadcast | direct_targets.go | 		if a.Is4() && n.Bits() < 31 && (a == n.Masked().Addr() || !n.Contains(a.Next())) { | 		if false { | TestDirectPrivateTargetsAreOnOurNetworks
+target-any-private | direct_targets.go | 	return !broadcast(a, on) && (inside || isPublic(a) || a.IsLoopback()) // loopback: candidate's to refuse | 	return !broadcast(a, on) && (inside || true) | TestDirectPrivateTargetsAreOnOurNetworks
+target-broadcast | direct_targets.go | 		return n.Contains(a) && a.Is4() && n.Bits() < 31 && (a == n.Masked().Addr() || !n.Contains(a.Next())) | 		return false | TestDirectPrivateTargetsAreOnOurNetworks
 target-unbounded | direct_targets.go | 	if _, ok := as[a]; !ok && len(as) >= most { | 	if _, ok := as[a]; !ok && len(as) >= 1000*most { | TestDirectTargetsAMinuteAreBounded
+# Inside an organisation's private network (aimOrg): none of its addresses,
+# those of strangers too, on a public relay's word, its own broadcast, or only
+# what was named after the relay's answer.
+org-none | direct_targets.go | 	if !e.private.Load() { | 	if true { | TestDirectPrivateNetworkOfTheOrganisation
+org-broadcast | direct_targets.go | 		if (sendable(a.Addr(), on) || isPrivate(a.Addr()) && !broadcast(a.Addr(), on)) && e.sent.take(peer, a) { | 		if (sendable(a.Addr(), on) || isPrivate(a.Addr())) && e.sent.take(peer, a) { | TestDirectPrivateNetworkOfTheOrganisation
+org-relays-word | direct.go | 	if err == nil && isPrivate(at.Addr()) && isPrivate(a.Addr()) { | 	if err == nil && isPrivate(a.Addr()) { | TestDirectPublicRelayMakesNoPrivateNetwork
+org-stranger-client | direct_nf1.go | 		if err := d.control(tc, p.relay, "", false, func(string) DirectMode { return mode }); err != nil { | 		if err := d.control(tc, p.relay, "", true, func(string) DirectMode { return mode }); err != nil { | TestDirectStrangerNamesNoPrivateNetwork
+org-stranger-agent | direct_client.go | 	q, err := d.ep.punch(ctx, p.peer(), p.nf1 == nil, p.cands, learned, d.punchTLS(p), d.node.QUICConfig()) | 	q, err := d.ep.punch(ctx, p.peer(), true, p.cands, learned, d.punchTLS(p), d.node.QUICConfig()) | TestDirectStrangerNamesNoPrivateNetwork
+org-late-agent | direct_server.go | 			for _, a := range named { // the relay's answer may have said since that more count (aimOrg) | 			for _, a := range named[:0] { | TestDirectPrivateNetworkOfTheOrganisation
+org-late-client | direct_client.go | 		if !s.d.ep.private.Load() { | 		if true { | TestDirectPrivateNetworkOfTheOrganisation
 # A UDP socket that died (direct_socket.go): dead for good, or made again
 # without a pause.
 socket-stays-dead | direct_socket.go | 	if s.ended || s.open == nil { | 	if true { | TestDirectSocketThatDiedIsMadeAgain

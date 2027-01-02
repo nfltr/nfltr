@@ -689,7 +689,7 @@ func (d *directServer) controlSession(s net.Conn, org Org, services []string, bi
 	}
 	_ = tc.SetDeadline(time.Now().Add(directControlBound))
 	defer tc.Close() //nolint:errcheck
-	if err := d.control(tc, relay, bind.agent, func(s string) DirectMode { return d.modes[s] }); err != nil {
+	if err := d.control(tc, relay, bind.agent, true, func(s string) DirectMode { return d.modes[s] }); err != nil {
 		logger.Info("direct path: control exchange ended", "error", err)
 	}
 }
@@ -800,8 +800,9 @@ const (
 // that carried this exchange: another relay's answer is never added (under
 // an endpoint-dependent NAT it would be wrong, else a duplicate). agent is
 // this agent's name, which the offer carries; modeOf the mode of the
-// service the request names (a capability address's exchange: its own).
-func (d *directServer) control(c net.Conn, relay *qadTarget, agent string, modeOf func(string) DirectMode) error {
+// service the request names (a capability address's exchange: its own). org:
+// c's client is a machine of the organisation, its certificate checked.
+func (d *directServer) control(c net.Conn, relay *qadTarget, agent string, org bool, modeOf func(string) DirectMode) error {
 	r := bufio.NewReader(io.LimitReader(c, 8<<10))
 	var req directRequest
 	if err := readJSONLine(r, &req); err != nil {
@@ -867,7 +868,12 @@ func (d *directServer) control(c net.Conn, relay *qadTarget, agent string, modeO
 	// later candidates are probed as they come, then with the rest.
 	tag := probeTag(c)
 	client := peerKey(c)
-	peer = d.ep.aim(client, peer...)
+	aim := d.ep.aim
+	if org {
+		aim = d.ep.aimOrg
+	}
+	named := peer
+	peer = aim(client, named...)
 	asked := d.asked.add(client, tag, peer)
 	stop := d.birthday(c, theirs.Spray, theirs.Reflexive, tag)
 	defer stop()
@@ -891,12 +897,21 @@ func (d *directServer) control(c net.Conn, relay *qadTarget, agent string, modeO
 		case <-done:
 			return nil
 		case a := <-more:
-			if !slices.Contains(peer, a) && len(peer) < quiclink.MaxCandidates && len(d.ep.aim(client, a)) > 0 {
-				peer = append(peer, a)
-				asked.add(a)
-				_ = d.ep.probe([]netip.AddrPort{a}, tag)
+			if !slices.Contains(named, a) && len(named) < quiclink.MaxCandidates {
+				named = append(named, a)
+				if len(aim(client, a)) > 0 {
+					peer = append(peer, a)
+					asked.add(a)
+					_ = d.ep.probe([]netip.AddrPort{a}, tag)
+				}
 			}
 		case <-tick:
+			for _, a := range named { // the relay's answer may have said since that more count (aimOrg)
+				if !slices.Contains(peer, a) && len(aim(client, a)) > 0 {
+					peer = append(peer, a)
+					asked.add(a)
+				}
+			}
 			_ = d.ep.probe(peer, tag)
 			if i++; i < len(waits) {
 				tick = time.After(waits[i])
