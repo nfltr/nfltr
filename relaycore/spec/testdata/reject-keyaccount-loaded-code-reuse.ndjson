@@ -1,0 +1,4 @@
+{"ev":"LoadCode","m":"","n":"east","a":"","c":"c1","k":"","ok":false}
+{"ev":"Enrol","m":"m-a","n":"east","a":"m-a","c":"c1","k":"k1","ok":false}
+{"ev":"Revoke","m":"m-a","n":"","a":"","c":"","k":"","ok":false}
+{"ev":"Enrol","m":"m-b","n":"east","a":"m-b","c":"c1","k":"k2","ok":false}

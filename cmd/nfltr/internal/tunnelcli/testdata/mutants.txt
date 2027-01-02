@@ -1,0 +1,14 @@
+# Planted bugs of a tunnel's start (tunnel_start.go; scripts/orgpki-mutants.sh,
+# make test-orgpki-mutants): each line "<mutant> | <file> | <exact line
+# text> | <replacement> | <test>".
+# The shares asked for before the agent serves its connection, as before
+# v2.1.144: the relay hears nothing for its answers' time and ends it.
+start-before-serving | main_tunnel_runtime.go | 		t.watches.Go(func() { t.start(c.Header) }) | 		t.cfgMu.Unlock(); t.start(c.Header); t.cfgMu.Lock() | TestUpSurvivesASlowStart
+# A share whose connection was lost under it stays refused.
+start-asks-once | tunnel_start.go | 		if r.URL != "" || r.refused || !t.regs.again(t.watchCtx, n, r.unregistered) { | 		if n >= 0 { | TestUpSurvivesASlowStart
+# The relay forgot the agent before the agent noticed.
+start-gone-unheard | tunnel_start.go | 			if !gone || notice.Err() != nil { | 			if true { | TestUpSurvivesASlowStart
+# The relay's own refusal asked for again after each connection.
+start-refusal-again | tunnel_start.go | 		if r.URL != "" || r.refused || !t.regs.again(t.watchCtx, n, r.unregistered) { | 		if r.URL != "" || !t.regs.again(t.watchCtx, n, r.unregistered) { | TestRefusedShareIsAskedForOnce
+# A stream that opens before the shares are known names none of them.
+start-streams-early | main_tunnel_runtime.go | 		tun.Ready = func(ctx context.Context) { | 		_ = func(ctx context.Context) { | TestStreamsWaitForTheirShares

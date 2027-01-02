@@ -1,0 +1,21 @@
+# Planted bugs of the embedded SSH server's login by organisation rule
+# (MUTANTS_PKG=internal/adapters/inbound/sshd scripts/orgpki-mutants.sh,
+# make test-orgpki-mutants), in the format of orgpki's testdata/mutants.txt.
+# Model: the relay server's GroupMirror.tla ShellAdmits and ShellExplicit
+# (mutant shell-absent-identity): the caller is the one the agent handed
+# over, and a session without that hand-off, or handed over for another
+# service, is served nothing.
+shell-absent-identity | sshd.go | 			return // no hand-off, no caller: nothing is served | 			who, after = Caller{Machine: "unknown", Service: o.Service}, nConn | TestOrgLoginNeedsTheAgentsHandoff
+shell-any-service-handoff | orglogin.go | 	case who.Service != service: | 	case who.Service == "": | TestOrgLoginNeedsTheAgentsHandoff
+shell-handoff-field-twice | orglogin.go | 		if seen[t.Type] || v == "" || !utf8.ValidString(v) || strings.ContainsAny(v, "\x00\r\n") { | 		if v == "" || !utf8.ValidString(v) || strings.ContainsAny(v, "\x00\r\n") { | TestOrgLoginNeedsTheAgentsHandoff
+shell-without-rule | orglogin.go | 			return nil, err | 			err = nil | TestOrgLoginByRuleNeedsNoKey
+# a caller of another organisation is logged in by the rule for a member of the same name (GroupMirror.tla mutant shell-foreign-name).
+shell-foreign-name | orglogin.go | 		if caller.Foreign { | 		if caller.Foreign && false { | TestOrgLoginNeverByAnotherOrganisationsName
+# The method that tells a refused caller its next step admits nobody.
+denied-admits | orglogin.go | 		return nil, &ssh.BannerError{Err: errNoShell, Message: s.cfg.OrgLogin.Denied(caller) + "\n"} | 		return nil, nil | TestDeniedCallerIsToldTheNextStep
+denied-untold | orglogin.go | 		return nil, &ssh.BannerError{Err: errNoShell, Message: s.cfg.OrgLogin.Denied(caller) + "\n"} | 		return nil, errNoShell | TestDeniedCallerIsToldTheNextStep
+# This server ended the login: what its command started ends too.
+kill-shell-only | orglogin.go | 	killGroup(p) | 	_ = p.Kill() | TestEndedLoginEndsWhatItsCommandStarted
+kill-terminal-group-missed | sshd.go | 	defer ps.add(cmd.Process, func() { killForeground(ptmx); _ = ptmx.Close() })() | 	defer ps.add(cmd.Process, func() { _ = ptmx.Close() })() | TestEndedLoginEndsWhatItsCommandStarted
+# The client went away: a command that writes on gets SIGPIPE.
+writer-not-told | sshd.go | 		_ = stdout.Close() // the client is gone: a command that writes on gets SIGPIPE, as under OpenSSH |  | TestClientGoneLeavesACommandWithNoTerminal

@@ -1,0 +1,18 @@
+# Planted bugs of a session's path layer over per-epoch channels (an nf1
+# session's, then an organisation's)
+# (scripts/go-mutants.sh client/agent/testdata/direct_once_mutants.txt,
+# make test-go-mutants; spec/proverif/direct_once.pv): one per
+# BIND:once.* row of direct_once_bindings_test.go, each the code's form
+# of a model mutant.
+reattach-any-channel | direct_nf1.go | 	m := tokenMatch(o, x) | 	m := func(*directSession) bool { return true } | TestDirectOnceModelBindings
+frames-outside-channel | direct_client.go | 	return d.start(tc, raw, raw, tellsInstance(tc.ConnectionState())) | 	return d.start(raw, raw, raw, tellsInstance(tc.ConnectionState())) | TestDirectOnceModelBindings
+reattach-no-pin-check | direct_nf1.go | 		VerifyConnection:   addr.VerifyConnection, | 		VerifyConnection:   func(tls.ConnectionState) error { return nil }, | TestDirectOnceModelBindings
+# (the agent's half of once.plain, a re-attach taken on a stream with no
+# TLS, has no line left to plant: reattach takes a TLS it was handed, and
+# TestDirectClearReattachIsRefused holds the stream's first bytes to it.)
+# The organisation variant's, one per BIND:once.org.* row.
+org-frames-outside-channel | org.go | 	relayed := pathStream{Conn: tc, end: &streamEnd{}} | 	relayed := pathStream{Conn: s, end: &streamEnd{}} | TestDirectOnceModelBindings
+org-reattach-token-unbound | direct_server.go | 			m := tokenMatch(o, x) | 			m := tokenMatch(o, nil) | TestDirectOnceModelBindings
+org-reattach-no-client-cert | direct_server.go | 		cfg.NextProtos = append(cfg.NextProtos, orgReattachALPN) | 		cfg.NextProtos = append(cfg.NextProtos, orgReattachALPN); cfg.VerifyConnection = nil | TestDirectOnceModelBindings
+org-reattach-no-machine-check | direct_client.go | 	cfg := d.punchTLS(&directPair{machine: machine}) // the session's machine's certificate, checked again | 	cfg := d.punchTLS(&directPair{machine: machine}); cfg.VerifyConnection = nil | TestDirectOnceModelBindings
+org-reattach-no-alpn | org.go | 	tc := tlsend.Server(s, cfg) | 	cfg.NextProtos = append(cfg.NextProtos, orgReattachALPN); tc := tlsend.Server(s, cfg) | TestDirectOnceModelBindings

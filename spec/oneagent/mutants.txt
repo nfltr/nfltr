@@ -1,0 +1,31 @@
+# <mutant> <property> <config> [Name=Value]: TLC on <config>.cfg's constants
+# (Name set to Value) with that Mutant must report <property> violated
+# (scripts/spec-oneagent.sh mutants). One per failure the design prevents.
+# A restart that leaves sessions "open" with no agent or connection under
+# them (the app is never told: a session lost on agent restart).
+restart-silent NoLostSession OneAgent
+# A session moved from the relay to a direct path before its relay bytes
+# were delivered: bytes reordered on the pool move.
+move-no-drain InOrder OneAgentPool
+# No per-app quota: one app holds every slot, another app's open is never
+# answered (starvation).
+no-quota NoStarvation OneAgentLive
+# The reconnect loop (presence) redials, presenting the machine key, after
+# the agent knew the identity revoked.
+present-after-revoke NoPresentAfterRevoke OneAgent
+# A restarted agent forgets the revocation it learned and presents the key again.
+forget-revoke NoPresentAfterRevoke OneAgent
+# A learned revocation that leaves the apps' sessions running.
+revoke-keeps RevokedNothingOpen OneAgent
+# The drain bound closes the apps' local sessions with a FIN: a cut read as
+# a clean end.
+upgrade-fin NoCleanCut OneAgent
+# A bulk stripe placed on the interactive connection (its window ahead of every keystroke).
+bulk-shares BulkApart OneAgentPool
+# The agent accepts a local connection without checking its peer's credentials.
+no-peercred OnlyAllowed OneAgent Allowed={a1}
+# An exited app's sessions and registrations are never reaped (a leak).
+no-reap AppExitReaps OneAgentLive
+# The pool closes an idle connection an open is waiting for: dial and close
+# loop and the open is never placed (TLC's first counterexample of this model).
+retire-waited NoStarvation OneAgentLive

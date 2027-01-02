@@ -1,0 +1,120 @@
+# Planted bugs of the check of a pass, access that its holder passed on
+# (pass.go; scripts/go-mutants.sh client/orgid/testdata/pass_mutants.txt).
+# The names are those of spec/passon/mutants.txt and of
+# spec/proverif/passon.pv; refuses-only, a running session that goes on, is
+# in client/agent/testdata/direct_end_mutants.txt (lent-refuses-only).
+# PassOn.tla EndHeld, ServiceHeld, StepsHeld, ChainHeld.
+no-end-check | pass.go | 		if !f.now.Before(end) { // no-end-check, last-end-only | 		if false { | TestPassRefusals
+last-end-only | pass.go | 		if !f.now.Before(end) { // no-end-check, last-end-only | 		if i == last && !f.now.Before(end) { | TestPassRefusals
+giver-end-ignored | pass.go | 	case !f.giver || !f.now.Before(f.giverUntil): // stranger-starts, giver-end-ignored | 	case !f.giver: | TestPassRefusals
+stranger-starts | pass.go | 	case !f.giver || !f.now.Before(f.giverUntil): // stranger-starts, giver-end-ignored | 	case !f.now.Before(f.giverUntil): | TestPassRefusals
+end-refuses-only | pass.go | 	return until, nil | 	return f.now.Add(MaxGrantFor), nil | TestPassEndsAtTheSmallestLimit
+last-service-only | pass.go | 		if s.Where != KindMachine+":"+f.self || !slices.Contains(f.services, s.Service) || s.Service != p.steps[0].Service { // last-service-only | 		if t := p.steps[last]; t.Where != KindMachine+":"+f.self || !slices.Contains(f.services, t.Service) || s.Service == "" { | TestPassRefusals
+steps-unchecked | pass.go | 		if last-i > s.More { // steps-unchecked, steps-of-parent | 		if last-i > MaxPassSteps { | TestPassRefusals
+steps-of-parent | pass.go | 		if last-i > s.More { // steps-unchecked, steps-of-parent | 		if i < last && s.More < 1 { | TestPassRefusals
+rule-steps-ignored | pass.go | 	case len(p.steps) > f.giverSteps: // rule-steps-ignored | 	case false: | TestPassRefusals
+any-holder | pass.go | 	if last < 0 || p.steps[last].Key != f.holder { // PassOn.tla any-holder | 	if last < 0 { | TestPassRefusals
+link-unchecked | pass.go | 		case i > 0 && p.steps[i-1].Key != signer: | 		case i > MaxPassSteps: | TestPassReader
+# RevokedEnds, OnlyWithSay.
+revoke-of-last-only | pass.go | 		for by := range f.revoked[s.ID] { | 		for by := range map[bool]map[string]bool{true: f.revoked[s.ID]}[i == last] { | TestPassRefusals
+revoke-by-signer-only | pass.go | 			if by == rootRevoker || f.admins[by] || slices.Contains(p.signers[:i+1], by) { // anyone-revokes, revoke-by-signer-only, admin-revoke-ignored | 			if by == rootRevoker || f.admins[by] || by == p.signers[i] { | TestPassRefusals
+admin-revoke-ignored | pass.go | 			if by == rootRevoker || f.admins[by] || slices.Contains(p.signers[:i+1], by) { // anyone-revokes, revoke-by-signer-only, admin-revoke-ignored | 			if by == rootRevoker || slices.Contains(p.signers[:i+1], by) { | TestPassRefusals
+anyone-revokes | pass.go | 			if by == rootRevoker || f.admins[by] || slices.Contains(p.signers[:i+1], by) { // anyone-revokes, revoke-by-signer-only, admin-revoke-ignored | 			if by != "" && i >= 0 { | TestPassRefusals
+list-replaces | pass.go | 		for key := range v.grantRevs[s.ID] { | 		for key := range v.grantRevs[s.ID] { if v.sessionCRL(issuer) != nil { break } | TestPassRevokeOutlivesANewerList
+# LossEnds, BlindEnds.
+giver-loss-ignored | pass.go | 	if m, ok := f.members[p.signers[0]]; !ok || !f.now.Before(m.until) { // giver-loss-ignored | 	if m := f.members[p.signers[0]]; m.until.Equal(f.now) { | TestPassRefusals
+middle-loss-ignored | pass.go | 		if !ok || m.who != s.Who || !f.now.Before(m.until) { // middle-loss-ignored, holder-loss-ignored | 		if s.Key == f.holder && (!ok || m.who != s.Who || !f.now.Before(m.until)) { | TestPassRefusals
+holder-loss-ignored | pass.go | 		if !ok || m.who != s.Who || !f.now.Before(m.until) { // middle-loss-ignored, holder-loss-ignored | 		if s.Key != f.holder && (!ok || m.who != s.Who || !f.now.Before(m.until)) { | TestPassRefusals
+anothers-key | pass.go | 		if !ok || m.who != s.Who || !f.now.Before(m.until) { // middle-loss-ignored, holder-loss-ignored | 		if !ok || !f.now.Before(m.until) { | TestPassRefusals
+lapse-ignored | policy.go | 	if end := pol.members[key]; now.Before(end) { // lapse-ignored | 	if end := pol.members[key]; !end.IsZero() { return pol.until, nil } else if now.Before(end) { | TestALapsedMemberPassesNothingOn
+ended-certificate-unchecked | pass.go | 	if cerr := v.certifiedOnce(c, now); cerr != nil { // ended-certificate-unchecked | 	if cerr := v.certifiedOnce(c, now); cerr != nil && now.IsZero() { | TestALapsedMemberPassesNothingOn
+no-lapse | pass.go | 	if !f.now.Before(f.list) { // no-lapse | 	if false { | TestPassRefusals
+# passon.pv: the link to the step before, the domain of a signature.
+up-unchecked | pass.go | 		case s.Up != up: | 		case (s.Up == "") != (up == ""): | TestPassReader
+first-has-parent | pass.go | 		case s.Up != up: | 		case i > 0 && s.Up != up: | TestPassReader
+up-body-only | pass.go | 	sum := sha256.Sum256(append([]byte("nfltr-org-pass-up-v1\x00"+signer+"\x00"), body...)) | 	sum := sha256.Sum256(append([]byte("nfltr-org-pass-up-v1\x00\x00"), body...)) | TestPassReader
+one-prefix | pass.go | 		case !RootSigned(c, append([]byte(passPrefix), sa.Body...), sa.Sig): | 		case !RootSigned(c, append([]byte(passPrefix), sa.Body...), sa.Sig) && !RootSigned(c, append([]byte(GrantActPrefix), sa.Body...), sa.Sig): | TestPassReader
+unsigned | pass.go | 		case !RootSigned(c, append([]byte(passPrefix), sa.Body...), sa.Sig): | 		case len(sa.Sig) == 0: | TestPassReader
+# What the models do not hold: the one form, the limits, the switch.
+no-life-cap | pass.go | 		case s.end().Sub(s.At) > MaxGrantFor: | 		case false: | TestPassReader
+any-form | pass.go | 	return err == nil && bytes.Equal(b, raw) | 	return err == nil && len(b) > 0 | TestPassReader
+early | pass.go | 		if f.now.Before(s.NB) { | 		if false { | TestPassRefusals
+root-cap-ignored | pass.go | 		if f.most > 0 { | 		if false { | TestPassRefusals
+off-says-nothing | pass.go | 	case f.giverSteps <= 0: | 	case false: | TestARuleAloneIsNotPassedOn
+no-end-written | pass.go | 		return s.NB.Add(passLife) | 		return s.NB.Add(MaxGrantFor) | TestPassEndsAtTheSmallestLimit
+carrier-says-more | pass.go | 	if u.String() != passURI(orgID, p.steps[len(p.steps)-1].ID, raw).String() { | 	if false { | TestPassCarrier
+giver-not-followed | pass.go | 		v.follow(key, p.steps[i].end()) | 		_, _ = key, i | TestPassRevokesAreBounded
+# What this machine keeps for a pass, and the status it goes by.
+gave-no-bound | revokebound.go | 				if held[by]+more[by] >= maxPassRevokes { | 				if held[by]+more[by] >= maxHeldRevokes { | TestPassRevokesAreBounded
+revoked-named | policy.go | 			case m.Revoked || named && end.IsZero(): // revoked under one name is revoked | 			case named && end.IsZero(): | TestPassOutlivesItsGiversCertificate
+unnamed-stands | policy.go | 	if end := pol.members[key]; now.Before(end) { // lapse-ignored | 	if end, ok := pol.members[key]; !ok { return pol.until, nil } else if now.Before(end) { | TestPassOutlivesItsGiversCertificate
+# RunHeld, and the key of a member that comes back as a command's.
+run-passes-on | pass.go | 			if i != last || f.known[s.Key] { // run-passes-on, run-unchecked | 			if i < 0 || f.known[s.Key] { | TestAMembersKeyIsNoCommands
+run-unchecked | pass.go | 			if i != last || f.known[s.Key] { // run-passes-on, run-unchecked | 			if i != last { | TestAMembersKeyIsNoCommands
+run-knows-nobody | pass.go | 		f.known[s.Key] = st.Knew(s.Key) | 		f.known[s.Key] = st.Knew("") | TestAMembersKeyIsNoCommands
+run-for-a-week | pass.go | 		case run && s.end().Sub(s.At) > maxRunFor: | 		case false: | TestPassReader
+run-named-as-a-member | pass.go | 			who = strconv.Quote(name) // the giver's word | 			who = name; _ = strconv.Quote | TestARunHasAKeyOfItsOwn
+# PassRevokes.tla: SaidStays, ReadIsHeld, BoxBounded.
+no-lock | passgive.go | 	return orgaudit.LockFile(filepath.Join(m.dir, passesLock)) | 	_ = orgaudit.LockFile; return func() {}, nil | TestRevokesOfCommandsEndingAtOnceAllStay
+own-not-kept | passgive.go | 		if err := appendRevokes(m.dir, append(bytes.Clone(raw), '\n')); err != nil { | 		if err := error(nil); err != nil { | TestRevokesOfCommandsEndingAtOnceAllStay
+gives-past-bound | passgive.go | 	if live >= maxPassRevokes { // PassRevokes.tla gives-past-bound | 	if live > maxPassRevokes { | TestNoMorePassesThanRevokesAreKept
+forgets-early | direct.go | 	return a.Act == GrantRevokeAct && !a.Until.IsZero() && !now.Before(a.Until.Add(revokeSkew)) | 	return a.Act == GrantRevokeAct && !a.Until.IsZero() && !now.Before(a.Until.Add(-revokeSkew)) | TestRevokesOfEndedPassesAreForgotten
+counts-ended | revokebound.go | 	v.forgetOver(time.Now()) | 	_ = time.Now() | TestRevokesOfEndedPassesAreForgotten
+publishes-ended | direct.go | 	v.forgetOver(time.Now()) // PassRevokes.tla publishes-ended | 	v.overLines += 0 | TestRevokesOfEndedPassesAreForgotten
+file-grows | direct.go | 	if over >= maxOverLines { | 	if over < 0 { | TestRevokesOfEndedPassesAreForgotten
+mailbox-read-late | direct.go | 	if _, held := v.approvers[key]; !held && v.newApprover != nil { // its mailbox is read at once (followRevokes) | 	if v.newApprover == nil && len(v.approvers) < 0 { | TestTheGiversMailboxIsReadFromTheFirstSession
+# What the person is told, before the serving machine refuses.
+line-cut-short | passgive.go | 	if !ok || derr != nil || !json.Valid(raw) { // also one cut short | 	if !ok || derr != nil { | TestPassRefusalsSayWhatToDo
+grant-after-pass | passgive.go | 		if m.ruled(cert, service, machine, now) || m.grantFor(cert.Leaf, service, where, now) != nil || m.directGrantFor(cert, m.ver, m.orgID, service, where, now) != nil { | 		if m.ruled(cert, service, machine, now) || where == "" { | TestAGrantGoesBeforeAPass
+person-with-several | passgive.go | 	case len(theirs) == 1: | 	case len(theirs) >= 1: | TestPassRefusalsSayWhatToDo
+longer-than-its-parent | passgive.go | 	last := minTime(end, at.Add(life)) | 	last := at.Add(life); _ = end | TestAPassEndsNoLaterThanTheOneItStandsOn
+# What a list says is of the key that revoked: whoever signs a step chooses
+# its name.
+listed-by-anyone | pass.go | 			if v.passListed(s.ID, key) { | 			if v.passListed(s.ID, key) || v.passListed(s.ID, f.holder) { | TestPassRevokeOutlivesANewerList
+listed-by-giver-ignored | pass.go | 			if v.passListed(s.ID, key) { | 			if false { | TestPassRevokeOutlivesANewerList
+listed-by-admin-ignored | pass.go | 		if v.passListed(s.ID, "") { | 		if false { | TestPassRevokeOutlivesANewerList
+grant-named-like-a-pass | direct.go | 	case strings.HasPrefix(a.ID, PassIDPrefix): // a revoke of that name ends a pass (nfltr access revoke), and would leave this grant | 	case false: | TestDirectGrantNamedLikeAPass
+own-file-grows | passgive.go | 		m.ver.dropOver(m.dir) // a machine whose commands each end their pass takes no other's revokes | 		_ = m | TestAGiversRevokesDoNotPileUp
+pass-before-a-rule | passgive.go | 		if m.ruled(cert, service, machine, now) || m.grantFor(cert.Leaf, service, where, now) != nil || m.directGrantFor(cert, m.ver, m.orgID, service, where, now) != nil { | 		if m.grantFor(cert.Leaf, service, where, now) != nil || m.directGrantFor(cert, m.ver, m.orgID, service, where, now) != nil { | TestARuleGoesBeforeAPass
+wider-pass-dropped | passgive.go | 	if steps, _, err := m.ownRule(st, cert, p.Service, p.Machine, false, now); p.Org == "" && err == nil && (steps > 0 || p.More == 0) { | 	if _, _, err := m.ownRule(st, cert, p.Service, p.Machine, false, now); err == nil { | TestARuleGoesBeforeAPass
+word-of-another-pass | passgive.go | 		if p.Org != org || p.Service != service || p.Machine != machine || p.ID != id && (id != "" || !p.Over(now)) { | 		if p.Org != org || p.Service != service || p.Machine != machine { | TestARefusalNamesThePassOfTheSession
+# PassVendor.tla, passvendor.pv: a step to another organisation's key.
+outside-by-colleagues-rule | pass.go | 	case p.out() >= 0 && !f.outside: // PassVendor.tla outside-by-colleagues-rule, outside-switch-ignored | 	case false: | TestPassToAnOutsiderNeedsTheRulesWord
+outside-unread | policy.go | 		if outside && !x.Outside { | 		if false { | TestPassToAnOutsiderNeedsTheRulesWord
+org-unchecked | passvendor.go | 	vd := v.heldVendor(vorg) | 	vd := v.heldVendor(vorg); for _, x := range v.vendors { if _, err := x.Check(leaf, vissuer, Peer{}, now); err == nil { vd, vorg = x, x.logOrg() } } | TestPassClaimsAnotherOrganisation
+leaves-again | pass.go | 		case i > 0 && p.steps[i-1].VOrg != "" && s.VOrg != p.steps[i-1].VOrg, s.VOrg != "" && run: // PassVendor.tla leaves-again | 		case s.VOrg != "" && run: | TestPassClaimsAnotherOrganisation
+own-key-as-outsider | pass.go | 		if s.VOrg != "" && f.known[s.Key] { // PassVendor.tla own-key-as-outsider: one removed here does not come back that way | 		if false { | TestPassClaimsAnotherOrganisation
+engineer-loss-ignored | passvendor.go | 		by, err := vd.Check(c, vd.passIssuer(c), Peer{}, now) // signer-org-unchecked, engineer-loss-ignored, middle-root-ignored | 		by, err := Checked{Name: c.Subject.CommonName, Person: PersonOf(c), Until: c.NotAfter}, error(nil) | TestPassEndsWithTheVendorsRemoval
+middle-root-ignored | passvendor.go | 		by, err := vd.Check(c, vd.passIssuer(c), Peer{}, now) // signer-org-unchecked, engineer-loss-ignored, middle-root-ignored | 		by, err := Checked{Name: c.Subject.CommonName, Person: PersonOf(c), Until: c.NotAfter}, error(nil) | TestPassAndTheVendorsNewRoot
+signer-org-unchecked | passvendor.go | 		by, err := vd.Check(c, vd.passIssuer(c), Peer{}, now) // signer-org-unchecked, engineer-loss-ignored, middle-root-ignored | 		by, err := Checked{Name: c.Subject.CommonName, Person: PersonOf(c), Until: c.NotAfter}, error(nil) | TestPassClaimsAnotherOrganisation
+holder-loss-ignored-outside | passvendor.go | 	id, err := vd.Check(leaf, vissuer, Peer{}, now) // PassVendor.tla org-unchecked, holder-loss-ignored, root-ignored, vendor-no-lapse | 	id, err := Checked{Name: leaf.Subject.CommonName, Person: PersonOf(leaf), Until: leaf.NotAfter}, error(nil) | TestPassEndsWithTheVendorsRemoval
+root-ignored | passvendor.go | 	id, err := vd.Check(leaf, vissuer, Peer{}, now) // PassVendor.tla org-unchecked, holder-loss-ignored, root-ignored, vendor-no-lapse | 	id, err := Checked{Name: leaf.Subject.CommonName, Person: PersonOf(leaf), Until: leaf.NotAfter}, error(nil) | TestPassAndTheVendorsNewRoot
+vendor-no-lapse | passvendor.go | 	id, err := vd.Check(leaf, vissuer, Peer{}, now) // PassVendor.tla org-unchecked, holder-loss-ignored, root-ignored, vendor-no-lapse | 	id, err := Checked{Name: leaf.Subject.CommonName, Person: PersonOf(leaf), Until: leaf.NotAfter}, error(nil) | TestPassEndsWithTheSignersCertificateAndTheVendorsWord
+middle-until-ignored | passvendor.go | 		f.members[key] = passMember{who: vd.grantPrincipal(by), until: by.Until} | 		f.members[key] = passMember{who: vd.grantPrincipal(by), until: now.Add(MaxGrantFor)} | TestPassEndsWithTheSignersCertificateAndTheVendorsWord
+takes-up-any | pass.go | 		if until, err = p.admit(f); err == nil { | 		if until, err = p.admit(f); true { | TestPassOfAStrangerBringsNoOrganisation
+vendor-not-followed | passvendor.go | 	v.want(vorg, end) // its list is followed while the pass may run (HeldVendors) | 	_ = end | TestPassOfAStrangerBringsNoOrganisation
+giver-revoke-of-last-only | pass.go | 		for by := range f.revoked[s.ID] { | 		for by := range map[bool]map[string]bool{true: f.revoked[s.ID]}[i == last] { | TestPassRevokesOfAnOutsidersStep
+engineer-revoke-ignored | pass.go | 			if by == rootRevoker || f.admins[by] || slices.Contains(p.signers[:i+1], by) { // anyone-revokes, revoke-by-signer-only, admin-revoke-ignored | 			if by == rootRevoker || f.admins[by] || i >= 0 && by == p.signers[0] { | TestPassRevokesOfAnOutsidersStep
+no-organisation-in-audit | pass.go | 			who += " of " + vid | 			who += "" | TestPassLetsAnOutsiderIn
+# A command's own word, and whose names a caller bears.
+command-says-more | grant.go | 		if !plainRun(leaf) { | 		if false { | TestACommandsCertificateNamesTheCommandAlone
+command-of-another-name | pass.go | 	if client.Name == "" && out < 0 && p.steps[len(p.steps)-1].Who != leaf.Subject.CommonName { | 	if false { | TestACommandsCertificateNamesTheCommandAlone
+vendors-caller-unmarked | passvendor.go | 	return err != nil || p.out() >= 0 | 	return err != nil || len(p.steps) == 0 | TestAVendorsCallerIsMarked
+fresh-by-the-vendors-list | fresh.go | 	} else if p, err := passOf(last, v.orgID); isPass(last) && err == nil && (p.out() >= 0 || isRun(certs[0])) { | 	} else if p, err := passOf(last, v.orgID); isPass(last) && err == nil && p.out() < 0 && isRun(certs[0]) { | TestAPassIsAsFreshAsTheGiversList
+fresh-of-a-command-refused | fresh.go | 	} else if p, err := passOf(last, v.orgID); isPass(last) && err == nil && (p.out() >= 0 || isRun(certs[0])) { | 	} else if p, err := passOf(last, v.orgID); isPass(last) && err == nil && p.out() >= 0 { | TestAPassIsAsFreshAsTheGiversList
+tried-is-given | passgive.go | 	if try { | 	if false { | TestPassesAcrossOrganisationsSayWhatToDo
+# What a step may name, and whose pass is taken and spoken of.
+place-of-any-name | pass.go | 	return ok && agentservices.ValidLabel(machine) && agentservices.ValidName(service) | 	return ok && machine != "" && !strings.ContainsAny(machine, " /:\x00") && agentservices.ValidName(service) | TestAStepsPlaceIsOneACommandTakes
+service-of-any-name | pass.go | 	return ok && agentservices.ValidLabel(machine) && agentservices.ValidName(service) | 	return ok && agentservices.ValidLabel(machine) && serviceName(service) && service != AnyService | TestAStepsPlaceIsOneACommandTakes
+forged-pass-taken | passgive.go | 		if err := m.crossSigned(p, c); err != nil { | 		if err := error(nil); err != nil { | TestAForgedPassIsNotTaken
+forged-below-taken | passgive.go | 	for _, x := range c.certs[:c.out()+1] { | 	for _, x := range c.certs[c.out():c.out()+1] { | TestAForgedPassIsNotTaken
+relays-certificate-taken | passgive.go | 		if Hosted(x) { | 		if false { | TestAForgedPassIsNotTaken
+revoked-giver-taken | passgive.go | 		if l.revoked[c.SerialNumber.String()] { | 		if l == nil { | TestAForgedPassIsNotTaken
+relays-certificate-given | passgive.go | 	if s.VOrg != "" && Hosted(cert.Leaf) { | 	if false { | TestNoPassToAVendorOnTheRelaysCertificate
+relays-certificate-below | passgive.go | 		if c, err := readPass(raw, s.OrgID); err != nil || slices.ContainsFunc(c.certs, Hosted) { | 		if _, err := readPass(raw, s.OrgID); err != nil { | TestNoPassToAVendorOnTheRelaysCertificate
+relays-certificate-takes | passgive.go | 	if p.Org != "" && Hosted(cert.Leaf) { | 	if false { | TestNoPassToAVendorOnTheRelaysCertificate
+ended-pass-over-a-grant | passgive.go | 		if cert, err := m.Certificate(); err == nil && co.ver != nil && m.crossGrant(co, cert, org, machine, service, now) != nil { | 		if false && co.ver != nil { | TestAnEndedPassIsSilentBesideAGrant
+revoke-past-the-steps-allowed | passvendor.go | 		if len(p.steps)-1-i > s.More { // passed on more often than allowed: it opens nothing, so nothing of it is to end | 		if len(p.steps)-1-i > MaxPassSteps && s.More >= 0 { | TestARevokeStandsOnStepsThatWereAllowed
+# A stranger's words in what nfltr says of a pass line.
+stranger-names-giver | passgive.go | 	if last := c.signers[len(c.signers)-1]; !p.ByOutside && !st.Knew(last) { // By is its own word, and no colleague's | 	if last := c.signers[len(c.signers)-1]; last == "" { | TestAStrangersPassPutsNoWordsInNfltrsMouth
+any-organisation-id | passgive.go | 		if !passOrgID.MatchString(org) || out < 0 || c.steps[out].VOrg != m.ver.logOrg() { | 		if out < 0 || c.steps[out].VOrg != m.ver.logOrg() { | TestAStrangersPassPutsNoWordsInNfltrsMouth

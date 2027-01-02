@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Approvals</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:40rem;padding:1rem;font:16px/1.5 system-ui,sans-serif;color:#1f2328;background:#fff}
+h1{font-size:1.3rem}
+h2{font-size:1.05rem;margin:1.5rem 0 .5rem}
+ul{list-style:none;margin:0;padding:0}
+li{border:1px solid #d0d7de;border-radius:8px;padding:.75rem;margin:.5rem 0}
+.title{font-weight:600;overflow-wrap:anywhere}
+.detail{color:#57606a;font-size:.9rem;overflow-wrap:anywhere}
+.elsewhere{margin-top:.5rem;overflow-wrap:anywhere}
+.bar{display:flex;gap:.5rem;margin-top:.5rem}
+button{font:inherit;min-height:44px;padding:.4rem 1.2rem;border-radius:8px;border:1px solid #d0d7de;background:#f6f8fa;color:#1f2328}
+button.approve{background:#1a7f37;border-color:#1a7f37;color:#fff}
+button.revoke,button.deny{background:#fff;border-color:#cf222e;color:#cf222e}
+button:disabled{opacity:.5}
+.note{margin:.5rem 0 0;color:#57606a}
+.note.ok{color:#1a7f37}
+.note.bad{color:#cf222e}
+.fingerprint{font:600 1.5rem ui-monospace,monospace;letter-spacing:.05em}
+@media (prefers-color-scheme:dark){body{background:#0d1117;color:#e6edf3}li,button{border-color:#30363d}button{background:#21262d;color:#e6edf3}.detail,.note{color:#9198a1}button.revoke,button.deny{background:#0d1117}}
+</style>
+</head>
+<body>
+<h1>Approvals</h1>
+<main id="app"><p class="note">Loading…</p></main>
+<script src="approve.js"></script>
+</body>
+</html>

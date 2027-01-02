@@ -1,0 +1,28 @@
+# core/nf1anon: each bug the design prevents, put back (scripts/go-mutants.sh, make test-go-mutants).
+# The install's stalled cap held to the QUIC budget's (9 on the 1 GiB host; the scaling check's gate 7)
+budget-stalled | nf1anon.go | 	if stalled > 0 { // the operator's cap stands | 	if false { | TestShareLimitsWithinBox
+# A relay that spends passes at an issuer over plain http (off loopback)
+issuer-plain-http | passes.go | 	if err == nil && u.Host != "" && (u.Scheme == "https" || u.Scheme == "http" && isLoopback(u.Hostname())) { | 	if err == nil && u.Host != "" { | TestPassesSettings
+# A month budget kept in memory only (spec/RelayBudget.tla restart-zero)
+month-no-file | month.go | 	case path == "": // in memory only, a restart would forget the month's bytes (spec/RelayBudget.tla restart-zero) | 	case false: | TestMonthBudgetSettings
+# One source's frames held (limits.go)
+source-frames-unbounded | limits.go | 	if f.r.frames[f.src]+int64(n) > SourceFrameBytes { | 	if false && f.r.frames[f.src]+int64(n) > SourceFrameBytes { | TestSourceFramesBudget
+# Addresses that stay (parked.go; the code side of spec/ParkedAddr.tla's mutants)
+parked-share-place | nf1anon.go | 	if stays { | 	if false { | TestParkedTakesNoSharesPlace
+parked-no-class-cap | parked.go | 	case open >= p.s.Max: | 	case false: | TestParkedPlaces
+parked-no-prefix-cap | parked.go | 		prefix != nil && beside(prefix, func(a netip.Addr) bool { x, _ := prefixKey(a); y, _ := prefixKey(src); return x == y }) >= p.s.PrefixMax: | 		false: | TestParkedPlaces
+parked-ghost-refuses | parked.go | 		if k != nil && k.on && here(k.src) { | 		if false { | TestParkedComesBackBesideItsOwnGhost
+parked-ghost-ends-next | nf1anon.go | 		if r.holder[id] != g { // the key's next connection took its places over | 		if false { | TestParkedComesBackBesideItsOwnGhost
+parked-bucket-per-registration | parked.go | 	k.on, k.src = true, src | 	k.on, k.src, k.bytes = true, src, rate.NewLimiter(rate.Limit(p.s.BucketRate), p.s.BucketBytes) | TestParkedBytes
+parked-uncounted-leg | parked.go | 	return &Leg{r: r, src: r.src[agentID].src, b: k.bytes, left: r.s.Parked.LegBytes, Time: r.s.LegTime, parked: true} | 	return &Leg{r: r, src: r.src[agentID].src, b: k.bytes, left: 1 << 40, Time: r.s.LegTime, parked: true} | TestParkedBytes
+parked-free-keys | parked.go | 		own.news.AllowN(now, 1) | 		_ = own | TestParkedNewKeysCost
+parked-forever | parked.go | 	if k != nil && now.Sub(k.seen) >= p.s.Idle { | 	if false { | TestParkedIdleEnds
+parked-visit-not-seen | parked.go | 	k.seen = r.now() | 	_ = k | TestParkedIdleEnds
+parked-report-no-end | parked.go | 	for _, end := range r.ends[agentID] { | 	for _, end := range r.ends[""] { | TestParkedReportEnds
+parked-report-once | parked.go | 	r.barred[agentID] = struct{}{} | 	_ = r.barred | TestParkedReportEnds
+parked-report-raced | parked.go | 	if _, ok := r.barred[agentID]; ok { | 	if false { | TestParkedReportEnds
+parked-off-on | nf1anon.go | 	if !r.Enabled() || decl == "" || stays && !r.s.Parked.Enabled { | 	if !r.Enabled() || decl == "" { | TestParkedOff
+parked-both-classes | nf1anon.go | 	if old.parked { // the key gave its place among those that stay up | 	if false { | TestParkedKeyChangesClass
+parked-unbounded-memory | parked.go | 		if len(p.keys) > limit { | 		if false { | TestParkedMemoryIsBounded
+parked-report-first-only | nf1anon.go | 	barred := slices.ContainsFunc(decls, func(d agentservices.Decl) bool { _, ok := r.barred[AgentID(d.NF1)]; return ok }) | 	_, barred := r.barred[id] | TestParkedBesideAnother
+parked-two-on-one | nf1anon.go | 	if stays && len(decls) != 1 { // its limits are one address's | 	if stays && len(decls) == 0 { | TestParkedBesideAnother

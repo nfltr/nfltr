@@ -1,0 +1,178 @@
+(* Copyright 2026 nfltr
+   SPDX-License-Identifier: Apache-2.0
+
+   codescope.pv: a join code that names what the machine it enrols may
+   become (a design, no code yet). Who signed the scope, and what binds a
+   code to the machine's key: the chain from the root to the code entry
+   (or to a member's own entry and then that member's code entry), to the
+   redeem entry the code's one-shot key signs, to the leaf. How many
+   machines a code enrols, its life, its cancel, a maker's removal and the
+   issuer's restart and restore are state: spec/codescope/CodeScope.tla.
+   The member log's own rules are rootheld.pv's. spec/proverif/README.md.
+
+   The attacker owns the relay: it carries, drops and replays every entry
+   and request. It has a key of its own (kx). It holds two leaked codes
+   from the start (kc2, the root's; kc3, a member's). In phase 1 it also
+   holds the issuer's key kiss (it signs any leaf) and the member's key
+   kadm (a maker turned hostile: it signs any code entry).
+   Honest: the root kroot; the member kadm and the issuer kiss until
+   phase 1; the code kc1 and the machine km that joins with it.
+
+   - A member's own entry: (lMember, its key, its groups, what it may
+     do), signed by the root.
+   - A code entry: (lCode, the code's key, the name, the groups, what the
+     machine may do), signed by the root, or by a member whose own entry
+     holds those groups and powers.
+   - A redeem entry: (lRedeem, the code's key, the machine's key, the
+     name), signed by the code's key.
+   - A leaf: (lLeaf, the machine's key, the name, the groups, what it may
+     do), signed by the issuer.
+   A serving machine admits a session of a machine key only on all four
+   agreeing. The issuer signs a leaf only on the first three.
+   One name and one set of groups stand for a code's name pattern and
+   group list; "inside" is equality here, a subset in the TLA+ model.
+
+   Bindings (make spec-bindings; rows come with the code:
+   client/internal/modelbind Pending):
+     BIND:cs.maker   a code entry only under the root's key, or a member's whose own entry the root signed
+     BIND:cs.within  a member's code entry only with groups and powers its own entry holds (=g, =p)
+     BIND:cs.redeem  a redeem entry only under the code's key, over the machine's key and a name the code names (=cp, =n)
+     BIND:cs.leaf    a leaf only with the name, groups and powers of the code its redeem names (=k, =n, =g, =p) *)
+
+free c: channel.
+
+type skey.
+fun pk(skey): bitstring.
+fun sign(bitstring, skey): bitstring.
+reduc forall m: bitstring, s: skey; checksign(sign(m, s), pk(s)) = m.
+reduc forall m: bitstring, s: skey; getmsg(sign(m, s)) = m.
+
+const lMember, lCode, lRedeem, lLeaf, lNone: bitstring.
+const nWeb, nOther: bitstring.        (* machine names *)
+const gWeb, gDb: bitstring.           (* groups *)
+const mNone, mAdmin: bitstring.       (* what a machine may do *)
+
+free kroot, kadm, kiss, kc1, kc2, kc3, km: skey [private].
+free kx: skey.                        (* the attacker's own key *)
+
+event Granted(bitstring, bitstring).                                   (* groups, powers: the root signed them into a code or a member's entry *)
+event Scoped(bitstring, bitstring, bitstring, bitstring).              (* code key, name, groups, powers: the root's code entry *)
+event Redeemed(bitstring, bitstring).                                  (* code key, machine key: the code's holder asked for that key *)
+event Admitted(bitstring, bitstring, bitstring, bitstring, bitstring). (* code key, machine key, name, groups, powers: a serving machine admitted it *)
+event AdmittedRoot(bitstring, bitstring, bitstring, bitstring, bitstring). (* ... by a code entry the root signed *)
+event Issued(bitstring, bitstring, bitstring, bitstring, bitstring).   (* ... the honest issuer signed its leaf *)
+
+(* The name a redeem is taken for: the code entry's. *)
+letfun NameOf(red: bitstring, cp: bitstring, n: bitstring) =
+  n                                                                        (* NOT:name-unsigned *)
+  (* ONLY:name-unsigned *) let (=lRedeem, =cp, k: bitstring, n2: bitstring) = checksign(red, cp) in n2
+  .
+
+(* The redeem entry red of the code key cp for the name n: the machine's
+   key it was signed over; lf is the key a request or a leaf states. *)
+letfun KeyOf(red: bitstring, cp: bitstring, n: bitstring, lf: bitstring) =
+  let (=lRedeem, =cp, k: bitstring, =n) = checksign(red, cp) in k         (* NOT:key-unbound *)
+  (* ONLY:key-unbound *) let (=lRedeem, =cp, =n) = checksign(red, cp) in lf
+  .
+
+(* The code entry is the root's. *)
+letfun RootSigned(code: bitstring, rootp: bitstring) =
+  let x: bitstring = checksign(code, rootp) in true                       (* NOT:maker-unchecked *)
+  (* ONLY:maker-unchecked *) true
+  .
+
+(* The key of the member whose own entry mem, signed by the root, holds
+   the groups g and the powers p. *)
+letfun MemberKey(mem: bitstring, rootp: bitstring, g: bitstring, p: bitstring) =
+  let (=lMember, mkp: bitstring, =g, =p) = checksign(mem, rootp) in mkp   (* NOT:no-attenuation *)
+  (* ONLY:no-attenuation *) let (=lMember, mkp: bitstring, g0: bitstring, p0: bitstring) = checksign(mem, rootp) in mkp
+  .
+
+(* The groups the issuer writes into a leaf: the code's. *)
+letfun LeafGroups(g: bitstring, greq: bitstring) =
+  g                                                                        (* NOT:issuer-request-groups *)
+  (* ONLY:issuer-request-groups *) greq
+  .
+
+(* A member's serving machine: it holds the root's key and the issuer's. *)
+let Verifier(rootp: bitstring, issp: bitstring) =
+  !(in(c, (code: bitstring, mem: bitstring, red: bitstring, leaf: bitstring));
+    let (=lCode, cp: bitstring, n: bitstring, g: bitstring, p: bitstring) = getmsg(code) in
+    let (=lLeaf, lk: bitstring, ln: bitstring, =g, =p) = checksign(leaf, issp) in
+    let rn = NameOf(red, cp, n) in
+    let k = KeyOf(red, cp, rn, lk) in
+    if k = lk then
+    if ln = rn then
+    (
+      (if RootSigned(code, rootp) then
+       event AdmittedRoot(cp, k, rn, g, p); event Admitted(cp, k, rn, g, p))
+    | (let mkp = MemberKey(mem, rootp, g, p) in
+       let (=lCode, =cp, =n, =g, =p) = checksign(code, mkp) in
+       event Admitted(cp, k, rn, g, p))
+    ))
+  (* ONLY:leaf-vouches *) | !(in(c, leaf2: bitstring); let (=lLeaf, k2: bitstring, n2: bitstring, g2: bitstring, p2: bitstring) = checksign(leaf2, issp) in event Admitted(lNone, k2, n2, g2, p2))
+  .
+
+(* The honest issuer: the log's sequencer. kreq, greq: what the request
+   states. *)
+let Issuer(rootp: bitstring) =
+  !(in(c, (code: bitstring, mem: bitstring, red: bitstring, kreq: bitstring, greq: bitstring));
+    let (=lCode, cp: bitstring, n: bitstring, g: bitstring, p: bitstring) = getmsg(code) in
+    let rn = NameOf(red, cp, n) in
+    let k = KeyOf(red, cp, rn, kreq) in
+    let lg = LeafGroups(g, greq) in
+    (
+      (if RootSigned(code, rootp) then
+       event Issued(cp, k, rn, lg, p); out(c, sign((lLeaf, k, rn, lg, p), kiss)))
+    | (let mkp = MemberKey(mem, rootp, g, p) in
+       let (=lCode, =cp, =n, =g, =p) = checksign(code, mkp) in
+       event Issued(cp, k, rn, lg, p); out(c, sign((lLeaf, k, rn, lg, p), kiss)))
+    )).
+
+(* The machine that joins with code 1: its redeem goes through the relay;
+   the code's key does not. *)
+let Joiner(code: bitstring) =
+  event Redeemed(pk(kc1), pk(km));
+  out(c, kc1);                                                             (* ONLY:code-in-clear *)
+  out(c, (code, sign((lRedeem, pk(kc1), pk(km), nWeb), kc1)))             (* NOT:key-unbound *)
+  (* ONLY:key-unbound *) out(c, (code, sign((lRedeem, pk(kc1), nWeb), kc1)))
+  .
+
+(* 1. a machine is admitted only with groups and powers the root signed
+   into a code or into its maker's own entry: with a leaked code, with the
+   issuer's key and with a maker's key *)
+query cp: bitstring, k: bitstring, n: bitstring, g: bitstring, p: bitstring;
+  event(Admitted(cp, k, n, g, p)) ==> event(Granted(g, p)).
+(* 2. by the root's code, only under the name, groups and powers that
+   code entry names *)
+query cp: bitstring, k: bitstring, n: bitstring, g: bitstring, p: bitstring;
+  event(AdmittedRoot(cp, k, n, g, p)) ==> event(Scoped(cp, n, g, p)).
+(* 3. by a code that did not leak, only the key its holder asked for: the
+   relay and the issuer attach no other *)
+query k: bitstring, n: bitstring, g: bitstring, p: bitstring;
+  event(Admitted(pk(kc1), k, n, g, p)) ==> event(Redeemed(pk(kc1), k)).
+(* 4. the honest issuer signs a leaf only with such groups and powers *)
+query cp: bitstring, k: bitstring, n: bitstring, g: bitstring, p: bitstring;
+  event(Issued(cp, k, n, g, p)) ==> event(Granted(g, p)).
+(* 5. the relay does not learn a code it carries a join for *)
+query attacker(kc1).
+(* 6-8. witnesses (read false): the machine of code 1 admitted; the
+   attacker's key admitted by the leaked member's code, inside its scope;
+   the honest issuer's leaf for the leaked root's code *)
+query event(Admitted(pk(kc1), pk(km), nWeb, gWeb, mNone)).
+query event(Admitted(pk(kc3), pk(kx), nWeb, gWeb, mNone)).
+query event(Issued(pk(kc2), pk(kx), nWeb, gWeb, mNone)).
+
+process
+  let mem = sign((lMember, pk(kadm), gWeb, mNone), kroot) in
+  let code1 = sign((lCode, pk(kc1), nWeb, gWeb, mNone), kroot) in
+  let code2 = sign((lCode, pk(kc2), nWeb, gWeb, mNone), kroot) in
+  let code3 = sign((lCode, pk(kc3), nWeb, gWeb, mNone), kadm) in
+  event Granted(gWeb, mNone);
+  event Scoped(pk(kc1), nWeb, gWeb, mNone);
+  event Scoped(pk(kc2), nWeb, gWeb, mNone);
+  out(c, pk(kroot)); out(c, pk(kadm)); out(c, pk(kiss)); out(c, pk(km));
+  out(c, mem); out(c, code1); out(c, code2); out(c, code3);
+  out(c, kc2); out(c, kc3);
+  ( Joiner(code1) | Issuer(pk(kroot)) | Verifier(pk(kroot), pk(kiss))
+  | phase 1; (out(c, kiss) | out(c, kadm) | Verifier(pk(kroot), pk(kiss))) )

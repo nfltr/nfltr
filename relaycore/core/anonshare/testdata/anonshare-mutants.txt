@@ -1,0 +1,358 @@
+# core/anonshare: each bug the design prevents, put back (scripts/go-mutants.sh,
+# make test-go-mutants; spec/AnonShare.tla mutants of the same names).
+sender-rearm | session.go | 	if ran { | 	if false && ran { | TestShareWrongGuessBurns
+two-claims | rendezvous.go | 	if b == nil || b.st != stOpen { | 	if b == nil { | TestShareOneReceiver
+no-expiry | rendezvous.go | 	d := b.dl | 	d := b.dl.Add(24 * time.Hour) | TestAttachedEndIsNotAbandoned
+skip-confirm | session.go | 	if err != nil || !hmac.Equal(macR, confirmTag(mk, ya, adA)) { | 	if false && (err != nil || !hmac.Equal(macR, confirmTag(mk, ya, adA))) { | TestShareWrongGuessBurns
+receiver-skip-confirm | session.go | 	if !hmac.Equal(macS, confirmTag(mk, yb, adB)) { | 	if false && !hmac.Equal(macS, confirmTag(mk, yb, adB)) { | TestConfirmBothKinds
+no-close-on-missing-confirm | session.go | 	if err != nil && !errors.Is(err, ErrUsedOrWrong) && !errors.Is(err, errLate) { | 	if err != nil && !errors.Is(err, errLate) { | TestConfirmBothKinds
+no-version-check | cpace.go | 	if len(b) > 0 && (b[0] < MinWire || b[0] > MaxWire) { | 	if false && len(b) > 0 && (b[0] < MinWire || b[0] > MaxWire) { | TestWireVersion
+label-no-draft | cpace.go | 	label            = "nfltr-anon-v4 cpace-draft-21" | 	label            = "nfltr-anon-v4" | TestWireVersion
+# v1 (relay-core v0.25.x) records differ; a v1 peer is refused at the PAKE, not at its first record
+v1-byte | cpace.go | 	wireVersion byte = 4 | 	wireVersion byte = 1 | TestWireVersion
+# v2 (unreleased builds) sealed each stripe record twice; a v2 peer is refused at the PAKE
+v2-byte | cpace.go | 	wireVersion byte = 4 | 	wireVersion byte = 2 | TestWireVersion
+# v3 confirmed with HKDF/HMAC over (role, relay sid, Ya, Yb) and kept the version out of CI; a v3 peer is refused at the PAKE
+v3-byte | cpace.go | 	wireVersion byte = 4 | 	wireVersion byte = 3 | TestWireVersion
+# Draft-21 CI, sid_output and confirmation (spec/proverif/anon_cpace.pv mutants of the same names)
+version-not-in-ci | session.go | 	return s.Password, lvCat([]byte(label), []byte(s.Kind), []byte{byte(s.Form)}, []byte{v}, []byte{byte(a.Lo), byte(a.Hi)}, []byte{byte(b.Lo), byte(b.Hi)}, s.SID[:]) // #nosec G115 -- a range is at most 255 (Wire.valid) | 	return s.Password, lvCat([]byte(label), []byte(s.Kind), []byte{byte(s.Form)}, []byte{byte(a.Lo), byte(a.Hi)}, []byte{byte(b.Lo), byte(b.Hi)}, s.SID[:]) // #nosec G115 -- a range is at most 255 (Wire.valid) | TestCPaceV4SenderConforms
+ranges-not-in-ci | session.go | 	return s.Password, lvCat([]byte(label), []byte(s.Kind), []byte{byte(s.Form)}, []byte{v}, []byte{byte(a.Lo), byte(a.Hi)}, []byte{byte(b.Lo), byte(b.Hi)}, s.SID[:]) // #nosec G115 -- a range is at most 255 (Wire.valid) | 	return s.Password, lvCat([]byte(label), []byte(s.Kind), []byte{byte(s.Form)}, []byte{v}, s.SID[:]) // #nosec G115 -- a range is at most 255 (Wire.valid) | TestCPaceV4DowngradeRefused
+version-not-the-pick | session.go | 	if pick, ok := pickWire(wa, own); err == nil && (!wa.valid() || !ok || pick != v) { | 	if pick, ok := pickWire(wa, own); false && err == nil && (!wa.valid() || !ok || pick != v) { | TestCPaceV4DowngradeRefused
+tag-no-ad | cpace.go | 	m.Write(lvCat(y, ad)) | 	m.Write(lvCat(y, nil)) | TestCPaceV4TagCoversAD
+ad-not-in-isk | cpace.go | 	return append(lvCat(ya, ada), lvCat(yb, adb)...) | 	return append(lvCat(ya, nil), lvCat(yb, nil)...) | TestCPaceV4Vectors
+no-reflect-check | cpace.go | 	if bytes.Equal(peer, c.Y) { | 	if false && bytes.Equal(peer, c.Y) { | TestCPaceV4ReflectedPointRefused
+zpad | cpace.go | 	zpad := sInBytes - 1 - len(prependLen(prs)) - len(prependLen([]byte(cpaceDSI))) | 	zpad := sInBytes - len(prependLen(prs)) - len(prependLen([]byte(cpaceDSI))) | TestCPaceDifferential
+cpace-reflection | cpace.go | 	if bytes.Equal(peer, c.Y) { | 	if false && bytes.Equal(peer, c.Y) { | TestCPaceReflectionRefused
+cpace-reuse | cpace.go | 	defer c.burn() | 	defer func() {}() | TestCPaceSingleUse
+# the nf1anon share budgets (design "Limits")
+no-v6-prefix | rendezvous.go | 	if ip.Is6() { | 	if false && ip.Is6() { | TestShareIPv6CountsPer64
+no-day-check-at-open | rendezvous.go | 		if w := wait(src.bytes, now, float64(want)); w > 0 { | 		if w := wait(src.bytes, now, float64(want)); false && w > 0 { | TestShareDayBudget
+no-cap-at-open | rendezvous.go | 	if want > capB { | 	if false && want > capB { | TestShareOverCapRefusedAtOpen
+unbounded-sources | rendezvous.go | 	srcs, _ := simplelru.NewLRU[netip.Prefix, *source](max(lim.Sources, 1), nil) // errors only on a size < 1 | 	srcs, _ := simplelru.NewLRU[netip.Prefix, *source](1<<30, nil) | TestShareSourcesBounded
+receiver-bare-budget | rendezvous.go | 	if b.err != nil { // set before the end: both ends get the same sentence | 	if false && b.err != nil { // set before the end: both ends get the same sentence | TestShareCapLeavesFraming
+# The flat mailbox (spec/AnonShare.tla mutants of the same names)
+no-window | rendezvous.go | 	return len(b.q[1-me])+b.out[1-me] >= Window | 	return len(b.q[1-me])+b.out[1-me] >= 1<<20 | TestWindowHoldsSender
+no-abandon | rendezvous.go | 			d = earliest(d, b.idle[i].Add(Abandon)) | 			_ = earliest(d, b.idle[i].Add(Abandon)) | TestAbandonFreesAtOnce
+keep-queue | rendezvous.go | 	r.drop(b, 1) | 	_ = 1 | TestNoProgressAbandons
+no-hs-deadline | rendezvous.go | 		d = earliest(d, h) | 		_ = earliest(d, h) | TestHandshakeDeadline
+keep-channel | rendezvous.go | 		delete(r.byCh, b.channel) | 		_ = b.channel | TestCloseFreesChannel
+# A freed channel's quarantine
+no-quarantine | rendezvous.go | 	if b.channel != 0 && r.byCh[b.channel] == b { | 	if delete(r.byCh, b.channel); false { | TestStaleCodeAfterCloseNeverReachesANewShare
+ended-keeps-frames | rendezvous.go | 		b.hops[i].Store(nil) // the frames it kept: no carrier resumes, and b may stay for Quarantine | 		_ = i | TestEndedShareKeepsNoFrames
+no-code-growth | rendezvous.go | 	for len(r.byCh) >= n/2 && n < math.MaxInt32/10 { | 	for false && len(r.byCh) >= n/2 && n < math.MaxInt32/10 { | TestCodeGrowsADigit
+no-sessions-cap | rendezvous.go | 	if len(r.due)-r.held >= r.lim.Sessions { | 	if false && len(r.due)-r.held >= r.lim.Sessions { | TestRelaySessionsCap
+sessions-cap-off-by-one | rendezvous.go | 	if len(r.due)-r.held >= r.lim.Sessions { | 	if len(r.due)-r.held > r.lim.Sessions { | TestRelaySessionsCap
+no-frame-check | rendezvous.go | 	if !ok || len(f.Body) > n || !order { | 	if false && (!ok || len(f.Body) > n || !order) { | TestFrameAllowList
+no-timer | rendezvous.go | 		r.timer = time.AfterFunc(sweepTick, r.tick) | 		r.timer = time.AfterFunc(time.Hour, r.tick) | TestTimerFreesIdleRelay
+no-stream-attach | serve.go | 	defer e.Attach()() | 	_ = e.Attach | TestBackpressuredReaderNoProgress
+no-relief | rendezvous.go | 		go r.freeOS() | 		_ = r.freeOS | TestReliefAfterPeak
+# AnonShare.tla close-is-end, anon_share.pv close-is-end, ack-unauth
+no-handshake-deadline | session.go | 	macR, err := expect(ctx, mb, FrameConfirm, waitBy(mb, claimed, HandshakeWait, sd.now), sd.now) | 	macR, err := expect(ctx, mb, FrameConfirm, waitBy(mb, claimed, Claimed, sd.now), sd.now) | TestSenderHandshakeDeadline
+form-not-in-ci | session.go | 	return s.Password, lvCat([]byte(label), []byte(s.Kind), []byte{byte(s.Form)}, []byte{v}, []byte{byte(a.Lo), byte(a.Hi)}, []byte{byte(b.Lo), byte(b.Hi)}, s.SID[:]) // #nosec G115 -- a range is at most 255 (Wire.valid) | 	return s.Password, lvCat([]byte(label), []byte(s.Kind), []byte{v}, []byte{byte(a.Lo), byte(a.Hi)}, []byte{byte(b.Lo), byte(b.Hi)}, s.SID[:]) // #nosec G115 -- a range is at most 255 (Wire.valid) | TestSecretFormBound
+link-host-loose | code.go | 	if err != nil || u.Scheme != "https" || u.User != nil || u.Host != LinkHost || u.Opaque != "" || | 	if err != nil || u.Scheme != "https" || u.Opaque != "" || | TestShareLinkHostConfusion
+# The pipe
+no-progress | rendezvous.go | 		if b.held(i) { | 		if false && b.held(i) { | TestNoProgressAbandons
+pipe-no-hold | rendezvous.go | 			b.out[e.me]++ | 			r.queued -= int64(len(f.Body)) | TestPipeHoldsOneRecordUntilWritten
+# The record type padded inside the AEAD
+# The relay notices and the client version
+peer-gone-closed | wire.go | 		return NoticePeerGone, "" | 		return NoticeClosed, "" | TestNoticeUnknownIsUpdate
+# The one-connection carrier
+no-ping | serve.go | 			f = Frame{Kind: FrameNotice, Body: []byte{byte(NoticePing)}} | 			continue | TestCarrierSenderGoneWhileHeld
+no-supersede | serve.go | 		old.stop() // superseded: this newer carrier takes the end | 		_ = old | TestCarrierSupersedes
+no-silence | client.go | 	silent := time.AfterFunc(silence, c.kill) | 	silent := time.AfterFunc(time.Hour, c.kill) | TestCarrierSilentRelayReopened
+refusal-unheard | client.go | 				m.heard.Store(time.Now().UnixNano()) // the relay's refusal of the carrier | 				_ = m | TestRefusedCarrierIsHeard
+h2-alpn | client.go | 		tc.NextProtos = []string{"http/1.1"} | 		_ = tc | TestCarrierOverH2Relay
+no-carrier-version | serve.go | 		!ws && (!strings.EqualFold(r.Header.Get("Upgrade"), CarrierProto) || !headerHas(r.Header, "Connection", "upgrade")) { | 		false { | TestCarrierVersionRefused
+no-lowat | lowat_linux.go | 	sc := socketOf(conn) | 	sc := socketOf(nil) | TestLimitUnsentFindsTheSocket
+# A phone's Wi-Fi off (the relay never sees its streams break)
+# reconnect-at-break is not planted on the carrier: one connection carries both directions, so the client sends nothing (no RESUME, no resend) before the new carrier is up and the relay ended the old one; counting at the break is equivalent there (8 runs of TestConnSilentBreakIdenticalBytes pass with it)
+# ack-ends-on-end is not planted on the carrier: HTTPMailbox.CloseSend reads the carrier until the relay's END, so a receiver whose Ack returned early still reads every record the sender wrote before reading the ACK (TestAckWaitsForSendersAck passes with it; it was caught on the two-stream carrier)
+# direct-path reservations
+# The receiver's credit in the PAKE AD (RecWindow is wire: the receiver refuses past twice it)
+# The stalled-transfer cap (AnonShare.tla EvictRelay; evict-flowing is the spec mutant of the same name)
+no-evict | rendezvous.go | 	if n <= r.lim.Stalled { | 	if true { | TestStalledCapClosesOldest
+evict-newest | rendezvous.go | 	for _, b := range st { | 	for _, b := range append(st[len(st)-1:], st[:len(st)-1]...) { | TestStalledCapClosesOldest
+evict-flowing | rendezvous.go | 		if now.Sub(h.b.prog[h.i]) < StallAfter { | 		if false { | TestFlowingNotEvicted
+stall-per-share | rendezvous.go | 		conns += max(1, b.att[i]) | 		conns = 1 | TestStalledCapCountsConnections
+no-retrack | rendezvous.go | 	r.track(b, e.me) | 	_ = 0 | TestProgressRestartsStall
+no-untrack | rendezvous.go | 	r.track(b, i) | 	_ = 0 | TestStalledCapClosesOldest
+# readahead: the carrier's TLS reads whole segments (platform/readahead), else Linux never grows the receiver's window
+carrier-no-readahead | client.go | 		return readahead.New(c), nil // TLS reads whole segments: the kernel grows the window (readahead) | 		_ = readahead.New; return c, nil | TestCarrierReadsAhead
+unbatched-client-tls | client.go | 	if tr.DialTLSContext == nil { // a caller's own TLS dialer stays | 	if false { | TestCarrierTLSWritesBatched
+# The hooks the frozen v1 wire keeps for later versions
+# receivers and the relay take records up to MaxRecvRecord (1 MiB), v1 senders send MaxRecord (anon-wire decision "Record size")
+# The record window tunes itself to the path (conn.go room); Receive advertises maxCredit
+# The carrier racing QUIC against TCP (spec/AnonCarrier.tla mutants of the same names)
+both-win | quic.go | 	return r.won.CompareAndSwap(0, side) || r.won.Load() == side | 	return true | TestRaceOneCarrier
+switch-no-rewind | client.go | 					m.broke() | 					_ = m | TestCarrierSilentRelayReopened
+# a QUIC takeover drains the TCP carrier (spec/CarrierDrain.tla kill;
+# the hop's resume resends a killed carrier's frames, not the share's end)
+# Close ends a resumed carrier still writing its resend, not yet current
+close-spares-resend | client.go | 		case <-m.sctx.Done(): // Close: c too, current or not yet (a resumed carrier's resend) | 		case <-(chan struct{})(nil): | TestCloseDuringResend
+upgrade-in-handshake | quic.go | 	if c, err := m.carrier(ctx); err == nil && !c.quic && m.recs.Load() && !m.closing.Load() { | 	if c, err := m.carrier(ctx); err == nil && !c.quic && !m.closing.Load() { | TestNoUpgradeInHandshake
+backlog-first | client.go | 		dead, drained = c.dead, c.drainc | 		drained = c.drainc | TestBacklogWatchesItsCarrier
+backlog-blocks | client.go | 		case <-drained: // c drained in turn: read it to its end behind the rest (spec/CarrierDrain.tla Redrain) | 		case <-map[bool]chan struct{}{false: drained}[true]: | TestRedrainWithBacklog
+silence-by-frame | client.go | 	rd := bufio.NewReaderSize(progress{c.rwc, silent, silence, &m.heard}, 64<<10) | 	rd := bufio.NewReaderSize(c.rwc, 64<<10) | TestSlowFrameIsNotSilence
+# The WebSocket carrier
+ws-unserved | serve.go | 	ws = strings.EqualFold(r.Header.Get("Upgrade"), "websocket") | 	ws = false | TestWebSocketCarrierThroughBufferingProxy
+ws-no-version | serve.go | 	if ws && !headerHas(r.Header, "Sec-WebSocket-Protocol", WSProto) || | 	if ws && false || | TestWebSocketCarrierRefusals
+ws-same-origin | claim.go | 		InsecureSkipVerify: true, // #nosec G402 -- WebSocket's Origin check, not TLS: no ambient credential: the bearer token or the claim is in the request | 		InsecureSkipVerify: false, | TestWebSocketCarrierAnyOrigin
+ws-no-token-proto | ws.go | 			if tok, ok := strings.CutPrefix(strings.TrimSpace(p), prefix); ok { | 			if tok, ok := strings.CutPrefix(strings.TrimSpace(p), "\x00"); ok { | TestCarrierToken
+ws-proto-slash | ws.go | const WSProto = "nfltr-share.1" | const WSProto = "nfltr-share/1" | TestWSProtoIsToken
+# A proxy that strips Upgrade is named, not "update nfltr"
+stripped-is-update | serve.go | 	if r.Header.Get("Upgrade") == "" { // every client sends one: a proxy dropped it (hop-by-hop) | 	if false && r.Header.Get("Upgrade") == "" { // every client sends one: a proxy dropped it (hop-by-hop) | TestWebSocketCarrierThroughBufferingProxy
+# A dseq taken outside the write lock (concurrent stripes reorder records: go-back-N resends)
+# A browser's client keeps fetch (opens and claims on carrierHTTP for the first byte)
+browser-dialers | client.go | 	if browser { | 	if false { | TestH1ClientInBrowserKeepsFetch
+# Each a share stuck, reordered or a CLOSE lost (core/anonshare/lossaudit_test.go)
+
+# The share simulation (core/anonshare/sim_test.go): each bug put back, its corpus row bug/<mutant> breaks the oracle.
+# On the owner the sender's quiet timer recovers resume-keeps-epoch, no-rewind, no-resume, ignore-resume and no-gap-resume
+# within quietWait, inside the sim's hang bound: their unit tests above catch them; done-on-sent is gone with END (xfer's OK);
+# reconnect-between-checks cannot be planted: the owner takes the count and the channel in one Reconnects call.
+# A party's network gone for good; the relay bounds a carrier's silence
+no-party-ping | client.go | 	go c.ping(m) | 	_ = c.ping | TestIdleCarrierKeptByPartyPings
+# Heard: every read that got bytes on a carrier says when the relay was last heard (a caller tells its own dead network by it)
+heard-unnoted | client.go | 		p.heard.Store(time.Now().UnixNano()) | 		_ = p.heard | TestIdleCarrierKeptByPartyPings
+# A record that arrived stale or twice is dropped unopened, never an integrity failure
+# (sim-gap-integrity retired: the simulation's reorders are opened within the pn bitmap now, so none reaches this line; gap-integrity keeps it caught)
+# The receiver's quiet timer asks a RESUME again and, hearing nothing for AckWait, fails; an idle peer reads and answers it
+# (sim-peer-silent-waits retired, ShareGone: the simulation's gone sender detaches its end at the relay, whose notice ends the receiver at PeerLeftAfter, before peerSilence; peer-silent-waits keeps the backstop caught, a notice that never came)
+# The oracle: a CLOSE lost only when cut and never rewritten; a party's starved downlink is outage (darkTime). Its rewrite check (a carrier came up: not lost) is what sim-close-not-rewritten needs.
+# A cancelled Send returns only after its kill ran
+send-no-kill-wait | client.go | 	if !stopped { // the kill started: it ends c before this Send returns, never the next Send's write | 	if false { // the kill started: it ends c before this Send returns, never the next Send's write | TestSendWaitsForItsContextsKill
+# the carrier ladder: WebSocket last, after an answer without the switch
+ws-never | client.go | 	if c != nil || !unswitched(err) { | 	if true { | TestStrippedUpgradeFallsToWebSocket
+update-final | client.go | 		errors.Is(err, errNoUpgrade) || errors.Is(err, ErrUpdate) | 		errors.Is(err, errNoUpgrade) | TestOldRelayStrippedFallsToWebSocket
+# PlusPass.tla no-cap / free-plus: a share's cut ignores its tier's cap, or a Plus share gets the free cap
+stripped-no-ws | client.go | 		errors.Is(err, errUpgradeStripped) || | 		false || | TestProxyStripsRequestUpgrade
+relay-silence-by-frame | serve.go | 	rd = upProgress{rd, alive} | 	_ = upProgress{rd, alive} | TestRelaySlowFrameIsNotSilence
+drain-waits-dead | client.go | 	case <-c.dead: // a Send's write broke it and that Send, holding the lock, waits for the reopen, which waits for this takeover: nothing left to drain | 	case <-make(chan struct{}): | TestDrainOfADeadCarrierReturns
+# the hop's resume (resume.go, spec/CarrierResume.tla mutants of the same names)
+no-resend | resume.go | 	from, fs := m.hout.resend() | 	from, fs := m.hout.resend(); from, fs = from+uint64(len(fs)), nil | TestCutKeepsRawFrames
+relay-no-resend | serve.go | 		from, fs := e.hop.down.resend() | 		from, fs := e.hop.down.resend(); from, fs = from+uint64(len(fs)), nil | TestCutKeepsRawFrames
+no-skip | resume.go | 	c.skip = have - v | 	c.skip = 0 | TestCutKeepsRawFrames
+relay-no-skip | serve.go | 				skip = have - v | 				skip = 0 | TestRelaySkipsResentFrames
+trim-on-write | serve.go | 			e.hop.down.add(f) // before its write: one cut short is resent | 			_ = f | TestCutKeepsRawFrames
+tcp-no-keep | serve.go | 			e.hop.down.add(f) // before its write: one cut short is resent | 			_ = f | TestTCPCarrierCutResumesExact
+count-at-read | client.go | 		case <-c.dead: // a write found it broken: f is lost with it (resumed: uncounted, the relay resends it) | 		case <-c.dead: m.took(c, len(f.Body)) | TestDeadCarrierFrameUncounted
+resumed-counted | client.go | 				if !c.resume { // a resumed carrier lost nothing (resume.go): the Conn must not rewind (its window again, kept as new frames each cut) | 				if true { | TestCutKeepsRawFrames
+# The peer's failure reads as a clean CLOSE, so a receiver keeps its partial
+# no takeover to a relay that does not drain; the cuts under a
+# Conn are resent by the hop; a stall fails a Send stuck on its write
+no-drain-takeover | quic.go | 	if !m.rdrain || m.spare != nil || m.closing.Load() || m.sctx.Err() != nil || m.sel && m.moved.Load() { // Select: one migration (OneMigration) | 	if m.spare != nil || m.closing.Load() || m.sctx.Err() != nil || m.sel && m.moved.Load() { | TestNoTakeoverWithoutDrain
+conn-no-resend | resume.go | 	from, fs := m.hout.resend() | 	from, fs := m.hout.resend(); from, fs = from+uint64(len(fs)), nil | TestCutUnderConn
+# a raw consumer's unresumed cut is loud (errHopGap), never a silent gap;
+# The hop resumes only where the relay drains (spec/CarrierResume.tla)
+ws-deadlines-held | ws.go | 	_ = c.Conn.SetDeadline(time.Now()) | 	_ = c.Conn | TestWSCloseFreesConn
+ws-deadlines-stopped | ws.go | 	_ = c.Conn.SetDeadline(time.Now()) | 	_ = c.Conn.SetDeadline(time.Time{}) | TestWSCloseFiresItsDeadlines
+# Stalled transfers over real carriers (the scaling check's gates 4 and 7)
+carrier-no-evict | rendezvous.go | 	if r.lim.Stalled <= 0 { | 	if true { | TestStalledCarrierCapEvictsOldest
+carrier-evict-newest | rendezvous.go | 	for _, b := range st { | 	for _, b := range append(st[len(st)-1:], st[:len(st)-1]...) { | TestStalledCarrierCapEvictsOldest
+carrier-no-stall-close | rendezvous.go | 			d = earliest(d, b.prog[i].Add(Abandon)) | 			_ = earliest(d, b.prog[i].Add(Abandon)) | TestStalledCarrierClosedAtAbandon
+open-keepalive | client.go | 			c.h1.Transport.(*http.Transport).DisableKeepAlives = true // h1Client's own clone | 			_ = c.h1 | TestOpenClaimKeepNoConnection
+starved-skips | starved_test.go | 			t.Fatalf("no conclusive attempt in %d: the run proves nothing (a starved gate needs every run conclusive)", starvedTries) | 			t.Skipf("no conclusive attempt in %d: the run proves nothing (a starved gate needs every run conclusive)", starvedTries) | TestConclusive
+starved-retries-loss | starved_test.go | 		if !errors.Is(err, errProvesNothing) { | 		if false { | TestConclusive
+# a refused move (pathswitch.Refuse) reset the client; the server's half on the relay waited out Detach (30 s)
+# The relay's notices
+notice-dup | wire.go | 	NoticeStripped   Notice = 12 // a carrier request without Upgrade: a proxy on the path dropped it | 	NoticeStripped   Notice = 14 // a carrier request without Upgrade: a proxy on the path dropped it | TestNoticeValuesUnique
+# Only a claim naming the share's open's placement (relay id, digits) spends its attempt (spec/CodeJoin.tla OnlyMatchingSpends, its mutant spend-on-mismatch)
+spend-on-mismatch | rendezvous.go | 		if b := r.byCh[channel]; b != nil && b.at == at { | 		if b := r.byCh[channel]; b != nil { | TestWrongSplitJoinLeavesShareClaimable
+open-drops-at | rendezvous.go | 	b := &box{kind: kind, dl: now.Add(Unclaimed), wake: make(chan struct{}), src: src, want: want, idx: -1, cap: capB, tier: tier, at: at, wire: w} | 	b := &box{kind: kind, dl: now.Add(Unclaimed), wake: make(chan struct{}), src: src, want: want, idx: -1, cap: capB, tier: tier, wire: w} | TestWrongSplitJoinLeavesShareClaimable
+claim-sends-no-at | client.go | 	return c.claim(ctx, KindShare, opClaim, Claim{Channel: channel, At: c.At}) // At: the split this claim assumed | 	return c.claim(ctx, KindShare, opClaim, Claim{Channel: channel}) // At: the split this claim assumed | TestWrongSplitJoinLeavesShareClaimable
+placement-unchecked | serve.go | 	} else if err != nil || in.Bytes < 0 || !in.At.valid() || kind != KindShare && in.At != (At{}) || in.W == nil || !in.W.valid() { | 	} else if err != nil || in.Bytes < 0 || kind != KindShare && in.At != (At{}) || in.W == nil || !in.W.valid() { | TestOpenPlacementRefused
+# The wire's version range (spec/WireVersion.tla mutants wire-*)
+wire-pick-max | cpace.go | 	v := min(a.Hi, b.Hi) | 	v := max(a.Hi, b.Hi) | TestWirePick
+wire-pick-low | cpace.go | 	if v < max(a.Lo, b.Lo) { | 	if v = max(a.Lo, b.Lo); v > min(a.Hi, b.Hi) { | TestWirePick
+wire-no-min | rendezvous.go | 	if w.Hi < r.MinWire { // WireVersion.tla Open | 	if false { | TestWireRelayMin
+wire-no-min | rendezvous.go | 	if w.Hi < r.MinWire { // WireVersion.tla Claim | 	if false { | TestWireRelayMin
+wire-no-relay-check | rendezvous.go | 	if err := wireMiss(w, b.wire, r.MinWire); err != nil { | 	if err := wireMiss(w, b.wire, r.MinWire); false && err != nil { | TestWireClaimerOlder
+wire-wrong-side | cpace.go | 	if c.Hi < max(minWire, o.Lo) { | 	if true || c.Hi < max(minWire, o.Lo) { | TestWireOpenerOlder
+wire-client-no-min | client.go | 	if c.Wire.orThis().Hi < c.MinWire { | 	if false { | TestWireRelayMin
+wire-opener-no-echo | session.go | 	if err := say(ctx, mb, Frame{FramePAKE, pakeMsgV(v, own, b.Y, adB)}); err != nil { | 	if err := mb.Send(ctx, Frame{FramePAKE, pakeMsgV(v+1, own, b.Y, adB)}); err != nil { | TestWireRangesAgree
+wire-free-at-once | rendezvous.go | 			r.closeUpdate(b, now) | 			r.free(b, "update", ErrUpdate) | TestWireOpenerOlder
+pass-not-here-drops | rendezvous.go | 		return k, ErrNotHere | 		return k, passErr(err) | TestPassNotHere
+# Spec/PlusPass.tla fail-open (the relay opens when the issuer does not answer) and the pass dropped on it
+pass-fail-open | rendezvous.go | 	case errors.Is(err, pluspass.ErrIssuerDown): | 	case errors.Is(err, pluspass.ErrIssuerDown) && false: | TestPassIssuerDown
+pass-down-drops | rendezvous.go | 		return Opened{}, ErrIssuerDown | 		return Opened{}, passErr(err) | TestPassIssuerDown
+# The free relay paused (nf1.anon.free_relay_paused, nf1.anon.month_free_relay_bytes) carries a free share's signalling only: refused at the open (direct never starts), relay data past SignalBytes and what SignalRate refilled, none refilled (a direct transfer of hours ends), a share that stands still but for its words ended after the hour, a share not marked signalling (the client sends its files on the relay)
+paused-refuses-open | rendezvous.go | 		o, err := r.open(kind, ip, 0, now, r.lim.Cap, "", at, w) | 		o, err := Opened{}, why | TestFreeRelayPaused
+paused-relays-past-bytes | rendezvous.go | 	if b.sigOnly == nil || b.signals.AllowN(now, n) { | 	if b.sigOnly == nil || b.signals.AllowN(now, n) || true { | TestMonthFreeLimitLyingClient
+paused-ends-direct | rendezvous.go | 	return b.movedN >= movedUnit || b.sigOnly != nil && b.movedN > 0 | 	return b.movedN >= movedUnit | TestFreeRelayPaused
+paused-leg-free | rendezvous.go | 	if !r.signalling(b, now, n) { | 	if false { | TestMonthFreeLimitLyingClient
+paused-unmarked | serve.go | 		out["signal"] = true // signalling only: the free relay is paused (ErrPaused) | 		out["signal"] = false | TestFreeRelayPaused
+# the pause flipped at run time (the fleet controller, nf1.anon.runtime_file) is not applied
+paused-flip-ignored | rendezvous.go | func (r *Rendezvous) SetFreeRelayPaused(p bool) { r.paused.Store(p) } | func (r *Rendezvous) SetFreeRelayPaused(p bool) {} | TestFreeRelayPaused
+# The code side of spec/RelayBudget.tla's mutants
+month-apply-first | month.go | 	for m.used+n > m.held { | 	for false && m.used+n > m.held { | TestMonthFailedWriteEndsTheShare
+month-restart-zero | month.go | 			m.month, m.used, m.held = mo, v, v | 			m.month, m.used, m.held = mo, 0, 0 | TestMonthRestartKeepsTheCount
+month-last-line | month.go | 		if mo > m.month || mo == m.month && v > m.held { | 		if i == len(lines)-1 && mo >= m.month { | TestMonthFileLines
+month-roll-back | month.go | 	if mo := monthOf(now); mo > m.month { | 	if mo := monthOf(now); mo != m.month { | TestMonthRestartKeepsTheCount
+month-no-budget | month.go | 	if m.Budget > 0 && m.used >= m.Budget { | 	if false { | TestMonthConcurrentOpensAtTheEdge
+month-not-counted | rendezvous.go | 	if n == 0 || r.Month == nil { | 	if true { | TestMonthConcurrentOpensAtTheEdge
+month-free-ignored | month.go | 	return m.Free > 0 && m.used >= m.Free | 	return false | TestMonthFreeLimit
+month-free-stops-all | month.go | 	if m.Budget > 0 && m.used >= m.Budget { | 	if m.used >= max(m.Budget, m.Free) { | TestMonthFreeLimit
+paused-no-refill | rendezvous.go | 			b.sigOnly, b.signals = why, rate.NewLimiter(SignalRate, SignalBytes) | 			b.sigOnly, b.signals = why, rate.NewLimiter(0, SignalBytes) | TestFreeRelayPaused
+month-free-undated | rendezvous.go | 			b.sigOnly, b.signals = why, rate.NewLimiter(SignalRate, SignalBytes) | 			b.sigOnly, b.signals = ErrPaused, rate.NewLimiter(SignalRate, SignalBytes) | TestMonthFreeLimitLyingClient
+month-stale-apply | month.go | 	if month == m.month { // else the month turned meanwhile: the line is the old one's | 	if true { | TestMonthTurnsDuringTheWrite
+month-refused-kept | rendezvous.go | 	if t.n > 0 { | 	if false { | TestMonthRefusedFrameNotCounted
+# No acks while the carrier to the relay is down said as the other side's silence
+# a pinned client sends nothing on a TLS connection before the relay proves its identity key on it (spec/RelayList.tla Dial)
+proof-skipped-tcp | client.go | 		if c.Pin != "" { // the relay proves its identity key on each connection first (proof.go) | 		if false { | TestPinnedRelayCarriers
+# nor on a QUIC carrier session
+proof-skipped-quic | quic.go | 	if cl.Pin != "" { // the relay proves its identity key on the session first (proof.go) | 	if false { | TestPinnedRelayCarriers
+# the relay's proof is for the connection the request came on (QUIC's own TLS state)
+proof-quic-state | quic.go | 			q.tlsOf.Store(s, &cs) | 			_ = cs | TestPinnedRelayCarriers
+# Spec/PlusPass.tla's holder lease on the relay (keep-serving: carrying past the lease; a refused renewal ignored; no renewal; no release of an open refused after the ok; another relay's hold read as a refused pass)
+pass-keep-serving | rendezvous.go | 	case b.pass != nil && now.After(b.lease): // PlusPass.tla Lapse | 	case false: | TestPassLeaseLapses
+pass-refused-renewal-kept | rendezvous.go | 	case !errors.Is(err, pluspass.ErrIssuerDown): | 	case false: | TestPassLeaseRefusedEnds
+pass-no-renew | rendezvous.go | 		r.startRenew(b, now) | 		_ = now | TestPassLeaseRenewsAndReleases
+pass-no-release | rendezvous.go | 		r.endPass(&box{v: v, pass: pass, share: share, gen: gen}) | 		_ = gen | TestPassReleasedWhenOpenFailsAfterOk
+pass-held-drops | rendezvous.go | 		return Opened{}, ErrHeld | 		return Opened{}, passErr(err) | TestPassIssuerDown
+pass-no-end | rendezvous.go | 		_ = b.v.End(context.Background(), pass, b.share, b.gen, carried, used) | 		_, _, _ = pass, carried, used | TestPassLeaseRenewsAndReleases
+# The bytes carried under a pass: a leg that carries past what is booked, a pass that carries past its bound, a second share of it beside the first, the receiver's word that it is used up taken for the sender's
+pass-carry-unbooked | rendezvous.go | 	for b.pass != nil && b.bytes+int64(n) > b.booked && b.booked < b.may && ctx.Err() == nil { | 	for false { | TestBookedBeforeCarried
+pass-no-bound | rendezvous.go | 	if b.pass != nil && b.bytes+int64(n) > b.may { // CarriedBound | 	if false { | TestPassNeverSaidFinished
+pass-uncounted | rendezvous.go | 	}(b.bytes, b.used) | 	}(0, b.used) | TestPassNeverSaidFinished
+pass-two-shares | rendezvous.go | 			r.free(t.b, "replaced", errReplaced) | 			return nil | TestPassOneShareARelay
+pass-receiver-ends | report.go | 	if ok && me == 0 && rep.Used { | 	if ok && rep.Used { | TestUsedEndsThePass
+# the relay's box budget charged by carrier (spec/QUICBudget.tla Charge)
+quic-leg-tcp-cost | budget.go | 	legCost      = 13 << 18 | 	legCost      = shareReserve | TestQUICPoolCharges
+quic-pool-takes-share-room | budget.go | 	return max(box-int64(max(l.Sessions, 0))*shareReserve, 0) | 	return box | TestQUICPoolCharges
+keep-unbudgeted | budget.go | 	case d > 0 && k.b.granted+d > k.b.max: | 	case false: | TestQUICKeepCharged
+tcp-keep-uncharged | budget.go | 	if q == nil || q.budget == nil { | 	if true { | TestTCPKeepCharged
+tcp-keep-floor-under-ack | budget.go | const tcpKeepFree = (hopAckEvery + 1) * sendFrame | const tcpKeepFree = 256 << 10 | TestKeepFloorCoversAckInterval
+share-tcp-base | budget.go | 	shareReserve = 3 << 19 | 	shareReserve = 512 << 10 | TestShareReserveCoversTCPKeep
+ack-by-frames-only | resume.go | 	if m.hin.Add(1)-m.hsent.Load() >= hopAckEvery || m.hbytes.Add(int64(n)) >= hopAckBytes { | 	if m.hin.Add(1)-m.hsent.Load() >= hopAckEvery { | TestReaderAcksByBytes
+ack-before-wait-lost | resume.go | 	if popped { | 	if popped && h.free != nil { | TestAckBeforeTheWaitIsSeen
+quic-admission-follows-window | budget.go | 	shareReserve = 3 << 19 | 	shareReserve = relayWindow | TestBoxBudgetFormula
+# (spec/AnonCarrier.tla Select): one migration a leg, never
+# back to TCP on purpose, loss judged over enough segments
+select-few-segs | select.go | 	if now.segs >= base.segs && now.retrans >= base.retrans && segs >= selectMinSegs && re*1000 >= segs*selectLoss { | 	if now.segs >= base.segs && now.retrans >= base.retrans && re*1000 >= segs*selectLoss { | TestPathBad
+# a claimed share lives on while it moves (AnonShare.tla QuietDue, CapDue)
+hard-life | rendezvous.go | 	b.dl = now.Add(claimedLife) | 	b.dl = now.Add(Claimed) | TestShareMovingOutlivesJoinLife
+no-quiet | rendezvous.go | 	return latest(b.claimed.Add(Claimed), b.moved.Add(claimedQuiet)) | 	return b.claimed.Add(claimedLife) | TestShareMovingOutlivesJoinLife
+refresh-always | rendezvous.go | 	return b.movedN >= movedUnit || b.sigOnly != nil && b.movedN > 0 | 	return true | TestShareSmallFramesNotProgress
+no-cap | rendezvous.go | 	b.dl = now.Add(claimedLife) | 	b.dl = now.Add(2 * claimedLife) | TestShareLifeCap
+# (spec/ShareGone.tla): the relay tells the other end's carriers detached/attached, the side ends at PeerLeftAfter
+peer-no-notice | rendezvous.go | 		if told != nil && b.live() { | 		if false { | TestPeerKilledEndsAtN
+peer-coalesce | rendezvous.go | 		det = false // the re-attach first; the detach at the next look | 		_ = det | TestPeerTellEveryChange
+peer-no-cancel | client.go | 	if !det || m.pause.any() { // a pause has its own bound (spec/SharePark.tla Notice) | 	if !det && false { | TestPeerReattachBeforeNGoesOn
+peer-never-attached | rendezvous.go | 	if b.claimed.IsZero() || b.attGen[p] == 0 || b.gone[p] { | 	if b.claimed.IsZero() || b.gone[p] { | TestPeerNotYetAttachedIsNotLeft
+open-oversize-accepted | serve.go | 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxOpenBody)).Decode(&in); errors.As(err, &tooLarge) { | 	if err := json.NewDecoder(r.Body).Decode(&in); errors.As(err, &tooLarge) { | TestOpenBodyCap
+open-unknown-critical-accepted | serve.go | 	tokens, err := carriage.Decode(in.Tokens, carriage.PlusPass) | 	tokens, err := carriage.Decode(in.Tokens, carriage.PlusPass, carriage.Critical|2) | TestOpenRefusesUnknownCriticalToken
+open-parses-pass | serve.go | 	if len(pass) > 0 && len(in.Share) != 16 { | 	if len(pass) > 0 && (len(in.Share) != 16 || len(pass) != 354) { | TestOpenCarriesTokenBytesOpaquely
+# versioned wire forms: a newer form or notice asks for an update
+link-letter-unchecked | code.go | 	if err == nil && u.Scheme == "https" && u.User == nil && strings.EqualFold(u.Host, LinkHost) && newerPath(u.Path) { | 	if false && err == nil && u.Scheme == "https" && u.User == nil && strings.EqualFold(u.Host, LinkHost) && newerPath(u.Path) { | TestShareFormVersion
+link-letter-host-case | code.go | 	if err == nil && u.Scheme == "https" && u.User == nil && strings.EqualFold(u.Host, LinkHost) && newerPath(u.Path) { | 	if err == nil && u.Scheme == "https" && u.User == nil && u.Host == LinkHost && newerPath(u.Path) { | TestShareFormVersion
+code-no-number-as-update | code.go | 		if _, ok := slices.BinarySearch(words, number); ok { | 		if false { | TestShareFormVersion
+code-letter-unchecked | code.go | 	if r, _ := utf8.DecodeRuneInString(s); unicode.IsLetter(r) { | 	if r, _ := utf8.DecodeRuneInString(s); false && unicode.IsLetter(r) { | TestShareFormVersion
+# only a well-formed newer code (a version letter, its digits, three code words) says update: junk says not a code
+code-junk-as-update | code.go | 		if newerCode(number, pw) { | 		if true { | TestShareFormVersion
+code-newer-as-junk | code.go | 		if newerCode(number, pw) { | 		if false { | TestShareFormVersion
+unknown-notice-closed | wire.go | 	if n > lastNotice { // a newer relay's refusal: not a plain close (F2) | 	if false && n > lastNotice { // a newer relay's refusal: not a plain close (F2) | TestNoticeUnknownIsUpdate
+# anonshare: the share port's UDP answers STUN beside the QUIC carriers (relaylist Relay.STUN; browser-direct STUN)
+anonshare-stun-not-served | quic.go | 	go stunserve.ServeNonQUIC(context.Background(), q.tr) // the share port's STUN (relaylist Relay.STUN), until Close | 	_ = stunserve.ServeNonQUIC // the share port's STUN (relaylist Relay.STUN), until Close | TestSharePortAnswersSTUN
+# One source's hold on the relay's sessions (waiting senders, live shares it opened; never a receiver), and the REPORTs one end sends
+no-held-cap | limits.go | 	if n := r.lim.held(); h.waiting >= n { | 	if n := r.lim.held(); false && h.waiting >= n { | TestHeldCap
+receiver-counted-in-cap | rendezvous.go | 		if err := r.startClaim(src, now); err != nil { // before b is looked at: a guess past the budget learns nothing | 		if err := errors.Join(r.holds(ip), r.startClaim(src, now)); err != nil { | TestFullNetworkStillReceives
+received-still-waits | rendezvous.go | 	r.received(b) | 	_ = r.received | TestHeldCap
+no-opened-cap | limits.go | 	if n := r.lim.opened(); h.opened >= n { | 	if n := r.lim.opened(); false && h.opened >= n { | TestHostileFourSourcesCannotHoldEverySession
+opened-cap-half | limits.go | 	openedShareOf = 3 | 	openedShareOf = 2 | TestHostileFourSourcesCannotHoldEverySession
+held-cap-not-released | rendezvous.go | 	r.unhold(b) | 	_ = r.unhold | TestHeldCap
+held-cap-not-shared | limits.go | 	return min(l.Held, max(l.Sessions/heldShareOf, heldFloor)) | 	return l.Held | TestHeldCapSmallRelay
+report-unbounded | rendezvous.go | 		f.Kind == FrameReport && b.reports[me] < maxReports || | 		f.Kind == FrameReport && b.reports[me] <= maxReports+1 || | TestReportBounds
+keep-no-pool-unbounded | budget.go | 		return int64(n) <= k.free | 		return int64(n) <= k.free || true | TestHostileUnackedKeepStaysInsideTheShareCharge
+# A chained carrier moves to the URL the entry relay's answer named, or to the
+# listed relay with no proof of its key; a call follows the relay's redirect.
+home-as-offered | client.go | 			h := &Client{HTTP: c.HTTP, Base: c.HomeBase, Pin: c.HomePin, Dial: c.Dial, Dialed: c.Dialed, Wire: c.Wire, MinWire: c.MinWire, At: c.At, Net: c.Net, tune: c.tune} | 			h := &Client{HTTP: c.HTTP, Base: p.URL, Pin: c.HomePin, Dial: c.Dial, Dialed: c.Dialed, Wire: c.Wire, MinWire: c.MinWire, At: c.At, Net: c.Net, tune: c.tune} | TestChainedCarrierMovesToTheListedRelay
+home-unproved | client.go | 			h := &Client{HTTP: c.HTTP, Base: c.HomeBase, Pin: c.HomePin, Dial: c.Dial, Dialed: c.Dialed, Wire: c.Wire, MinWire: c.MinWire, At: c.At, Net: c.Net, tune: c.tune} | 			h := &Client{HTTP: c.HTTP, Base: c.HomeBase, Dial: c.Dial, Dialed: c.Dialed, Wire: c.Wire, MinWire: c.MinWire, At: c.At, Net: c.Net, tune: c.tune} | TestChainedCarrierMovesToTheListedRelay
+share-follows-redirect | client.go | 		c.h1 = relaytrust.Client(c.h1) // after h1race, which compares it | 		_ = relaytrust.Client(c.h1) | TestRelayCannotRedirectTheClientToAnotherHost
+# The hop's two-way wait (spec/CarrierWindow.tla mutants of the same names): the relay ends one carrier for its party's ACK, the next carrier leads with it
+no-relief | resume.go | 	if tell != nil { | 	if false && tell != nil { | TestBothWaysBulkResumesAfterBothPause
+no-lead-ack | resume.go | 	if v := m.hin.Load(); err == nil && v > 0 { | 	if v := m.hin.Load(); false && err == nil && v > 0 { | TestResumedCarrierLeadsWithItsAck
+# an end's REPORT counts though the relay read its peer's CLOSE first
+report-lost-to-close | rendezvous.go | 		if f.Kind == FrameReport && b.gone[1-e.me] && len(f.Body) <= maxReport && b.reports[e.me] < maxReports { | 		if false && f.Kind == FrameReport && b.gone[1-e.me] && len(f.Body) <= maxReport && b.reports[e.me] < maxReports { | TestReportCountsAfterThePeersClose
+# anonshare: a phone that suspends the app says so (CLOSE "suspended"), not "cancelled"
+suspended-as-cancelled | session.go | 		return ErrPeerSuspended | 		return ErrCancelled | TestControlClose
+# One source's failed claims an hour (Limits.FailedClaims): a claim that pairs is free, every other is spent, and past it no code is looked up
+success-counted | limits.go | 	if failed && s.failed != nil { | 	if s.failed != nil { | TestReceivesAreFree
+refused-after-lookup | rendezvous.go | 		if err := r.startClaim(src, now); err != nil { // before b is looked at: a guess past the budget learns nothing | 		if err := r.startClaim(src, now); err != nil && b == nil { | TestFailedClaimsRefusedBeforeLookup
+burned-code-free | rendezvous.go | 	r.claimEnds(b, true) | 	r.claimEnds(b, false) | TestUnpairedClaimIsFailed
+claims-at-once | limits.go | 			if w := wait(b.failed, now, float64(b.claims+1)); w > 0 { | 			if w := wait(b.failed, now, 1); w > 0 { | TestUnpairedClaimIsFailed
+receiver-word-pairs | rendezvous.go | func (b *box) paired() bool     { return b.seen[0] >= 2 } // the sender's CONFIRM: it checked the receiver's words first (Sender.Exchange) | func (b *box) paired() bool     { return b.seen[1] >= 2 } | TestUnpairedClaimIsFailed
+wire-probe-free | rendezvous.go | 		src.settle(now, true)              // it told a live channel from a free one | 		src.settle(now, false) | TestWireMissIsFailed
+# The claim on the carrier's own request (spec/ClaimCarrier.tla; its mutants any-id, no-id, late-takes, says-used)
+claim-any-id | rendezvous.go | 	if b != nil && b.st == stClaimed && id != ([16]byte{}) && hmac.Equal(b.claimID[:], id[:]) { // before the budget: only the claim that paid knows the id | 	if b != nil && b.st == stClaimed && id != ([16]byte{}) && (true || hmac.Equal(b.claimID[:], id[:])) { | TestClaimIDOwnsTheEnd
+claim-no-id | rendezvous.go | 	if b != nil && b.st == stClaimed && id != ([16]byte{}) && hmac.Equal(b.claimID[:], id[:]) { // before the budget: only the claim that paid knows the id | 	if false && hmac.Equal(b.claimID[:], id[:]) { | TestClaimAnswerLost
+claim-late-takes | rendezvous.go | 		if b.seen[1] != 0 { | 		if false { | TestClaimIDOwnsTheEnd
+claim-no-retry | claim.go | 		case !broke: | 		case true || !broke: | TestClaimAnswerLost
+claim-says-used | claim.go | 			if n > 0 && sent.Load() && errors.Is(err, ErrUsedOrWrong) { // the end is gone, or was never this claim's | 			if false && sent.Load() && errors.Is(err, ErrUsedOrWrong) { // the end is gone, or was never this claim's | TestClaimLost
+# The old claim beside it, on one state and one budget (claim_old.go; the model's old-own-state): these go with claim_old.go
+old-claim-own-state | rendezvous.go | 	if b == nil || b.st != stOpen { | 	if b == nil || b.st != stOpen && (id != [16]byte{} || b.claimID == [16]byte{}) { | TestOldAndNewClaim
+new-claim-own-state | rendezvous.go | 	if b == nil || b.st != stOpen { | 	if b == nil || b.st != stOpen && (id == [16]byte{} || b.claimID != [16]byte{}) { | TestOldAndNewClaim
+old-claim-free | claim_old.go | 	e, _, err := rv.ClaimEnd(kind, c, ip) | 	e, _, err := rv.ClaimEnd(kind, c, ip.Next()) | TestOldClaimSharesTheBudget
+old-claim-with-id | claim_old.go | 	c.ID = nil // it never asks for an end again | 	_ = c.ID | TestOldClaimAnswers
+claim-any-carrier | serve.go | 		!ws && (!strings.EqualFold(r.Header.Get("Upgrade"), CarrierProto) || !headerHas(r.Header, "Connection", "upgrade")) { | 		false { | TestClaimNeedsACarrier
+# A share sender's agent link on the carriers' port (QUICConfig.Named; spec/SharePort.tla)
+named-served-as-carrier | quic.go | 		if _, ok := q.named.Load(peer); ok { | 		if _, ok := q.named.Load(peer); ok && false { | TestQUICCarriersNamed
+named-refusal-served | quic.go | 				name, err := f(q) | 				name, err := f(q); if err != nil { name, err = "refused", nil } | TestQUICCarriersNamed
+# a paused end (park.go; spec/SharePark.tla mutants)
+pause-abandoned | rendezvous.go | 	return b.known(i) && !b.parked(i) && b.att[i] == 0 && now.After(b.idle[i].Add(Abandon)) | 	return b.known(i) && b.att[i] == 0 && now.After(b.idle[i].Add(Abandon)) | TestSuspendedThreeMinutesResumes
+pause-abandoned | rendezvous.go | 		if b.parked(i) { // its bounds are the park's | 		if b.parked(i) && b.att[i] != 0 { // its bounds are the park's | TestSuspendedThreeMinutesResumes
+pause-unbounded | park.go | 	b.pause.until[me] = r.now().Add(ParkFor) | 	b.pause.until[me] = r.now().Add(24 * time.Hour) | TestPauseTenMinutes
+pause-no-own-bound | park_client.go | 	p.t = time.AfterFunc(d, func() { p.end(g) }) | 	p.t = time.AfterFunc(24*d, func() { p.end(g) }) | TestPauseEndsAloneAtTheOtherEnd
+pause-moves-deadline | park.go | 	b.pause.until[me] = r.now().Add(ParkFor) | 	b.pause.until[me], b.dl = r.now().Add(ParkFor), r.now().Add(24*time.Hour) | TestPauseDoesNotMoveTheDeadline
+early-moves-deadline | park.go | 	b.pause.until[me] = r.now().Add(ParkFor) | 	b.pause.until[me], b.dl = r.now().Add(ParkFor), r.now().Add(24*time.Hour) | TestPauseDoesNotMoveTheCodesLife
+pause-uncapped | park.go | 	if b.anyParked() || r.heldBy[b.from].parked < r.lim.parks() { | 	if true { | TestPausesPerSourceCapped
+pause-count-leaks | park.go | 	h.parked-- | 	_ = h.parked | TestPauseKeepsTheCarrier
+pause-end-untold | park.go | 			b.pause.keep[i] = b.pause.until[i] | 			b.pause.keep[i] = time.Time{} | TestCancelWhilePaused
+pause-written-to | park.go | 	return (!p.until[e.me].IsZero() || !p.keep[e.me].IsZero()) && p.on[e.me] != nil && p.on[e.me] == e.cur | 	return p == nil | TestPauseHoldsWhatItReads
+replaced-carrier-takes | rendezvous.go | 		hold := e.holds() || told != nil && told.on != e.cur | 		hold := e.holds() | TestReplacedCarrierTakesNothing
+pause-peer-left | client.go | 	if !det || m.pause.any() { // a pause has its own bound (spec/SharePark.tla Notice) | 	if !det { | TestSuspendedThreeMinutesResumes
+pause-words-lost | client.go | 				c.asks = true | 				m.set(c, nil) | TestPauseWithoutResume
+# a pause before the pairing (spec/SharePark.tla Open)
+early-pause-refused | park.go | 	return f.Kind == FrameBack || !b.parked(me) | 	return false | TestCodeStaysGoodWhilePaused
+early-pause-untold | park.go | 	if b.claimed.IsZero() || b.paired() || t.pause == b.pause.gen[p] || e.holds() { | 	if true { | TestCodeStaysGoodWhilePaused
+early-back-untold | park.go | 	if !b.parked(p) { // first on a carrier too: the one before may have died with it | 	if !b.parked(p) { return Frame{}, false | TestCodeStaysGoodWhilePaused
+early-handshake-runs | park.go | 	if b.claimed.IsZero() || b.confirmed() || b.anyParked() { | 	if b.claimed.IsZero() || b.confirmed() { | TestCodeStaysGoodWhilePaused
+early-handshake-from-claim | park.go | 	return latest(b.claimed, b.pause.back).Add(Handshake), true | 	return b.claimed.Add(Handshake), true | TestCodeStaysGoodWhilePaused
+early-claimer-alone | park.go | 		if b.pause.refused[me] = full || me == 1 && !b.parked(0); !b.pause.refused[me] { | 		if b.pause.refused[me] = full; !b.pause.refused[me] { | TestClaimerPausesOnlyForAPausedSender
+early-uncapped | park.go | 		full := !b.anyParked() && r.heldBy[b.from].parked >= r.lim.parks() | 		full := false | TestUnclaimedPausesCapped
+early-keeps-its-place | park.go | 	if old == nil { | 	if true { | TestUnclaimedPausesCapped
+early-claimed-dropped | park.go | 		if o.from == b.from && o.st == stOpen && o.parked(0) && (old == nil || o.pause.until[0].Before(old.pause.until[0])) { | 		if o.from == b.from && o != b && o.parked(0) && (old == nil || o.pause.until[0].Before(old.pause.until[0])) { | TestUnclaimedPausesCapped
+early-wait-runs | park_client.go | 	return start, p.mine || p.theirs | 	return start, false | TestCodeStaysGoodWhilePaused
+early-wait-from-claim | park_client.go | 	if last := latest(p.back, p.pback); !last.IsZero() { | 	if last := latest(p.back, p.pback); false && !last.IsZero() { | TestCodeStaysGoodWhilePaused
+early-told-again | park_client.go | 		p.heard += time.Since(p.run) | 		_ = p.heard | TestToldAgainBuysNoTime
+early-code-over-first | session.go | 		if ever { | 		if false && ever { | TestClaimedLateInThePause
+early-word-after-pairing | park_client.go | 	if p.paired || p.told || left <= 0 && !p.theirs { | 	if p.told || left <= 0 && !p.theirs { | TestCodeStaysGoodWhilePaused
+early-unsealed-after-pairing | park_client.go | 	if proved { | 	if false && proved { | TestCodeStaysGoodWhilePaused
+early-mark-unsent | cpace.go | 	return []byte{extPark, 0, 0} | 	return nil | TestCodeStaysGoodWhilePaused
+early-mark-assumed | cpace.go | 		if ad[0] == extPark { | 		if true { | TestPausedWithAnOlderSide
+# A WebSocket carrier resumes the hop where both sides know how (spec/AnonChain/ChainClaim.tla)
+ws-unresumed | ws.go | 	resume := e.r.Drain && headerHas(r.Header, "Sec-WebSocket-Protocol", WSProtoResume) | 	resume := false && e.r.Drain | TestWebSocketStartSurvivesACut
+ws-resumes-unread | ws.go | 	asked(ctx, p == WSProtoResume) | 	asked(ctx, resumeOn(ctx)) | TestWebSocketResumesWhereBothKnow
+ws-resumes-undrained | ws.go | 	resume := e.r.Drain && headerHas(r.Header, "Sec-WebSocket-Protocol", WSProtoResume) | 	resume := headerHas(r.Header, "Sec-WebSocket-Protocol", WSProtoResume) | TestWebSocketResumesWhereBothKnow
+# a device that changes its network (network.go; spec/CarrierNet.tla mutants of the same names)
+net-deaf | network.go | 	m.pause.cut() | 	_ = m.pause.cut | TestNetworkChangeDropsTheSpare
+net-spare-kept | network.go | 	if qs := m.takeSpare(); qs != nil { | 	if qs := (*quicStream)(nil); qs != nil { | TestNetworkChangeDropsTheSpare
+net-cut-always | network.go | 	stays := src.IsValid() && src == m.nsrc | 	stays := src != src | TestNetworkChangeDropsTheSpare
+# apps.go, the names of spec/AppPool.tla's
+apps-no-part | apps.go | 	case p.open >= l.appSessions(): | 	case false && p.open >= l.appSessions(): | TestAppsHoldAQuarter
+apps-never-given-back | rendezvous.go | 	if b.app { // AppPool.tla Free | 	if false && b.app { // AppPool.tla Free | TestAppsHoldAQuarter
+apps-check-after | apps.go | 	if total > 0 && p.used+n > total { | 	if total > 0 && p.used > total { | TestAppsDay
+apps-open-past-total | apps.go | 	case l.AppDayBytes > 0 && p.used >= l.AppDayBytes: | 	case false && p.used >= l.AppDayBytes: | TestAppsDay
+apps-stay-open | apps.go | 		p.used = total | 		_ = total | TestAppsDay
+apps-counts-plain | rendezvous.go | 	if b.app && !r.apps.take(r.lim.AppDayBytes, now, int64(n)) { // AppPool.tla Cut | 	if !r.apps.take(r.lim.AppDayBytes, now, int64(n)) { // AppPool.tla Cut | TestAppsDay
+apps-roll-back | apps.go | 	if d := now.Unix() / (24 * 60 * 60); d > p.day { | 	if d := now.Unix() / (24 * 60 * 60); d != p.day { | TestAppsDay
+apps-zero-is-none | apps.go | 	if total > 0 && p.used+n > total { | 	if p.used+n > total { | TestAppsNoTotal
+apps-unlabelled | serve.go | 	if in.App && kind == KindShare && len(pass) == 0 { // a pass pays for its own | 	if false && in.App && kind == KindShare && len(pass) == 0 { // a pass pays for its own | TestAppsOnTheWire
+apps-no-life | rendezvous.go | 		b.dl = now.Add(r.lim.appLife()) | 		b.dl = now.Add(noEnd) | TestAppsLife
+apps-quiet-ends | rendezvous.go | 	if b.claimed.IsZero() || b.anyParked() || b.app { // an app's: Limits.AppLife alone, in b.dl | 	if b.claimed.IsZero() || b.anyParked() { // an app's: Limits.AppLife alone, in b.dl | TestAppsLife
+apps-gone-is-expired | rendezvous.go | 	case b.st == stClaimed && !b.app && !b.anyParked() && now.After(b.quietAt()): // past the join life, no progress for claimedQuiet (AnonShare.tla QuietDue) | 	case b.st == stClaimed && !b.anyParked() && now.After(b.quietAt()): // past the join life, no progress for claimedQuiet (AnonShare.tla QuietDue) | TestAppsGone
+# an IPv6 site's networks together
+site-claims-not-counted | limits.go | 		s.site.claims++ | 		s.site.claims += 0 | TestSiteCannotBurnEveryCode
+site-failed-not-spent | limits.go | 	s.site.settle(now, failed) | 	s.site.settle(now, false) | TestSiteCannotBurnEveryCode
+site-not-held | limits.go | 	b.site, _ = siteKey(ip) | 	_, _ = siteKey(ip) | TestSiteCannotHoldEverySession
+# a size over a limit reads as the limit
+over-reads-as-limit | rendezvous.go | 	for n > limit && said(n) == said(limit) { | 	for said(n) == "" { | TestOver

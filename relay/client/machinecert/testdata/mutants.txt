@@ -1,0 +1,10 @@
+# Planted bugs of machinecert (scripts/go-mutants.sh client/machinecert/testdata/mutants.txt,
+# make test-go-mutants), in the format of client/orgid/testdata/mutants.txt.
+rotation-proof-signs-digest | machinecert.go | 	return crypto.SignMessage(cur, rand.Reader, csr, crypto.SHA256) | 	return cur.Sign(rand.Reader, csr, crypto.SHA256) | TestMessageOnlySignerEnrolsConnectsAndRotates
+# Store fsyncs the directory after the rename and returns its error.
+store-no-dir-fsync | files.go | 	return syncDir(dir) // the rename is durable before the caller acts on it | 	return nil | TestWriteSyncsTheDirectory
+# SaveKey is durable (crashfs: the new key survives a crash).
+savekey-no-fsync | machinecert.go | 		err = f.Sync() | 		err = nil | TestSaveKeySurvivesACrash
+savekey-no-dir-fsync | machinecert.go | 	return fsys.SyncDir(filepath.Dir(path)) // durable before the caller uses the key | 	return nil | TestSaveKeySurvivesACrash
+# An enrolment code follows the relay's redirect to a host the relay names.
+enrol-follows-redirect | machinecert.go | 	return relaytrust.Client(&hc) | 	return &hc | TestRelayCannotRedirectAnEnrolmentCodeToAHostItNames

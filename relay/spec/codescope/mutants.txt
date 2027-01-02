@@ -1,0 +1,33 @@
+# <mutant> <property> [cfg]: TLC with that Mutant must report <property>
+# violated (scripts/spec-codescope.sh mutants).
+name-from-request ScopeOnly
+groups-from-request ScopeOnly
+may-follows-person ScopeOnly
+act-follows-person ActsWithinCode
+remove-follows-person RemovesWithinCode CodeScopeOwn.cfg
+remove-by-certificate RemovesWithinCode CodeScopeOwn.cfg
+remove-any-person RemovesWithinCode CodeScopeOwn.cfg
+absent-is-all NamedOnly CodeScopeAdd.cfg
+absent-is-all ActsWithinCode CodeScopeAdd.cfg
+absent-is-all RemovesWithinCode CodeScopeAdd.cfg
+add-unchecked NoWideCode CodeScopeAdd.cfg
+make-unchecked NoWideCode
+no-attenuation NoEscalation
+check-at-make-only NoEscalation
+count-ignored UseBound
+uses-in-memory UseBound
+restore-keeps-codes UseBound
+void-in-memory UseBound
+no-expiry NoLateUse
+cancel-ignored NoUseAfterStop
+cancel-one-use NoUseAfterStop
+maker-gone-ignored NoUseAfterStop
+restore-keeps-codes NoUseAfterStop
+ended-makers-code NoUseAfterStop
+ended-maker-signs NoWideCode
+old-code-enrols NoOldUse CodeScopeOld.cfg
+old-code-gives-powers ScopeOnly CodeScopeOld.cfg
+old-code-gives-powers NamedOnly CodeScopeOld.cfg
+count-requests RetryIsFree
+code-unrecorded Listed
+leaf-without-entry Listed

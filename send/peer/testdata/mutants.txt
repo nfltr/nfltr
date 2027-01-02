@@ -1,0 +1,57 @@
+# Planted bugs of a peer session (MUTANTS_PKG=send/peer
+# scripts/orgpki-mutants.sh, make test-orgpki-mutants).
+# The offering side goes on with a joiner that did not prove the code.
+joiner-unproven | ../../relaycore/core/anonshare/session.go | 	if err != nil || !hmac.Equal(macR, confirmTag(mk, ya, adA)) { | 	if false && (err != nil || !hmac.Equal(macR, confirmTag(mk, ya, adA))) { | TestWrongCode
+# Meet lets in who has the address and another key (PeerMeet.tla no-proof).
+meet-unproven | meet.go | 	return err == nil && bytes.Equal(key, k.Guest) | 	return err == nil && bytes.Equal(key, key) | TestMeetStranger
+# The address takes direct sessions: a stranger learns where the host is.
+meet-direct | meet.go | 	ln, err := nfnet.Listen(lctx, cfg, "peer", nfnet.ListenOptions{Address: l, Direct: nfnet.DirectRelayed, Parked: true}) | 	ln, err := nfnet.Listen(lctx, cfg, "peer", nfnet.ListenOptions{Address: l, Direct: nfnet.DirectOn, Parked: true}) | TestMeetStranger
+# Each ask opens another session (PeerMeet.tla offer-each).
+meet-offer-each | meet.go | 			if s == nil { // else the same code again: its answer was lost, or another call of the guest's has it | 			if s == nil || code != "" { | TestMeetTwice
+# A session that ended is offered again (PeerMeet.tla dead-code).
+meet-dead-code | meet.go | 			s, up, done = nil, nil, nil | 			up, done = nil, nil | TestMeetLostAnswer
+# The address stays served after its Meet ended (PeerMeet.tla serves-on).
+meet-serves-on | meet.go | 	defer ln.Close() //nolint:errcheck // it resets what is left of the messages | 	defer func() { go func() { time.Sleep(time.Minute); _ = ln.Close() }() }() | TestMeetRemoved
+# A meeting's session is not counted as an app's (AppPool.tla meeting-free).
+meet-uncounted | peer.go | 	c := &anonshare.Client{Base: "https://" + o.relay(), App: true, At: anonshare.At{Relay: relaylist.Nines(digits), Digits: digits}} | 	c := &anonshare.Client{Base: "https://" + o.relay(), App: o.met == nil, At: anonshare.At{Relay: relaylist.Nines(digits), Digits: digits}} | TestMeet
+# The other side's word names an address at another relay.
+pair-elsewhere | meet.go | 	if got, err := Pairing(b).open(); err != nil || got.addr.Relay != s.o.relay() { // this side will go there | 	if got, err := Pairing(b).open(); err != nil || got.addr.Relay == "" { | TestForeignPairWord
+# Datagrams (datagram.go and relay/client/agent/session_datagrams.go).
+# A send through the relay says nothing.
+datagram-unsaid | ../../relay/client/agent/session_datagrams.go | 	if p, ok := cur.(datagramPath); ok && p.direct() { | 	if p, ok := cur.(datagramPath); ok { | TestDatagramsRelayed
+# A send waits for the connection.
+datagram-waits | ../../relay/client/agent/session_datagrams.go | 	s.once.Do(func() { go s.send() }) | 	if to := s.path(); to != nil { return to.SendDatagram(p) } | TestDatagramsStall
+# The queue has no bound worth the name.
+datagram-queue-grows | ../../relay/client/agent/session_datagrams.go | const datagramQueue = 32 | const datagramQueue = 32 << 10 | TestDatagramsStall
+# A flood leaves the stream next to nothing.
+datagram-starves | ../../relay/client/agent/session_datagrams.go | 	return t.writing.Load() == 0 || t.left.Add(-int64(n)) >= 0 | 	return t.writing.Load() >= 0 || t.left.Add(-int64(n)) >= 0 | TestDatagramFlood
+# A datagram goes twice.
+datagram-twice | ../../relay/client/agent/session_datagrams.go | 				_ = to.SendDatagram(p) // refused: lost, as on the way | 				_, _ = to.SendDatagram(p), to.SendDatagram(p) | TestDatagramOrder
+# An old stream's datagrams are taken.
+datagram-of-old-path | ../../relay/client/agent/direct_datagram.go | 	d.ready.Store(&cur) | 	d.ready.CompareAndSwap(nil, &cur) | TestDatagramsPathChange
+# The session's end, its budget's too, reads as a path's.
+datagram-end-unsaid | datagram.go | 	if err := s.Err(); err != nil { | 	if err := s.Err(); err != nil && len(p) == 0 { | TestDatagramBudget
+# A datagram over the limit is taken.
+datagram-oversize | datagram.go | 	if len(p) > MaxDatagram { | 	if len(p) > 2*MaxDatagram { | TestDatagramSize
+# The limit is more than the smallest path carries.
+datagram-limit-high | datagram.go | const MaxDatagram = 1100 | const MaxDatagram = 1300 | TestDatagramSize
+# The oldest are kept, the newest dropped.
+datagram-keeps-oldest | datagram.go | 	for p = bytes.Clone(p); ; { | 	for p = bytes.Clone(p); len(s.came) < cap(s.came); { | TestDatagramsKept
+# How long a session lasts (life.go, ../spec/PeerLife.tla). A direct one ends with its box (box-is-session).
+life-box-is-session | life.go | 	if s.ctx.Err() != nil || path == nil || !alive(path) && !errors.Is(err, anonshare.ErrExpired) { | 	if true || s.ctx.Err() != nil || path == nil || !alive(path) && !errors.Is(err, anonshare.ErrExpired) { | TestDirectPastTheHour
+# Nobody is told (no-warning).
+life-no-warning | life.go | 	s.ending <- time.Until(ends) | 	_ = ends | TestRelayedHour
+# A direct session is told of an end it has not.
+life-warns-direct | life.go | 	for lost := s.direct(); alive(lost); lost = s.direct() { | 	for lost := s.direct(); false && alive(lost); lost = s.direct() { | TestDirectPastTheHour
+# No pairing, and the app is not told so.
+life-no-pairing-silent | life.go | 		s.end(errNoPairing) | 		_ = errNoPairing | TestNoNewBox
+# The relay is full, and the two wait on (full-silent).
+life-full-silent | life.go | 		if err == nil || refusal(err) != "" { | 		if err == nil { | TestNoNewBox
+# A removal is not said (removal-waits).
+life-removal-waits | life.go | 	s.say(wordRemoved, true) | 	_ = s.say | TestRemove
+# The relay leaves its hour to the program (client-counts).
+life-client-counts | ../../relaycore/core/anonshare/rendezvous.go | 		b.dl = now.Add(r.lim.appLife()) | 		b.dl = now.Add(noEnd) | TestChangedProgramCannotOutstayTheRelay
+# The address of a session with a new box stays refused.
+life-not-bound-again | ../../relaycore/core/nf1anon/nf1anon.go | 	rv.OnUnbind, rv.OnBind = r.unbind, r.bind | 	rv.OnUnbind, rv.OnBind = r.unbind, nil | TestFallsBackPastTheHour
+# A data connection is kept for each stream that the relay cut.
+life-connections-kept | ../../relay/client/nfnet/nf1.go | 	go c.end() | 	_ = c.end | TestRelayWithoutTheHour

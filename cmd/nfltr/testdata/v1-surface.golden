@@ -1,0 +1,81 @@
+access
+access allow --outside --pass-on --wait
+access approve --vendor-name --wait --yes
+access approvers --enrol --lost --origin --remove-key --replaced --scope --wait --yes
+access deny --wait
+access grants --json
+access invite --approver --for --wait
+access key
+access list --json
+access log --json --machine --person --service --since --until
+access pass --code --for --more --name --org --until --wait
+access remove --wait --yes
+access request --for --group --org --qr --reason --wait
+access revoke --wait
+access take
+completion
+completion bash
+completion zsh
+cp --address --address-file --cert-sha256 --code --direct --exit-with-parent --link --once --open-timeout --org --plain --server --tls --tls-cert --tls-key --token-file
+daemon
+daemon install --c --system
+daemon status --system
+daemon uninstall --system
+exec-guard
+forward --address-file --allow-sources --cert-sha256 --direct --exit-with-parent --listen --log-format --max-datagram --open-timeout --org --plain --server --status --tls --tls-cert --tls-key --token-file --udp --udp-idle --udp-max-flows --udp-queue
+help
+http --acme-domain --agent --allow-path --basic-auth --dotfiles --duration --e2ee --e2ee-cert --e2ee-key --health-addr --host-header --http-addr --insecure-skip-verify --intercept --keepalive --labels --mode --no-share --record --record-file --replace --retries --retry-wait --route --server --share --share-auth --share-bearer --share-header --share-ip-allowlist --share-login --share-login-allow --share-preset --share-ttl --timeout --tls --tls-ca --tls-cert --tls-key --token-file --transport --verbose
+inbox --json
+inbox grants --json
+inbox link --address --days --max-transfer --relay-day --senders --space
+inbox off
+inbox on --dir --endpoint --for-phones --link-from --links --phone-days --store
+inbox pair --days --max-transfer --relay-day --senders --space
+inbox revoke
+inbox send
+join --code-file --invite-file --machine --replace-org --wait
+login --cert-sha256 --code-file --join --json --machine --no-browser --no-org --oidc-token --proxy-url --relay --replace --timeout
+logout
+machines
+machines add
+machines cancel
+machines codes
+machines joined
+machines list
+machines move
+machines rename
+machines revoke
+org
+org apply --prune --sign-in
+org audit-sink
+org diff --check
+org export
+org init --groups --json --key-label --recovery-out --root
+org issuer
+org move
+org partner --yes
+org recovery-key --keep --recovery-out --yes
+org rotate --key-label --recovery-key-file --root --yes
+org sso
+org status --json
+people
+people invite --admin --allow --client-id --group --out --sign-in
+people leave --yes
+people limit
+people list --json
+people remove
+people set
+perf --address-file --cert-sha256 --direct --json --open-timeout --org --parallel --plain --rate --relayed --server --size --time --tls --udp
+pipe --address-file --cert-sha256 --direct --exit-with-parent --open-timeout --org --plain --server --tls --tls-cert --tls-key --token-file --udp
+receive --relay --relay-only --to --yes
+send --qr --relay --relay-only
+serve --address --address-file --agent --authorized-keys --browser-direct --browser-stun --direct --e2ee --exec --exit-with-parent --forward --max-sessions --new-address --once --perf --publish --recv --relay-cap --replace --server --session-timeout --show-address --ssh --status --tls --tls-cert --tls-key --token-file --udp
+services --json --server --tls --watch
+ssh --address-file --cert-sha256 --direct --exit-with-parent --open-timeout --org --plain --server --tls --tls-cert --tls-key --token-file
+ssh add --address-file --org
+ssh ls
+ssh rm
+status --json --quiet --server --tls
+up --c --config --drain --exit-with-parent --http-addr --log-format --open-timeout --replace --server --token-file
+update
+version --json

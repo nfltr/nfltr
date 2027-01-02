@@ -1,0 +1,33 @@
+# <mutant> <property> [cfg]: TLC with that Mutant must report <property>
+# violated (scripts/spec-grant.sh mutants).
+issuer-grants ApprovedOnly
+agent-any-approver ApprovedOnly
+self-approve ApprovedOnly
+filed-key-approves ApprovedOnly
+invalid-key-approves ValidKeyOnly
+invalid-key-keeps ValidKeyOnly
+agent-any-principal GrantedOnly
+agent-any-service GrantedOnly
+agent-no-expiry-check ExpiryBound
+expiry-refuses-only ExpiryBound
+expiry-refuses-only SessionsEnd GrantLive.cfg
+agent-no-rev-check RevokeBound
+revoke-refuses-only RevokeBound
+stale-list-admits RevokeBound
+stale-list-keeps RevokeBound
+# A restore from a backup carried the published list's serials for one
+# machine certificate's life (24 h); a grant lasts up to 7 days.
+drop-revoked-after-machinelife RevokeBound GrantRestore.cfg
+# The serving machine before: a direct grant ran as long as its requester
+# and its approver had signed.
+agent-no-life-cap LifeBound GrantLife.cfg
+# IssuerBounds.tla: the issuer before (a status of any size, open requests
+# and logged refusals of a member without bound), then ways to do it wrong.
+status-uncut RulesArrive IssuerBounds.cfg
+open-unbounded OpenBound IssuerBounds.cfg
+refusal-unbounded LogBound IssuerLog.cfg
+refusal-by-name LogBound IssuerLog.cfg
+given-back-free DayBound IssuerBounds.cfg
+cut-revoked-first RevokedWhole IssuerBounds.cfg
+cut-says-whole RevokedWhole IssuerBounds.cfg
+cut-by-sender OthersShown IssuerBounds.cfg

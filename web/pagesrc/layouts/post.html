@@ -1,0 +1,28 @@
+{{template "head" .}}
+<body>
+<nfltr-header></nfltr-header>
+<div class="page-layout">
+  <main id="main" class="content post">
+    <div class="breadcrumb"><a href="https://nfltr.xyz/">NFLTR</a><span>›</span><a href="/blog/">Blog</a></div>
+    <article>
+    <h1 class="page-title">{{.Title}}</h1>
+    <p class="post-meta"><time datetime="{{.Date}}">{{longDate .Date}}</time></p>
+{{- with .SeriesNav}}
+    <nav class="series" aria-label="Series: {{.Name}}">
+      <p class="series-title">Series: {{.Name}}, part {{.Part}} of {{.Total}}</p>
+      <ol>
+{{- range .Items}}
+        {{if .Current}}<li aria-current="page">{{.Title}}</li>{{else}}<li><a href="/blog/{{.Slug}}">{{.Title}}</a></li>{{end}}
+{{- end}}
+      </ol>
+    </nav>
+{{- end}}
+
+{{.Body}}    </article>
+    <p><a class="back-home" href="/blog/">&larr; All posts</a></p>
+  </main>
+</div>
+<nfltr-footer></nfltr-footer>
+{{range .Scripts}}<script src="{{.}}"></script>
+{{end}}</body>
+</html>
