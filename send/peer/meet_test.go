@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/nfltr/nfltr/relay/client/agent/agenttest"
@@ -178,12 +179,12 @@ func TestMeet(t *testing.T) {
 	}
 }
 
-// When the hour is over both call Meet, and have another.
+// When the relay's hour is over both call Meet, and have another.
 func TestMeetAfterTheHour(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		l := newLab(t, anonshare.DefaultLimits, 0)
-		a, b := l.pair(t, false)
+		a, b := l.pair(t, true)
 		pa, pb := pairings(t, a, b)
 		for hour := range 3 {
 			<-a.Done()
@@ -192,7 +193,7 @@ func TestMeetAfterTheHour(t *testing.T) {
 				t.Fatalf("hour %d ended %v and %v", hour, a.Err(), b.Err())
 			}
 			began := time.Now()
-			a, b = both(t, meets(t.Context(), pa, l.options(false)), meets(t.Context(), pb, l.options(false)))
+			a, b = both(t, meets(t.Context(), pa, l.options(true)), meets(t.Context(), pb, l.options(true)))
 			t.Logf("met again after %v", time.Since(began))
 			go echo(b)
 			exchange(t, a, 1, 1000)
@@ -541,8 +542,15 @@ func TestForeignPairWord(t *testing.T) {
 				if name == "another relay" {
 					to.o.Relay = "other.test"
 				}
-				if err := from.box.SendWord(t.Context(), []byte(wordPair+word(elsewhere))); err != nil {
+				if err := from.ready(t.Context()); err != nil {
 					t.Fatal(err)
+				}
+				from.say(wordPair+word(elsewhere), true) // false when the word ended the session first
+				synctest.Wait()                          // it is read: the one that this side's own draws does not overtake it
+				select {
+				case <-to.pairs.got:
+					t.Error("it took the word")
+				default:
 				}
 				if p, err := to.Pairing(t.Context()); err == nil || p != nil {
 					t.Errorf("Pairing: %v, want an error", err)

@@ -189,6 +189,7 @@ relaycore/core/anonshare/client.go: func (c *Client) ClaimVia(ctx context.Contex
 relaycore/core/anonshare/client.go: func (m *HTTPMailbox) OpenerWire() Wire
 relaycore/core/anonshare/client.go: func (m *HTTPMailbox) QUIC() <-chan struct{}
 relaycore/core/anonshare/client.go: func (m *HTTPMailbox) NoQUIC() <-chan struct{}
+relaycore/core/anonshare/client.go: func (m *HTTPMailbox) Life() time.Duration
 relaycore/core/anonshare/client.go: func (m *HTTPMailbox) Signal() bool
 relaycore/core/anonshare/client.go: func (m *HTTPMailbox) Paused() error
 relaycore/core/anonshare/client.go: type HTTPMailbox struct { }
@@ -246,7 +247,7 @@ relaycore/core/anonshare/park_client.go: func (s *Session) Park(ctx context.Cont
 relaycore/core/anonshare/park_client.go: func (s *Session) Back(ctx context.Context) error
 relaycore/core/anonshare/park_client.go: const WordPark = "PARK"
 relaycore/core/anonshare/park_client.go: const WordBack = "BACK"
-relaycore/core/anonshare/rendezvous.go: type Limits struct { Cap int64 DayBytes int64 PerHour int Channels int Sources int Sessions int Held int Queued int64 Rate int64 FailedClaims int AppSessions int AppDayBytes int64 Stalled int }
+relaycore/core/anonshare/rendezvous.go: type Limits struct { Cap int64 DayBytes int64 PerHour int Channels int Sources int Sessions int Held int Queued int64 Rate int64 FailedClaims int AppSessions int AppDayBytes int64 AppLife time.Duration Stalled int }
 relaycore/core/anonshare/rendezvous.go: var DefaultLimits
 relaycore/core/anonshare/rendezvous.go: var ErrPass
 relaycore/core/anonshare/rendezvous.go: var ErrNotHere
@@ -269,12 +270,12 @@ relaycore/core/anonshare/rendezvous.go: const StallAfter = 5 * time.Second
 relaycore/core/anonshare/rendezvous.go: func Size(n int64) string
 relaycore/core/anonshare/rendezvous.go: func Over(n, limit int64) int64
 relaycore/core/anonshare/rendezvous.go: const RelayedFrom = 1 << 20
-relaycore/core/anonshare/rendezvous.go: type Rendezvous struct { QUICPort int Drain bool QUIC func() *QUICCarriers Passes *pluspass.Verifier Month *Month NF1Hosts []string OnUnbind func(rid [agentservices.RIDSize]byte) OnRelayed func(kind Kind, n int64, first, ended bool) OnReport func(Counted) MinWire int }
+relaycore/core/anonshare/rendezvous.go: type Rendezvous struct { QUICPort int Drain bool QUIC func() *QUICCarriers Passes *pluspass.Verifier Month *Month NF1Hosts []string OnUnbind func(rid [agentservices.RIDSize]byte) OnBind func(rid [agentservices.RIDSize]byte) OnRelayed func(kind Kind, n int64, first, ended bool) OnReport func(Counted) MinWire int }
 relaycore/core/anonshare/rendezvous.go: func NewRendezvous(lim Limits, now func() time.Time) *Rendezvous
 relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) SetFreeRelayPaused(p bool)
 relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) FreeRelayPausedNow() bool
 relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) Sources() int
-relaycore/core/anonshare/rendezvous.go: type Opened struct { SID [16]byte Channel int Expires time.Time Mailbox Mailbox Token string Signal bool Paused error }
+relaycore/core/anonshare/rendezvous.go: type Opened struct { SID [16]byte Channel int Expires time.Time Mailbox Mailbox Token string Signal bool Paused error Life int64 }
 relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) Open(kind Kind, ip netip.Addr, want int64) (Opened, error)
 relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) OpenPass(kind Kind, ip netip.Addr, want int64, pass []byte, share [16]byte, at At) (Opened, error)
 relaycore/core/anonshare/rendezvous.go: func (r *Rendezvous) OpenWire(ctx context.Context, kind Kind, ip netip.Addr, want int64, pass []byte, share [16]byte, at At, w Wire) (Opened, error)

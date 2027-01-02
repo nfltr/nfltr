@@ -363,6 +363,21 @@ func (c *Conn) Info() Info {
 	return i
 }
 
+// Datagrams is the session's datagrams beside its stream, which go on a direct
+// path only and are lost rather than late; nil: the session has none (it is
+// not framed for a direct path). One of its two ends' callers asks for it once,
+// an accepted Conn's after its first Read. A datagram service's flows are
+// DialDatagram's.
+func (c *Conn) Datagrams() *agent.SessionDatagrams {
+	if c.ds != nil {
+		return c.ds.SessionDatagrams()
+	}
+	if q, ok := c.s.(*agent.QueueConn); ok { // accepted
+		return q.SessionDatagrams()
+	}
+	return nil
+}
+
 // Event is one of a session's events, as nfltr cat pipe prints them: open,
 // path (a move: Path, and Err's Reason why when relayed), close (the byte
 // counts; Err the session's failure, nil for a clean end), error (a dial

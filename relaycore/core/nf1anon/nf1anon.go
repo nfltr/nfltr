@@ -141,7 +141,7 @@ func New(s Settings, hosts []string) *Registry {
 // their shares (W5) and takes rv's OnUnbind: when a box ends, its rid's
 // open legs end and new ones are refused. Call it before rv serves.
 func (r *Registry) BindShares(rv *anonshare.Rendezvous) {
-	rv.OnUnbind = r.unbind
+	rv.OnUnbind, rv.OnBind = r.unbind, r.bind
 	r.shares.Store(rv)
 }
 
@@ -163,6 +163,15 @@ func (r *Registry) unbind(rid [agentservices.RIDSize]byte) {
 	for l := range legs {
 		l.unbind()
 	}
+}
+
+// bind is OnBind (the rendezvous' lock held): rid's box ended and another
+// was opened for the same session, so its relayed opens pass again, budgeted
+// as the new box's (send/spec/PeerLife.tla Rebox).
+func (r *Registry) bind(rid [agentservices.RIDSize]byte) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.gone, AgentID(rid))
 }
 
 // boundLeg is the leg of a session to agentID when its rid is bound to a
@@ -645,6 +654,9 @@ func shareLimits(v *viper.Viper, box int64) anonshare.Limits {
 	}
 	l.Rate = v.GetInt64("nf1.anon.share_rate")
 	l.AppSessions, l.AppDayBytes = v.GetInt("nf1.anon.app_sessions"), v.GetInt64("nf1.anon.app_day_bytes")
+	if v.IsSet("nf1.anon.app_life") { // 0 is a choice
+		l.AppLife = v.GetDuration("nf1.anon.app_life")
+	}
 	stalled := v.GetInt("nf1.anon.share_stalled")
 	if stalled > 0 {
 		l.Stalled = stalled

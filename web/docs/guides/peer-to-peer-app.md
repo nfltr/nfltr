@@ -116,7 +116,7 @@ The other side writes `s.Open(ctx, "file")` once for each file: streams may shar
 
 ## Meet again without a code {#again}
 
-A code connects two apps once. To connect them again after a restart, or when the hour is over, each side stores a pairing while they are connected, and later both call `Meet`:
+A code connects two apps once. To connect them again after a restart, or when the relay's hour is over, each side stores a pairing while they are connected, and later both call `Meet`:
 
 ```go
 // keep stores what this side needs to meet the other again. Both sides call it
@@ -142,28 +142,89 @@ func again(ctx context.Context, file string) (*peer.Session, error) {
 }
 ```
 
-Both sides can call `Meet` in any order. The one that comes second is connected within about 15 seconds, and both get a new session with its own hour. If nobody comes before `ctx` ends, the error is `ErrAbsent`. The package stores nothing itself.
+Both sides can call `Meet` in any order. The one that comes second is connected within about 15 seconds, and both get a new session, with an hour of its own at the relay. If nobody comes before `ctx` ends, the error is `ErrAbsent`. The package stores nothing itself.
 
 - **A pairing is a secret.** Whoever copies the file can take this side's place and meet the other side. They cannot read earlier sessions with it.
-- **To remove the other side, delete the file** and end a `Meet` that waits with it. Either side can do that alone. The other side then waits for nobody and gets `ErrAbsent`. Close a session that is still open.
+- **To remove the other side, delete the file** and end a `Meet` that waits with it. Either side can do that alone. The other side then waits for nobody and gets `ErrAbsent`. End a session that is still open with `Session.Remove`: it is over at once on both sides, and the other app reads `ErrRemoved`.
 - Each side has a pairing of its own, so keep one file for each app you paired with. Use each in one `Meet` at a time.
+
+## How long a session lasts {#life}
+
+A direct session lasts until you close it; on nfltr.xyz a relayed one lasts an hour, and your app is told before it ends. No traffic is needed to keep a session open, and a side that is silent for two minutes is given up.
+
+`Session.Ending` tells your app 5 minutes before the relay ends a session, so that the two can [meet again](#again) first:
+
+```go
+// onward is the next session, before the relay ends this one. Both sides are
+// told at the same time, and both call it. A direct session has no such end, and
+// this waits until it is over.
+func onward(ctx context.Context, s *peer.Session, file string) (*peer.Session, error) {
+	select {
+	case <-s.Ending(): // 5 minutes are left
+		return again(ctx, file)
+	case <-s.Done():
+		return nil, s.Err()
+	}
+}
+```
+
+Streams do not move to the new session: open them again there. Nothing comes from `Ending` while the session is direct.
+
+A direct path can break after days. The session then goes on through the relay, with its streams, and the relay's hour counts from that moment. After the first hour this needs a pairing: one of the two sides must have called `Session.Pairing` while they were connected. Without one the session ends with `ErrPathLost`. If the relay has no place for it, both sides read `ErrFull` or `ErrBusy`.
+
+## Sound and positions: datagrams {#datagrams}
+
+On a stream, everything behind a lost packet waits until it was sent again. A call or a game would rather lose that one. `SendDatagram` sends up to 1,100 bytes that arrive at once or not at all, beside the session's streams:
+
+```go
+// call sends each 20 ms of sound as it comes and plays what arrives, until the
+// session ends.
+func call(ctx context.Context, s *peer.Session, mic <-chan []byte, play func([]byte)) error {
+	go func() {
+		for sound := range mic {
+			err := s.SendDatagram(sound)
+			if err != nil && !errors.Is(err, peer.ErrNoDatagrams) {
+				return // the session ended, or the sound is over peer.MaxDatagram
+			}
+		}
+	}()
+	for {
+		sound, err := s.ReceiveDatagram(ctx)
+		if err != nil {
+			return err
+		}
+		play(sound)
+	}
+}
+```
+
+- **Use them for** what is worth nothing late: sound, video frames in pieces, positions in a game, a cursor.
+- **Do not use them for** anything that must arrive: messages, files, a game's score. Those belong on a stream.
+- **They go on a direct path only.** Through the relay there are none, so with `RelayOnly` there never are. `SendDatagram` then returns `ErrNoDatagrams` and `Datagrams` reports false. The path can change at any time. A path that breaks is noticed within about four seconds, and what is sent until then is lost. An app that must work on every network sends on a stream while there are none.
+- **Some are lost, and they can come in another order.** None comes twice. When the path carried nothing for a moment, up to 64 that waited come late. Put a number or a time in each, and drop the old ones.
+- A datagram holds at most 1,100 bytes. A larger one is refused with `ErrDatagramSize`, never split.
+- Sending never waits. More than the path takes is dropped, the oldest first, and a stream that has bytes to send keeps about half the path. The newest 128 wait for `ReceiveDatagram`.
 
 ## What to handle {#errors}
 
 Every error is a value of the package that you can test with `errors.Is`, and its text says what to do next.
 
 - **`ErrCode`, `ErrGuess`:** a code is good for one attempt. After a wrong one, offer again and give out the new code.
-- **`ErrOver`:** a session lasts an hour from its offer, direct or relayed. Both sides get this error then, on every stream. [Meet again](#again), or offer a new code.
+- **`ErrOver`:** the relay's hour for a relayed session is over. Both sides get this error then, on every stream, 5 minutes after [`Ending`](#life) told them. [Meet again](#again), or offer a new code.
+- **`ErrPathLost`:** a direct session lost its path after more than an hour, and there is [no pairing](#life) to go on by. Offer a new code.
+- **`ErrRemoved`:** one of the two sides called `Session.Remove`. Delete the pairing.
+- **`ErrBudget`:** the relay carried all the bytes it carries for this session or this network today. Try again tomorrow, or run your own relay.
 - **`ErrPeerGone`:** the other program ended or a network was lost for [more than a minute](#outage). [Meet again](#again), or offer a new code.
 - **`ErrAbsent`:** the other side did not call `Meet` in time, or removed the pairing. Ask its person to open the app.
 - **`ErrFull`:** apps have used their part of the public relay. Run your own.
+- **`ErrNoDatagrams`:** the session goes on, but not on a direct path now. Send on a stream, or leave it out.
 - **`io.EOF` from `Accept`:** the other side closed the session.
 
-A code cannot be chosen. All streams of a session share one connection, so a lost packet delays them all. There are no datagrams.
+A code cannot be chosen. All streams of a session share one connection, so a lost packet delays them all: [datagrams](#datagrams) do not wait for it.
 
 ## When the network goes away {#outage}
 
-A session goes on after 40 seconds without a network, on a direct path and through the relay, whichever side lost it. Nothing written is lost, and the first bytes come within about 10 seconds of the network's return. If only the direct path breaks, the session goes on through the relay.
+A session goes on after 40 seconds without a network, on a direct path and through the relay, whichever side lost it. Nothing written is lost, and the first bytes come within about 10 seconds of the network's return. If only the direct path breaks, the session goes on [through the relay](#life).
 
 After more than a minute without a network the session can end, and the app is told within 2 minutes.
 
@@ -173,7 +234,7 @@ After such an outage or a kill, every stream, `Open` and `Accept` give `ErrPeerG
 
 ## Direct or through the relay {#paths}
 
-A session starts through the relay, so it works at once. When the two networks allow a direct path, the session moves to it by itself and the relay carries none of your data any more. `Session.Direct` says which one it is now. Where no direct path is found, the session stays on the relay for its hour.
+A session starts through the relay, so it works at once. When the two networks allow a direct path, the session moves to it by itself and the relay carries none of your data any more. `Session.Direct` says which one it is now. Where no direct path is found, the session stays on the relay, [for an hour](#life) on nfltr.xyz.
 
 ## Who sees what {#privacy}
 
@@ -191,7 +252,7 @@ These hold for what goes through the relay. Bytes on a direct path are not count
 | Limit | Value |
 |---|---|
 | A code nobody uses | 10 minutes |
-| A session, from its offer | 1 hour |
+| A relayed session, from its join | 1 hour |
 | Relayed bytes of one session | 5 GB |
 | Relayed bytes of one network a day | 10 GB |
 | Offers from one network an hour | 30 |
@@ -218,10 +279,11 @@ Give the relay a certificate that your users' machines already trust, and name t
 | Setting | What it sets |
 |---|---|
 | `NF1_ANON_APP_SESSIONS` | sessions of apps at once (at most `NF1_ANON_SHARE_SESSIONS`, all sessions without an account) |
+| `NF1_ANON_APP_LIFE` | how long a relayed session lasts (`1h`, `24h`); `0` is no limit |
 | `NF1_ANON_APP_DAY_BYTES` | bytes a day for all apps together; `0` is no limit |
 | `NF1_ANON_SHARE_BYTES` | bytes of one session |
 | `NF1_ANON_SHARE_DAY_BYTES` | bytes a day for one network |
 | `NF1_ANON_SHARE_PER_HOUR` | offers an hour from one network |
 | `NF1_ANON_SOURCE_MAX` | offers and offered sessions of one network at once |
 
-The hour of a session is not a setting. For an address that stays, sign in once on the machine that serves it, on nfltr.xyz or on your own relay, and [give out its address](/docs/guides/address-for-a-friend).
+For an address that stays, sign in once on the machine that serves it, on nfltr.xyz or on your own relay, and [give out its address](/docs/guides/address-for-a-friend).

@@ -119,12 +119,16 @@ go run . <code>       # on the other machine: joins
 | `s.Accept(ctx)` | waits for the other side's next stream |
 | `st.Read`, `st.Write`, `st.CloseWrite` | a stream is a `net.Conn` that can also end its writing alone |
 | `s.Direct()` | whether the bytes go directly now, or through the relay |
+| `s.Ending()` | tells how long is left, 5 minutes before the relay ends a relayed session |
+| `s.Remove()` | ends the session at once on both sides: the other one is removed |
 | `s.Done()`, `s.Err()` | when the session ended, and why |
 | `peer.Options{Relay, RelayOnly, Logger}` | a relay of your own; never show the other side this machine's address |
 
-The session is end-to-end encrypted and survives a change of network. It lasts
-an hour; then the two [meet again](web/docs/guides/peer-to-peer-app.md#again)
-with no code, if each stored its pairing. [The guide](web/docs/guides/peer-to-peer-app.md)
+The session is end-to-end encrypted and survives a change of network.
+A direct session lasts until you close it; on nfltr.xyz a relayed one lasts an
+hour, and your app is told before it ends. Then the two
+[meet again](web/docs/guides/peer-to-peer-app.md#again) with no code, if each
+stored its pairing. [The guide](web/docs/guides/peer-to-peer-app.md)
 has every error, the limits and an example with several kinds of stream.
 
 ## Build

@@ -205,55 +205,6 @@ func TestClose(t *testing.T) {
 	}
 }
 
-// A session ends an hour after its Offer on both sides, a read that waits
-// with it, quiet or moving, direct or relayed, joined late or not.
-func TestOver(t *testing.T) {
-	t.Parallel()
-	for _, c := range []struct {
-		relayOnly, moving bool
-		late              time.Duration
-	}{{true, false, 0}, {true, true, 9 * time.Minute}, {false, false, 9 * time.Minute}, {false, true, 0}} {
-		t.Run(fmt.Sprintf("%+v", c), func(t *testing.T) {
-			t.Parallel()
-			inBubble(t, func(t *testing.T) {
-				l := newLab(t, anonshare.DefaultLimits, 0)
-				start := time.Now()
-				code, a, err := Offer(t.Context(), l.options(c.relayOnly))
-				if err != nil {
-					t.Fatal(err)
-				}
-				pause(c.late)
-				b, err := Join(t.Context(), code, l.options(c.relayOnly))
-				if err != nil {
-					t.Fatal(err)
-				}
-				go echo(b)
-				lasted := make(chan time.Duration, 1)
-				go func() { <-a.Done(); <-b.Done(); lasted <- time.Since(start) }()
-				st, err := a.Open(t.Context(), "")
-				if err != nil {
-					t.Fatal(err)
-				}
-				for buf := make([]byte, 64<<10); c.moving && err == nil; pause(20 * time.Second) {
-					if _, err = st.Write(buf); err == nil {
-						_, err = io.ReadFull(st, buf)
-					}
-				}
-				if !c.moving {
-					_, err = st.Read(make([]byte, 1))
-				}
-				d := <-lasted
-				if !errors.Is(err, ErrOver) || !errors.Is(a.Err(), ErrOver) || !errors.Is(b.Err(), ErrOver) {
-					t.Errorf("the stream ended %v, the sides %v and %v; want ErrOver", err, a.Err(), b.Err())
-				}
-				if d < life || d > life+5*time.Second {
-					t.Errorf("ended after %v", d)
-				}
-			})
-		})
-	}
-}
-
 // A wrong code spends the offer's one attempt: both sides are told, and the
 // right code no longer works.
 func TestWrongCode(t *testing.T) {

@@ -209,6 +209,8 @@ type QueueConn struct {
 	// path, shared by both ends: the path of the direct session the pair
 	// is joined to (setDirect); none: the session has the relay's only
 	path *atomic.Pointer[func() string]
+	// dg, shared by both ends: that session's datagrams
+	dg *atomic.Pointer[sessionDatagrams]
 	// leg, shared by both ends: the agent link's connection the session is
 	// on, for a share's session on a TCP one (setLeg); none: any other
 	leg *atomic.Pointer[sessionLeg]
@@ -305,10 +307,10 @@ const queueCutWait = 250 * time.Millisecond
 func newQueuePipe() (user, agentEnd *QueueConn) {
 	a, b := newPipeDir(), newPipeDir()
 	cut, path, cs := new(atomic.Pointer[func()]), new(atomic.Pointer[func() string]), newCloseSync()
-	leg := new(atomic.Pointer[sessionLeg])
+	leg, dg := new(atomic.Pointer[sessionLeg]), new(atomic.Pointer[sessionDatagrams])
 	cs.decide(false) // a bare pipe: nothing reports
-	user = &QueueConn{leg: leg, r: a, w: b, rd: makePipeDeadline(), wd: makePipeDeadline(), done: make(chan struct{}), cut: cut, path: path, cs: cs}
-	agentEnd = &QueueConn{leg: leg, r: b, w: a, rd: makePipeDeadline(), wd: makePipeDeadline(), done: make(chan struct{}), cut: cut, path: path, cs: cs, agentSide: true}
+	user = &QueueConn{leg: leg, dg: dg, r: a, w: b, rd: makePipeDeadline(), wd: makePipeDeadline(), done: make(chan struct{}), cut: cut, path: path, cs: cs}
+	agentEnd = &QueueConn{leg: leg, dg: dg, r: b, w: a, rd: makePipeDeadline(), wd: makePipeDeadline(), done: make(chan struct{}), cut: cut, path: path, cs: cs, agentSide: true}
 	return user, agentEnd
 }
 
@@ -331,6 +333,16 @@ func (c *QueueConn) Path() string {
 		return (*p)()
 	}
 	return PathRelayed
+}
+
+// SessionDatagrams is the datagrams of the direct session the pair is joined
+// to, once a byte of it was read; nil: the session has the relay's path only.
+func (c *QueueConn) SessionDatagrams() *SessionDatagrams {
+	d := c.dg.Load()
+	if d == nil {
+		return nil
+	}
+	return datagramsOf(d, false)
 }
 
 func (c *QueueConn) Read(b []byte) (int, error) {

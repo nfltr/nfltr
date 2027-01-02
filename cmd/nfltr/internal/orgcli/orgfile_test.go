@@ -506,9 +506,20 @@ func TestOrgFileAfterADashboardMoveAndRevoke(t *testing.T) {
 	api := h.movable("api-1", "web")
 	var sm orgpki.StatusMember
 	waitFor(t, "the status names api-1", func() (ok bool) { sm, ok = relay.member(t, "api-1"); return ok })
+	self, err := readSelf(bob.env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the relay's member log names api-1", func() bool { // published after the status
+		l, err := orgenrol.ReadLog(t.Context(), relay, self.pins.OrgID, self.pins.Root.PublicKey, 0)
+		if err != nil || l == nil {
+			return false
+		}
+		_, in := loggedAs(l.State(), "api-1")
+		return slices.Equal(in, []string{"web"})
+	})
 	before := h.ok("export")
-	behind := &behindRelay{approveRelay: relay, box: orgpki.MemberLogMailbox(strings.Fields(strings.SplitAfter(before, "organisation: ")[1])[0])}
-	var err error
+	behind := &behindRelay{approveRelay: relay, box: orgpki.MemberLogMailbox(self.pins.OrgID)}
 	if behind.old, _, err = relay.Pull(t.Context(), behind.box, 0, 0, 0); err != nil || len(behind.old) == 0 {
 		t.Fatalf("the member log before the move: %d messages, %v", len(behind.old), err)
 	}

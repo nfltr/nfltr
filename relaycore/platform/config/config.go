@@ -398,6 +398,7 @@ func registerFlags(fs *flag.FlagSet) {
 	// The part of the share mailbox that apps have without an account
 	// (core/anonshare apps.go, spec/AppPool.tla).
 	_ = fs.Int("nf1.anon.app_sessions", 0, "of nf1.anon.share_sessions, how many the apps built on the SDK (send/peer) hold at once without an account, every source together; past it an app is told that the relay is full for apps, and every other share is untouched. 0: a quarter. On a relay of your own, for your app alone: the same as nf1.anon.share_sessions")
+	_ = fs.Duration("nf1.anon.app_life", time.Hour, "how long this relay carries one session of such an app, from the moment the other side joined it; then it ends, and the app is told before. A session on a direct path goes on without the relay. 0: no limit")
 	_ = fs.Int64("nf1.anon.app_day_bytes", 0, "bytes those apps relay a UTC day, all together; the box whose bytes do not fit ends, and an app is told that the relay is full for apps until the next day. Counted in memory: a restart begins the day again. 0: no total")
 	// Plus passes (core/pluspass, spec/PlusPass.tla): a share opened with
 	// one gets its tier's cap and no day budget. Unset plus_keys: the
@@ -590,6 +591,8 @@ func CheckNF1() error {
 		return fmt.Errorf("nf1.anon.share_rate must not be negative (0: no cap)")
 	case viper.GetInt("nf1.anon.app_sessions") < 0, viper.GetInt64("nf1.anon.app_day_bytes") < 0:
 		return fmt.Errorf("nf1.anon.app_sessions (0: a quarter of nf1.anon.share_sessions) and nf1.anon.app_day_bytes (0: no total) must not be negative")
+	case viper.GetDuration("nf1.anon.app_life") < 0:
+		return fmt.Errorf("nf1.anon.app_life (0: no limit) must not be negative")
 	case viper.GetDuration("nf1.anon.lifetime") <= 0, viper.GetInt64("nf1.anon.leg_bytes") <= 0, viper.GetDuration("nf1.anon.leg_time") <= 0,
 		viper.GetInt("nf1.anon.bucket_bytes") <= 0, viper.GetFloat64("nf1.anon.bucket_rate") < 0,
 		viper.GetInt("nf1.anon.max") <= 0, viper.GetInt("nf1.anon.source_max") <= 0, viper.GetFloat64("nf1.anon.source_rate") <= 0, viper.GetInt("nf1.anon.source_burst") <= 0:

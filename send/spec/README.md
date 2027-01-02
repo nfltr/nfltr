@@ -829,6 +829,56 @@ guests, run by hand, 187,810.
 
 The same failures in the code are `send/peer/testdata/mutants.txt`'s.
 
+### PeerLife.tla
+
+`PeerLife.tla` models how long a session of `send/peer` lasts. The relay holds a
+box for it for `Life` ticks from the claim (`Over`) and carries it only with the
+box (`Carry`). A session on a direct path (`Direct`) goes on when the box ends
+or the relay restarts (`Restart`). When that path dies with no box
+(`DirectDies`), the two open another through their pairing (`Rebox`), end by
+name because the apps' part is full (`Full`, `Others`), or end because there is
+no pairing (`NoPairing`). The app is told `Warn` ticks before a relayed session
+ends (`Tell`). A side closes or removes the other (`Leaves`, `Hears`), dies
+(`Dies`), or is given up after `Idle` ticks (`Gone`). How the two find each
+other is `PeerMeet.tla`'s, the apps' part relay-core's `AppPool.tla`'s, the
+streams over a change of path link's `DirectPath.tla`'s. 2,944 states;
+`PeerLifeChanged.cfg` (a changed program that ignores the relay's word) 2,900
+and `PeerLifeNoPairing.cfg` 1,688.
+
+| invariant / property | meaning |
+|---|---|
+| `RelayWithinLife` | the relay carries nothing without a box, nor past its life, whatever the program does |
+| `DirectNeverOver` | the relay's time ends no session that has a direct path |
+| `ToldBefore` | a session that the relay's time ended was told of it |
+| `RemovedIsOver` | no box opens for a side that was removed |
+| `RemovalHeard` | a removal is heard where there is a path, not waited out |
+| `SaidFull` | a full relay is said, not waited out |
+| `EndsBoth` | when one side ends, the other does |
+| `NoStall` | a session with no path gets one or ends |
+
+| witness (violated) | shows |
+|---|---|
+| `WitnessPastTheHour` | a direct session goes on without a box |
+| `WitnessNewBox` | one that lost its path later goes on in a second box |
+| `WitnessOver`, `WitnessFull`, `WitnessNoPairing`, `WitnessGone` | each way a session ends |
+| `WitnessRemovedDirect` | a removal ends a direct session that has no box |
+
+| mutant | the failure it plants | caught by |
+|---|---|---|
+| `client-counts` | the relay leaves its hour to the program | `RelayWithinLife` |
+| `free-leg` | the relay carries a session that has no box | `RelayWithinLife` |
+| `box-is-session` | a direct session ends with its box | `DirectNeverOver` |
+| `no-warning` | nobody is told | `ToldBefore` |
+| `removal-waits` | the removed side goes on | `RemovalHeard` |
+| `box-after-removal` | a removed side gets a box | `RemovedIsOver` |
+| `full-silent` | the two wait at a full relay | `SaidFull` |
+| `no-idle` | a silent side is waited for without end | `EndsBoth` |
+
+Assumed, not modelled: both hosts' clocks run at about the same rate (the relay
+counts the hour, each side its warning from the relay's word), and a dead path is
+noticed (QUIC's idle timeout, the streams' keepalive). The same failures in the
+code are `send/peer/testdata/mutants.txt`'s.
+
 ### PhoneBuffer.tla
 
 `PhoneBuffer.tla` models a person's own computers that keep files for their
@@ -980,6 +1030,9 @@ faults of the code are `cmd/nfltr/internal/inboxd/testdata/mutants.txt`.
 | `OwnInbox.tla` `Direct`, `Late`, `Claim`, `Reopen`, `Forget`, `Again`, `Send` | nfltr `cmd/nfltr/internal/anoncli/inboxway.go` (`find`, `share`, `known`, `letGo`), `inbox.go` |
 | `PeerMeet.tla` `HostMeets`, `Ask`, `Up`, `HostForgets` | `peer/meet.go` (`host`, `proved`, `answer`) |
 | `PeerMeet.tla` `GuestMeets`, `Claim`, `Again` | `peer/meet.go` (`guest`, `ask`); `peer/peer.go` (`Offer`, `Join`) |
+| `PeerLife.tla` `Over`, `Carry` | relay-core `core/anonshare/apps.go` (`appLife`), `rendezvous.go` (`claim`, `timeout`, `Rendezvous.OnBind`) |
+| `PeerLife.tla` `Tell`, `Direct`, `DirectDies`, `Rebox`, `Full`, `NoPairing` | `peer/life.go` (`warn`, `outlives`, `unboxed`, `offerBox`, `joinBox`) |
+| `PeerLife.tla` `Leaves`, `Hears`, `Gone` | `peer/life.go` (`Remove`, `say`, `hear`), `peer/peer.go` (`Close`, `lost`) |
 | `SwitchStatus.tla` `Open`, `Register`, `Remove` | nfltr `cmd/nfltr/internal/anoncli/stripes.go` `open` (`opening`: pending before the OPEN goes out), `add`, `idleSession.Close` (removed after Stripe.Close) |
 | `SwitchStatus.tla` `Attach` | nfltr `internal/paths/direct.go` (the direct server: `stripes.wait`, `Stripe.Attach`, `pathswitch.Refuse`); link `pathswitch/conn.go` `Attach` (the resend) |
 | `SwitchStatus.tla` `Move`, `Read`, `Ack`, `End` | nfltr `internal/paths/direct.go` (the sender's moves), `stripes.go` `serve`; link `pathswitch/conn.go` `Move`, `Close` |

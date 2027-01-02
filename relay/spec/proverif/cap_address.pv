@@ -114,6 +114,12 @@
    21-24; mutant:
      dgram-tag-unbound         the agent hands a datagram to a session on any
                                direct connection it accepted, bound or not
+   The agent's own datagrams to the client ride it the same way (a session of
+   send/peer, whose two sides both send). QUIC seals each direction under a
+   key of its own (RFC 9001 5.1), its nonce the packet number, used once: the
+   direction is the label here. Queries 29-31; mutant:
+     dgram-one-direction       both directions sealed alike: one sent back to
+                               its sender is taken
    The kind: the hints are a flag list, modelled as the pair
    (direct, kind): "d1" or none, "u1" (a datagram service) or none (a
    stream service). A1 serves datagrams, A2 streams. A client dials with
@@ -175,7 +181,9 @@ const kindS, kindU: bitstring.                (* hints without "u1": a stream se
 const labC, labS, labQ, ep1: bitstring.       (* the direct token's roles, the QUIC exporter's label, the attach epoch *)
 free dirData: bitstring [private].            (* what A1's client sends on a direct connection it took *)
 free dgData: bitstring [private].             (* a datagram A1's client sends on it *)
-const labD: bitstring.                        (* a datagram frame's label *)
+const labD: bitstring.                        (* a datagram frame's label, from the client *)
+const labE: bitstring.                        (* ... from the agent *)
+free dgBack, dgBack2: bitstring [private].    (* a datagram A1's agent sends its client, and A2's agent its own *)
 free rid1, rid2: bitstring.                   (* rendezvous ids: the relay learns them *)
 
 free skS: skey [private].                     (* the server's TLS key, A1's and A2's *)
@@ -215,6 +223,8 @@ event ClientDirect(bitstring, bitstring, pkey).         (* session key, QUIC exp
 event AgentDirect(bitstring, bitstring, bitstring).     (* rid of the acceptor, session key, QUIC exporter: bound *)
 event ClientDgram(bitstring, bitstring).                (* session key, datagram: sent on its direct connection *)
 event AgentDgram(bitstring, bitstring, bitstring).      (* rid, session key, datagram: handed to the session's flow *)
+event AgentDgramOut(bitstring, bitstring).              (* session key, datagram: the agent sent it on the session's direct connection *)
+event ClientDgramIn(bitstring, bitstring).              (* session key, datagram: handed to the client's session *)
 event ClientKind(bitstring, bitstring).                 (* rid, the dial's kind: the answer taken for it *)
 event RegOwn(bitstring, pkey).                          (* R took the server's own declaration of rid under key *)
 event Hijacked(bitstring, pkey).                        (* R took a declaration of rid from anyone else *)
@@ -256,11 +266,15 @@ let DirectClient(k: bitstring, rpk: pkey) =
   (* a datagram of the session on that connection: a QUIC DATAGRAM frame
      under the connection's keys, its tag naming the attach (BIND:dgram.tag) *)
   event ClientDgram(k, dgData);
-  out(c, senc((labD, dgData), kd)).
+  out(c, senc((labD, dgData), kd));
+  in(c, z: bitstring);
+  let (=labE, m: bitstring) = sdec(z, kd) in (* NOT:dgram-one-direction *)
+  let (=labD, m: bitstring) = sdec(z, kd) in (* ONLY:dgram-one-direction *)
+  event ClientDgramIn(k, m).
 
 (* rid's agent: a direct connection under its key, bound to its admitted
    session k only on that session's client token. *)
-let DirectAgent(rid: bitstring, k: bitstring) =
+let DirectAgent(rid: bitstring, k: bitstring, back: bitstring) =
   new dn: bitstring;
   out(c, (pk(skS), dn));
   in(c, ekd: bitstring);
@@ -271,6 +285,10 @@ let DirectAgent(rid: bitstring, k: bitstring) =
   let (=labC, =tok(k, qx, labC)) = sdec(x, kd) in (* NOT:nf1-agent-no-token *)
   event AgentDirect(rid, k, qx);
   out(c, senc((labS, tok(k, qx, labS)), kd)); (* NOT:dgram-tag-unbound *)
+  (* the agent's own: on the connection it bound, to this session's client *)
+  event AgentDgramOut(k, back);
+  out(c, senc((labE, back), kd)); (* NOT:dgram-one-direction *)
+  out(c, senc((labD, back), kd)); (* ONLY:dgram-one-direction *)
   (* a datagram is handed to session k only on a connection bound to k *)
   in(c, y: bitstring); let (=labD, m: bitstring) = sdec(y, kd) in event AgentDgram(rid, k, m). (* NOT:dgram-tag-unbound *)
   out(c, senc((labS, tok(k, qx, labS)), kd))). (* ONLY:dgram-tag-unbound *)
@@ -283,7 +301,7 @@ let Register(R: bitstring, rid: bitstring, hints: bitstring) =
 (* rid's acceptor on the server: a session the relay routed to rid, its
    address's secret sec; other is the secret of the key's other address
    (server-any-secret). *)
-let Acceptor(rid: bitstring, sec: bitstring, other: bitstring, resp: bitstring) =
+let Acceptor(rid: bitstring, sec: bitstring, other: bitstring, resp: bitstring, back: bitstring) =
   in(c, (=rid, e2ee: bool));
   if e2ee = true then                                   (* a plain open to an address is refused *)
   new ns: bitstring;
@@ -294,7 +312,7 @@ let Acceptor(rid: bitstring, sec: bitstring, other: bitstring, resp: bitstring) 
   let (=c2s, p: bitstring) = sdec(ep, k) in
   if accepts(p, sec, other, k, ns) then (* NOT:server-no-secret-check *)
   event Admitted(rid, k);
-  ( DirectAgent(rid, k) | (
+  ( DirectAgent(rid, k, back) | (
   in(c, e: bitstring);
   let (=c2s, =appData, m: bitstring) = sdec(e, k) in
   event ServiceGot(rid, k, m);
@@ -437,6 +455,18 @@ query r: bitstring, x: pkey; event(Hijacked(r, x)).
 (* 28. witness: R takes the server's own declaration *)
 (* expect false *)
 query r: bitstring, x: pkey; event(RegOwn(r, x)).
+(* 29. a datagram A1's agent sends on a session's direct connection reaches
+   only that session's client *)
+(* expect true *)
+query attacker(dgBack).
+(* 30. a client's session is handed a datagram only if the agent sent it on
+   that session: none of another session's, none of its own sent back
+   (mutant dgram-one-direction, which fails 22 too) *)
+(* expect true *)
+query k: bitstring, m: bitstring; event(ClientDgramIn(k, m)) ==> event(AgentDgramOut(k, m)).
+(* 31. witness: a client's session is handed one *)
+(* expect false *)
+query k: bitstring, m: bitstring; event(ClientDgramIn(k, m)).
 
 process
   let s1 = secOf(sec1) in
@@ -444,7 +474,7 @@ process
   event ServerKey(pk(skS));
   out(c, pk(skS));
   ( Register(relayR, rid1, (hintD, kindU)) | Register(relayR, rid2, (hintD, kindS)) |
-    (!Acceptor(rid1, s1, sec2, svcData1)) | (!Acceptor(rid2, sec2, s1, svcData2)) |
+    (!Acceptor(rid1, s1, sec2, svcData1, dgBack)) | (!Acceptor(rid2, sec2, s1, svcData2, dgBack2)) |
     (!Client(rid1, pin1, s1, kindU)) | (!Client(rid1, pin1, s1, kindS)) |
     (let n1 = nonceOf(s1) in
      let r1 = ridOf(n1, pk(skS)) in

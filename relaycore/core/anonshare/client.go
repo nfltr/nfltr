@@ -125,6 +125,7 @@ func (c *Client) OpenPass(ctx context.Context, kind Kind, bytes int64, pass []by
 		Signal  bool      `json:"signal"`
 		Month   bool      `json:"month"`
 		Park    bool      `json:"park"`
+		Life    int64     `json:"life"`
 	}
 	if err := c.wireOK(); err != nil {
 		return Opened{}, err
@@ -154,6 +155,7 @@ func (c *Client) OpenPass(ctx context.Context, kind Kind, bytes int64, pass []by
 	}
 	mb := c.mailbox(kind, out.Token, out.QUIC, out.Drain)
 	mb.alt, mb.signal, mb.parks = altPaths(out.Alt), pausedOf(out.Signal, out.Month), out.Park
+	mb.life = time.Duration(out.Life) * time.Second
 	o := Opened{Channel: out.Channel, Expires: out.Expires, Mailbox: mb, Signal: out.Signal}
 	copy(o.SID[:], out.SID)
 	return o, nil
@@ -361,6 +363,10 @@ type tcpHold struct {
 	conn  atomic.Pointer[net.Conn]
 	raced bool
 }
+
+// Life is how long the relay lets this box of an app live from its claim, as
+// it said at the open or the claim; 0: it has no end of its own.
+func (m *HTTPMailbox) Life() time.Duration { return m.life }
 
 // Signal is whether the relay carries this share's signalling only (the
 // free relay paused): the files go direct, else the share ends with
@@ -715,9 +721,10 @@ type HTTPMailbox struct {
 	pdet bool // what c said last
 	left atomic.Bool
 
-	parks bool      // the relay's word: it holds a share whose end is paused
-	pause parkState // this side's pause and the other's (park_client.go)
-	words wordKeep  // the sealed words sent, for a carrier without the hop's resume
+	parks bool          // the relay's word: it holds a share whose end is paused
+	life  time.Duration // the relay's word: how long an app's box lives from its claim (Life)
+	pause parkState     // this side's pause and the other's (park_client.go)
+	words wordKeep      // the sealed words sent, for a carrier without the hop's resume
 
 	gmu sync.Mutex
 	gen uint64        // carriers that broke

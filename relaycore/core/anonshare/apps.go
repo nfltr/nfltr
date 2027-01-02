@@ -46,6 +46,28 @@ func (l Limits) appSessions() int {
 	return max(l.Sessions/appShareOf, 1)
 }
 
+// noEnd is the life of a box that has no end of its own.
+const noEnd = 100 * 365 * 24 * time.Hour
+
+// appLife is how long an app's box lives from its claim
+// (send/spec/PeerLife.tla Life), whether it moves or not: the relay ends it
+// then, and its relayed legs with it, whatever the app's program does.
+func (l Limits) appLife() time.Duration {
+	if l.AppLife > 0 {
+		return l.AppLife
+	}
+	return noEnd
+}
+
+// lifeOf is b's life as its open's and its claim's answer say it, in seconds:
+// an app's, and 0 for one with no end of its own and for any other share.
+func (r *Rendezvous) lifeOf(b *box) int64 {
+	if !b.app {
+		return 0
+	}
+	return int64(r.lim.AppLife / time.Second)
+}
+
 // appPool is what the apps' boxes hold and relayed (Rendezvous.mu). The day
 // is in memory, as each source's is: a restart begins it again.
 type appPool struct {
@@ -127,7 +149,9 @@ func (r *Rendezvous) OpenApp(ip netip.Addr, want int64, at At, w Wire) (Opened, 
 	}
 	o, err := r.openFree(KindShare, ip, want, now, at, w)
 	if err == nil {
-		r.bySID[o.SID].app = true
+		b := r.bySID[o.SID]
+		b.app = true
+		o.Life = r.lifeOf(b)
 		r.apps.open++
 	}
 	return o, err

@@ -181,7 +181,7 @@ func (f *Relay) Restart() {
 	f.mu.Lock()
 	old := f.RV
 	f.RV = anonshare.NewRendezvous(f.lim, f.now)
-	f.RV.QUICPort, f.RV.Drain, f.RV.QUIC, f.RV.Passes, f.RV.NF1Hosts, f.RV.OnUnbind, f.RV.OnRelayed, f.RV.OnReport = old.QUICPort, old.Drain, old.QUIC, old.Passes, old.NF1Hosts, old.OnUnbind, old.OnRelayed, old.OnReport
+	f.RV.QUICPort, f.RV.Drain, f.RV.QUIC, f.RV.Passes, f.RV.NF1Hosts, f.RV.OnUnbind, f.RV.OnBind, f.RV.OnRelayed, f.RV.OnReport = old.QUICPort, old.Drain, old.QUIC, old.Passes, old.NF1Hosts, old.OnUnbind, old.OnBind, old.OnRelayed, old.OnReport
 	f.gen++
 	f.mu.Unlock()
 	f.dropAll()

@@ -29,11 +29,12 @@ var settings sync.Once
 
 // simLab is one relay, its boxes and its nf1 side, on a simulated network.
 type simLab struct {
-	n   *memnettest.Net
-	box *anonrelaytest.Relay
-	nf1 *relaycoretest.Relay
-	mid *anonrelaytest.Lossy // on every connection to the relay
-	udp atomic.Int64         // datagrams between the sides: a side that has the other's address sends some
+	n    *memnettest.Net
+	box  *anonrelaytest.Relay
+	nf1  *relaycoretest.Relay
+	mid  *anonrelaytest.Lossy // on every connection to the relay
+	life time.Duration        // how long its relay carries a session
+	udp  atomic.Int64         // datagrams between the sides: a side that has the other's address sends some
 }
 
 func newLab(t *testing.T, lim anonshare.Limits, loss float64) *simLab {
@@ -49,8 +50,9 @@ func newLabOn(t *testing.T, lim anonshare.Limits, loss float64, quic bool) *simL
 		viper.Set("nf1.hosts", []string{relayName})
 		viper.Set("nf1.anon.enabled", true)
 		viper.Set("nf1.parked.enabled", true)
+		viper.Set("nf1.source_max", 4) // of 16: a session that keeps connections it has left runs out soon
 	})
-	l := &simLab{n: memnettest.NewNet(1), mid: anonrelaytest.NewLossy(1, loss, 10*time.Millisecond)}
+	l := &simLab{life: lim.AppLife, n: memnettest.NewNet(1), mid: anonrelaytest.NewLossy(1, loss, 10*time.Millisecond)}
 	router := anonrelaytest.NewLossRouter(1, loss, 10*time.Millisecond)
 	router.SetDrop(func(qsimnet.Packet) bool { l.udp.Add(1); return false })
 	l.n.Router, l.n.RelayQUIC = router, quic

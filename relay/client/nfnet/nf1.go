@@ -414,6 +414,15 @@ func (c muxConn) Close() error {
 	return err
 }
 
+// Reset ends it as Close does: the relay cut a re-attached stream with the
+// other side's registration, and a session that outlives many of those kept
+// each one's data connection, until nf1.source_max refused the next.
+func (c muxConn) Reset() error {
+	err := c.Session.Reset()
+	go c.end()
+	return err
+}
+
 // nf1EarlyControl opens the control session of the address's first direct
 // path beside the session being dialled to it (agent.StartNF1Early), over a
 // data connection of its own (Extra: it never takes the session's place at

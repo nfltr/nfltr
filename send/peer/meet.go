@@ -74,11 +74,12 @@ const wordPair = "pair "
 // pairs is a session's exchange of the two words.
 type pairs struct {
 	once  sync.Once
+	mu    sync.Mutex // takePair's
 	mine  pairing
 	err   error
-	gave  chan struct{} // closed: the relay took this side's word
+	gave  chan struct{} // closed: this side's word went
 	got   chan struct{} // closed: the other side's came (kept)
-	heard bool          // watch's, once it runs: it came
+	heard bool          // it came
 	kept  Pairing
 }
 
@@ -137,11 +138,8 @@ func (s *Session) givePair() {
 			_, _ = rand.Read(m.Key)
 			word = string(ed25519.NewKeyFromSeed(m.Key).Public().(ed25519.PublicKey))
 		}
-		s.mu.Lock()
-		box := s.box
-		s.mu.Unlock()
 		go func() {
-			if box.SendWord(s.ctx, []byte(wordPair+word)) == nil {
+			if s.ready(s.ctx) == nil && s.say(wordPair+word, false) {
 				close(s.pairs.gave)
 			}
 		}()
@@ -151,10 +149,13 @@ func (s *Session) givePair() {
 // takePair takes the other side's word w, and gives this side's for it: the
 // other asked. false: w is no such word.
 func (s *Session) takePair(w []byte) bool {
+	s.pairs.mu.Lock()
+	defer s.pairs.mu.Unlock()
 	said, ok := strings.CutPrefix(string(w), wordPair)
 	if !ok || s.pairs.heard {
 		return false
 	}
+	s.pairs.heard = true // the first decides
 	s.givePair()
 	if s.pairs.err != nil {
 		return false
@@ -175,7 +176,7 @@ func (s *Session) takePair(w []byte) bool {
 	if got, err := Pairing(b).open(); err != nil || got.addr.Relay != s.o.relay() { // this side will go there
 		return false
 	}
-	s.pairs.heard, s.pairs.kept = true, b
+	s.pairs.kept = b
 	close(s.pairs.got)
 	return true
 }
@@ -183,7 +184,8 @@ func (s *Session) takePair(w []byte) bool {
 // Meet connects this side with the one it paired with, with no code: p is what
 // Session.Pairing gave it. Both sides call Meet, at any time and in any order,
 // after a restart or once a session ended, and each gets a new Session like
-// that of Offer and Join: it has an hour of its own and the same limits.
+// that of Offer and Join: it has a time of its own at the relay and the same
+// limits.
 //
 // It waits for the other side until ctx ends: then the error is ErrAbsent, or
 // ErrRelay when the relay could not be reached. Give ctx a deadline, or cancel
@@ -241,6 +243,22 @@ func refusal(err error) string {
 	return ""
 }
 
+// offer and join are Offer and Join, or for a session that is up its next box
+// alone.
+func (o Options) offer(ctx context.Context) (string, *Session, error) {
+	if o.boxFor != nil {
+		return o.offerBox(ctx)
+	}
+	return Offer(ctx, o)
+}
+
+func (o Options) join(ctx context.Context, code string) (*Session, error) {
+	if o.boxFor != nil {
+		return o.joinBox(ctx, code)
+	}
+	return Join(ctx, code, o)
+}
+
 // host waits at k's address for the guest, and opens the session it joins.
 func (o Options) host(ctx context.Context, k pairing) (*Session, error) {
 	l, err := nf1.NewListener(k.addr, ed25519.NewKeyFromSeed(k.Key))
@@ -295,7 +313,7 @@ func (o Options) host(ctx context.Context, k pairing) (*Session, error) {
 		select {
 		case c := <-asks:
 			if s == nil { // else the same code again: its answer was lost, or another call of the guest's has it
-				if code, s, err = Offer(ctx, o); err != nil {
+				if code, s, err = o.offer(ctx); err != nil {
 					if w := refusal(err); w != "" {
 						answer(c, sayNo+w)
 						return nil, err
@@ -360,7 +378,7 @@ func (o Options) guest(ctx context.Context, k pairing) (*Session, error) {
 		if err == nil {
 			wait = time.Second // it is there
 			var s *Session
-			if s, err = Join(ctx, code, o); err == nil {
+			if s, err = o.join(ctx, code); err == nil {
 				return s, nil
 			}
 		}

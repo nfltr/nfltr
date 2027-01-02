@@ -594,7 +594,7 @@ func (d *directServer) acceptDirect(peer string, _ []byte, s peerlink.Session) {
 	d.mu.Lock()
 	qk := d.quic[peer]
 	d.mu.Unlock()
-	ps := pathStream{Conn: s, end: &streamEnd{}, first: new(firstWrite)}
+	ps := pathStream{Conn: s, end: &streamEnd{}, first: new(firstWrite), turns: newTurns()}
 	o, err := readOpen(ps)
 	if err != nil || qk == nil {
 		_ = s.Reset()

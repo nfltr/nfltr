@@ -803,6 +803,9 @@ func ServeOpen(w http.ResponseWriter, r *http.Request, rv *Rendezvous, kind Kind
 	if kind == KindShare {
 		out["park"] = true // this relay holds a share whose end is paused (park.go)
 	}
+	if o.Life > 0 {
+		out["life"] = o.Life // an app's box ends so many seconds after its claim
+	}
 	if rv.QUICPort > 0 {
 		out["quic"] = rv.QUICPort
 	}

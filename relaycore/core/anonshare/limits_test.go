@@ -32,7 +32,7 @@ func wantRefusal(t *testing.T, what string, err error, want ...string) {
 // TestDefaultLimits are the design's numbers ("Limits").
 func TestDefaultLimits(t *testing.T) {
 	t.Parallel()
-	want := Limits{Cap: 5_000_000_000, DayBytes: 10_000_000_000, PerHour: 30, FailedClaims: 30, Channels: 999, Sources: 100_000, Sessions: 400, Held: 60, Queued: 512 << 20, Stalled: 100}
+	want := Limits{Cap: 5_000_000_000, DayBytes: 10_000_000_000, PerHour: 30, FailedClaims: 30, Channels: 999, Sources: 100_000, Sessions: 400, Held: 60, Queued: 512 << 20, AppLife: time.Hour, Stalled: 100}
 	if DefaultLimits != want {
 		t.Fatalf("DefaultLimits = %+v, want %+v", DefaultLimits, want)
 	}

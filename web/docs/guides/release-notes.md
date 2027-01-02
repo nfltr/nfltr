@@ -10,6 +10,14 @@ lead: "What changed in each release, newest first. A behaviour change that can s
 
 <!-- nfltr-doccheck: skip-file historical -->
 
+## v2.1.170 {#v2-1-170}
+
+### Improvements {#v2-1-170-improvements}
+
+- **Apps built on `send/peer` can carry calls and games.** `Session.SendDatagram` sends up to 1,100 bytes that arrive at once or not at all, so a lost packet delays nothing after it. They go on a direct path only: through the relay the call returns `ErrNoDatagrams`, and your app uses a stream there ([guide](/docs/guides/peer-to-peer-app#datagrams)).
+- **A direct session of two apps has no hour any more.** It lasts until one side closes it. Through nfltr.xyz's relay a session still lasts an hour, now counted by the relay, and `Session.Ending` tells your app 5 minutes before. On your own relay `NF1_ANON_APP_LIFE` sets that time, `0` for no limit ([guide](/docs/guides/peer-to-peer-app#life)).
+- **Removing the other side ends an open session at once.** `Session.Remove` does it, and both apps read `ErrRemoved`.
+
 ## v2.1.169 {#v2-1-169}
 
 ### Improvements {#v2-1-169-improvements}

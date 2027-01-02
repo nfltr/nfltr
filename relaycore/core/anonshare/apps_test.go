@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"testing"
@@ -230,4 +231,80 @@ func (b beforeApps) RoundTrip(r *http.Request) (*http.Response, error) {
 		r.Body, r.ContentLength = io.NopCloser(bytes.NewReader(body)), int64(len(body))
 	}
 	return b.next.RoundTrip(r)
+}
+
+// An app's box ends at its life from the claim, which the open's and the
+// claim's answer say, whether it moves or not. With no life it does not end,
+// quiet or not.
+func TestAppsLife(t *testing.T) {
+	t.Parallel()
+	for _, life := range []time.Duration{time.Hour, 3 * time.Hour, 0} {
+		for _, moves := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%v/moves=%v", life, moves), func(t *testing.T) {
+				t.Parallel()
+				synctest.Test(t, func(t *testing.T) {
+					lim := testLimits
+					lim.AppLife, lim.Cap, lim.DayBytes = life, 1<<40, 1<<40
+					clk := newClock()
+					r := NewRendezvous(lim, clk.now)
+					o := openApp(t, r, 0)
+					clk.add(30 * time.Second)
+					rv, _, err := r.ClaimChannel(o.Channel, At{}, ipB)
+					if err != nil {
+						t.Fatal(err)
+					}
+					confirm(t, o.Mailbox, rv)
+					s := o.Mailbox.(*RelayEnd)
+					defer s.Attach()()
+					defer rv.Attach()()
+					if sec := int64(life / time.Second); o.Life != sec || rv.claimAnswer().Life != sec {
+						t.Errorf("the open says %d s and the claim %d, want %d", o.Life, rv.claimAnswer().Life, sec)
+					}
+					const step = 50 * time.Second
+					for el := step; life == 0 && el < 30*time.Hour || el < life; el += step {
+						clk.add(step)
+						if moves {
+							if err := s.Send(t.Context(), rec()); err != nil {
+								t.Fatalf("after %v: %v", el, err)
+							}
+							if _, err := rv.Recv(t.Context()); err != nil {
+								t.Fatalf("after %v: %v", el, err)
+							}
+						}
+						if r.Sweep(); r.Len() != 1 {
+							t.Fatalf("it ended within %v of its claim", el)
+						}
+					}
+					if life > 0 {
+						clk.add(step + time.Second)
+						expiredNow(t, r, rv, "past its life")
+						if n := r.Apps().Sessions; n != 0 {
+							t.Errorf("%d places held after it", n)
+						}
+					}
+				})
+			})
+		}
+	}
+}
+
+// An app whose other side is gone is told that, not that its time is over.
+func TestAppsGone(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		clk := newClock()
+		r := NewRendezvous(testLimits, clk.now)
+		o := openApp(t, r, 0)
+		rv, _, err := r.ClaimChannel(o.Channel, At{}, ipB)
+		if err != nil {
+			t.Fatal(err)
+		}
+		confirm(t, o.Mailbox, rv)
+		defer rv.Attach()()
+		clk.add(Abandon + time.Second)
+		r.Sweep()
+		if _, err := rv.Recv(t.Context()); !errors.Is(err, ErrPeerGone) {
+			t.Errorf("it reads %v", err)
+		}
+	})
 }

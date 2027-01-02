@@ -5,6 +5,7 @@ package nf1anon
 
 import (
 	"testing"
+	"time"
 
 	"github.com/nfltr/nfltr/relaycore/core/anonshare"
 	"github.com/spf13/viper"
@@ -30,6 +31,8 @@ func TestShareLimitsFromSettings(t *testing.T) {
 	want := anonshare.DefaultLimits
 	want.Cap, want.DayBytes, want.PerHour, want.FailedClaims, want.Sessions, want.Stalled = 1_000_000_000, 2_000_000_000, 7, 9, 600, 36
 	want.AppSessions, want.AppDayBytes = 50, 3_000_000_000
+	v.Set("nf1.anon.app_life", time.Duration(0))
+	want.AppLife = 0 // no limit, not the default
 	if got := New(fromSettings(v, 0), nil).Share(); got != want {
 		t.Fatalf("set: %+v, want %+v", got, want)
 	}

@@ -52,7 +52,8 @@ type Limits struct {
 	// they relay a UTC day, all together (0: no total). apps.go.
 	AppSessions int
 	AppDayBytes int64
-	Stalled     int // stalled connections the relay holds at once: a stalled share counts each stream attached to its held ends (v1: one; a striped share up to its stripes), and at least once per v1 record it holds (a stalled 1 MiB record: 16); past it the share holding the oldest stalled connection is closed (0: no cap)
+	AppLife     time.Duration // how long such a box lives from its claim, moving or not (0: no end of its own)
+	Stalled     int           // stalled connections the relay holds at once: a stalled share counts each stream attached to its held ends (v1: one; a striped share up to its stripes), and at least once per v1 record it holds (a stalled 1 MiB record: 16); past it the share holding the oldest stalled connection is closed (0: no cap)
 }
 
 // DefaultLimits are the design's numbers ("Limits"): 5 GB a share, 10 GB
@@ -67,7 +68,7 @@ type Limits struct {
 // TestFreeDayBudgetIsPerRelay): a source gets 10 GB a day per reachable
 // relay, a restart resets it, and 5 GB a share always holds; by design
 // the relay stores no IP address and shares no state with another relay.
-var DefaultLimits = Limits{Cap: 5_000_000_000, DayBytes: 10_000_000_000, PerHour: 30, FailedClaims: failedClaims, Channels: 999, Sources: 100_000, Sessions: 400, Held: sourceHeld, Queued: 512 << 20, Stalled: 100}
+var DefaultLimits = Limits{Cap: 5_000_000_000, DayBytes: 10_000_000_000, PerHour: 30, FailedClaims: failedClaims, Channels: 999, Sources: 100_000, Sessions: 400, Held: sourceHeld, Queued: 512 << 20, Stalled: 100, AppLife: time.Hour}
 
 // ErrPass is the relay's refusal of a Plus pass (errors.Is; the text is
 // pluspass's reason and the next step): nothing was opened and the pass is
@@ -430,7 +431,7 @@ const RelayedFrom = 1 << 20
 // past its last progress; zero before the claim and while an end is paused
 // (the clock starts again at its BACK).
 func (b *box) quietAt() time.Time {
-	if b.claimed.IsZero() || b.anyParked() {
+	if b.claimed.IsZero() || b.anyParked() || b.app { // an app's: Limits.AppLife alone, in b.dl
 		return time.Time{}
 	}
 	return latest(b.claimed.Add(Claimed), b.moved.Add(claimedQuiet))
@@ -575,6 +576,10 @@ type Rendezvous struct {
 	// with the rendezvous' lock held: it must not block or call r. Set
 	// before the first request.
 	OnUnbind func(rid [agentservices.RIDSize]byte)
+	// OnBind, if set, is called with a rid as a box binds it, as OnUnbind is:
+	// one whose box ended may be bound to the next (send/peer, whose session
+	// outlives a box on a direct path).
+	OnBind func(rid [agentservices.RIDSize]byte)
 	// OnRelayed, if set, counts the shares whose relayed nf1 legs
 	// (BoundShare.Take, all the share's streams together) carried
 	// RelayedFrom bytes or more: n is the bytes they carried now (at the
@@ -675,6 +680,7 @@ type Opened struct {
 	Token   string  // the sender end's bearer token (Rendezvous.End)
 	Signal  bool    // the relay carries the share's signalling only: Paused is not nil
 	Paused  error   // why: ErrPaused, ErrPausedMonth
+	Life    int64   // an app's: seconds it lives from its claim (0: no end of its own)
 }
 
 // sourceKey is the source ip counts to: an IPv4 address, an IPv6 /64 (one
@@ -1243,6 +1249,9 @@ func (r *Rendezvous) claim(ip netip.Addr, w Wire, charge bool, id [16]byte, find
 	}
 	b.st, b.claimID = stClaimed, id
 	b.dl = now.Add(claimedLife)
+	if b.app {
+		b.dl = now.Add(r.lim.appLife())
+	}
 	b.claimed, b.idle[1], b.moved = now, now, now
 	b.claimer = src
 	r.received(b)
@@ -1407,7 +1416,7 @@ func (r *Rendezvous) timeout(b *box, now time.Time) {
 		r.free(b, "expired", nil)
 	case b.parkOver(now):
 		r.free(b, "pause", ErrPauseOver)
-	case b.st == stClaimed && !b.anyParked() && now.After(b.quietAt()): // past the join life, no progress for claimedQuiet (AnonShare.tla QuietDue)
+	case b.st == stClaimed && !b.app && !b.anyParked() && now.After(b.quietAt()): // past the join life, no progress for claimedQuiet (AnonShare.tla QuietDue)
 		r.free(b, "expired", nil)
 	case unpaired && now.After(pair):
 		r.free(b, "stalled", errStalled)
@@ -2164,6 +2173,9 @@ func (r *Rendezvous) bindRID(b *box, body []byte) error {
 	}
 	b.bound, b.rid = true, rid
 	r.byRID[rid] = b
+	if r.OnBind != nil {
+		r.OnBind(rid)
+	}
 	b.signal()
 	return nil
 }

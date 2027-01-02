@@ -2055,7 +2055,7 @@ smallest that lets two units keep a session moving up to its cap, so
 | `Finish` | `send/share`'s verdict on the receiver's OK |
 | `CloseToReceiver`, `CloseToSender` | `core/anonshare` `Session.RecvWord` / `Session.RecvAddress`: a CLOSE is its error (`ErrIncomplete`, `ErrPeerFailed`) |
 | `Tick` | time |
-| `ExpireSender`, `ExpireRelay` | `core/anonshare` `Sender.Exchange`'s unclaimed deadline; `Rendezvous.Sweep` (`box.due` and `Rendezvous.timeout`: the ceiling `dl`, claim + 24 h, and `box.quietAt`: past claim + `Claimed`, `claimedQuiet` (2 min) since `box.moved`, set at the claim and at each 64 KiB of body bytes written to the ends, `RelayEnd.written`: a party's small frames on their own timers are no progress) (the deadline heap, popped at OPEN, CLAIM, each frame and a 1 s timer armed while it holds a session; `TestTimerFreesIdleRelay`) |
+| `ExpireSender`, `ExpireRelay` | `core/anonshare` `Sender.Exchange`'s unclaimed deadline; `Rendezvous.Sweep` (`box.due` and `Rendezvous.timeout`: the ceiling `dl`, claim + 24 h (an app's box: `Limits.AppLife` alone, send `spec/PeerLife.tla`), and `box.quietAt`: past claim + `Claimed`, `claimedQuiet` (2 min) since `box.moved`, set at the claim and at each 64 KiB of body bytes written to the ends, `RelayEnd.written`: a party's small frames on their own timers are no progress) (the deadline heap, popped at OPEN, CLAIM, each frame and a 1 s timer armed while it holds a session; `TestTimerFreesIdleRelay`) |
 | `Push`, `Deliver` | `core/anonshare` `RelayEnd.Send` (waits for room: at most `Window` (1) record per direction, counted until its write returned) and `RelayEnd.Recv`; `Deliver` is the write to the receive stream returning (the next `RelayEnd.Recv`, or the stream's end); `RelayEnd.Room` lets the route stop reading a sender's body (PIPE) |
 | `Detach(e)`, `Attach(e)` | an end's stream: `End.Attach` and every `Send`/`Recv` in flight |
 | `AbandonRelay` | `Rendezvous.Sweep`: an end detached for `Abandon` (60 s), or a held record not written to the receiver for `Abandon` (`NoProgress`), closes the session as abandoned |
@@ -2566,6 +2566,7 @@ row, a row naming no field, or a variable its spec does not have.
 | `box.prog`, `box.stall`, `box.idle`, `box.att` | abstracted: AnonShare.tla's progress, stall and abandon bounds (the box's lifetime), not the order of frames |
 | `box.moved`, `box.movedN` | `AnonShare.mv` (the claimed share's last progress, the claim or each `MaxRecord` of body bytes written to the ends; past the join life `claimedQuiet` without it ends the share) |
 | `box.seen` | abstracted: AnonShare.tla's handshake order (PAKE, CONFIRM), before the carrier models start |
+| `HTTPMailbox.life` | abstracted: how long the relay says an app's box lives (`Limits.AppLife`, send `spec/PeerLife.tla`), read by the app alone; no carrier step reads it |
 | `box.app`, `Client.App` | `AppPool.named`: the box counts against the apps' part; not the order of frames |
 | `box.at`, `Client.At` | `CodeJoin.sh`: the share's code placement as its open named it (its `relay`, `digits`); a claim naming another spends nothing |
 | `box.paid`, `box.flowed` | abstracted: until when the share's bytes are paid for at its part of `Limits.Rate`, and the last second it moved any (`Rendezvous.pace`); a leg or a WORD is held that long before it is carried, a delay every step already allows, never a drop, a reorder or an end |
@@ -3461,6 +3462,11 @@ Witnesses, each violated: `WitnessPartFull`, `WitnessMeeting`,
 |---|---|
 | a restart begins the day's count again, as it does each network's | `core/anonshare` `appPool` (memory only) |
 | a host's clock may step ahead or back at any time | ntpd(8) step mode; `Clock` |
+
+How long such a box lives (`Limits.AppLife`) is not modelled here: it is one
+more way to `Free`. What its end does to the session is send's
+`spec/PeerLife.tla`. An address that is bound again after its box ended
+(`Rendezvous.OnBind`) is carried under the new box's place and bytes alone.
 
 ### Code map (check-spec-drift)
 

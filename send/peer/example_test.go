@@ -5,6 +5,7 @@ package peer_test
 
 import (
 	"context"
+	"errors"
 	"net"
 	"os"
 	"time"
@@ -71,6 +72,37 @@ func again(ctx context.Context, file string) (*peer.Session, error) {
 	return peer.Meet(ctx, p, peer.Options{})
 }
 
+// call sends each 20 ms of sound as it comes and plays what arrives, until the
+// session ends.
+func call(ctx context.Context, s *peer.Session, mic <-chan []byte, play func([]byte)) error {
+	go func() {
+		for sound := range mic {
+			err := s.SendDatagram(sound)
+			if err != nil && !errors.Is(err, peer.ErrNoDatagrams) {
+				return // the session ended, or the sound is over peer.MaxDatagram
+			}
+		}
+	}()
+	for {
+		sound, err := s.ReceiveDatagram(ctx)
+		if err != nil {
+			return err
+		}
+		play(sound)
+	}
+}
+
+// A call's sound goes in datagrams, and one that is lost is not waited for.
+func ExampleSession_SendDatagram() {
+	ctx := context.Background()
+	s, err := peer.Join(ctx, "71299-the-other-side's-code", peer.Options{})
+	if err != nil {
+		return
+	}
+	mic := make(chan []byte) // the sound card's, 160 bytes each
+	_ = call(ctx, s, mic, func([]byte) {})
+}
+
 // Two apps that paired with a code meet again without one.
 func ExampleMeet() {
 	ctx := context.Background()
@@ -78,8 +110,33 @@ func ExampleMeet() {
 	if err != nil || keep(ctx, s, "pairing") != nil {
 		return
 	}
-	<-s.Done() // its hour is over, say
+	<-s.Done() // the app ended, say
 	if s, err = again(ctx, "pairing"); err == nil {
 		_ = s.Close()
+	}
+}
+
+// onward is the next session, before the relay ends this one. Both sides are
+// told at the same time, and both call it. A direct session has no such end, and
+// this waits until it is over.
+func onward(ctx context.Context, s *peer.Session, file string) (*peer.Session, error) {
+	select {
+	case <-s.Ending(): // 5 minutes are left
+		return again(ctx, file)
+	case <-s.Done():
+		return nil, s.Err()
+	}
+}
+
+// A session that the relay carries goes on in a new one before its hour is over.
+func ExampleSession_Ending() {
+	ctx := context.Background()
+	s, err := peer.Join(ctx, "71299-the-other-side's-code", peer.Options{})
+	if err != nil || keep(ctx, s, "pairing") != nil {
+		return
+	}
+	if next, err := onward(ctx, s, "pairing"); err == nil {
+		_ = s.Close()
+		_ = next.Close()
 	}
 }

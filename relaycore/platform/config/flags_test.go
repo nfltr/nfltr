@@ -206,6 +206,7 @@ func TestAnonShareFlagDefaults(t *testing.T) {
 		"nf1.anon.share_rate":                   "0",
 		"nf1.anon.app_sessions":                 "0",
 		"nf1.anon.app_day_bytes":                "0",
+		"nf1.anon.app_life":                     "1h0m0s",
 	} {
 		if f := fs.Lookup(name); f == nil || f.DefValue != want {
 			t.Fatalf("%s: %v, want default %s", name, f, want)

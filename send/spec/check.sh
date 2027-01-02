@@ -1,5 +1,5 @@
 #!/bin/sh
-# check.sh: TLC on Resume.tla, End.tla, Commit.tla, Offer.tla, Stripe.tla, Reopen.tla, SwitchStatus.tla, Delivered.tla, CopyEnd.tla, InboxLink.tla, InboxGrant.tla, InboxPair.tla, InboxStore.tla, OwnInbox.tla and PeerMeet.tla (spec/README.md): the model with -coverage 1000
+# check.sh: TLC on Resume.tla, End.tla, Commit.tla, Offer.tla, Stripe.tla, Reopen.tla, SwitchStatus.tla, Delivered.tla, CopyEnd.tla, InboxLink.tla, InboxGrant.tla, InboxPair.tla, InboxStore.tla, OwnInbox.tla, PeerMeet.tla and PeerLife.tla (spec/README.md): the model with -coverage 1000
 # (exit 1 on an action no state took), each witness violated, each mutant
 # caught. java and tla2tools.jar from $TLA_JAVA and $TLA_JAR, else
 # github.com/nfltr/link's scripts/fetch-tla.sh output (the pinned versions).
@@ -240,6 +240,23 @@ done
 for m in no-proof serves-on stays-open offer-each dead-code; do
 	catch PeerMeet "PeerMeet-mutant-$m"
 	if v=$(grep -E -o 'Invariant [A-Za-z]+ is violated|Temporal propert(y [A-Za-z]+ was|ies were) violated' "$tmp/PeerMeet-mutant-$m.out"); then echo "ok   PeerMeet mutant $m caught ($v)"; else echo "FAIL PeerMeet mutant $m not caught"; miss; fail=1; fi
+done
+# PeerLife: how long a session of two apps lasts, with a pairing, without, and
+# with a changed program. Zero coverage only in the steps that a pairing decides.
+# -deadlock: as OwnInbox.
+for c in PeerLife PeerLifeNoPairing PeerLifeChanged; do
+	tlc PeerLife "$c" -deadlock -coverage 1000
+	case $c in PeerLifeNoPairing) none='<(Rebox|Full) ' ;; *) none='<NoPairing ' ;; esac
+	if grep -q 'No error has been found' "$tmp/$c.out" && ! grep -E '^  <[A-Za-z]+ line .*>: 0:0$' "$tmp/$c.out" | grep -qvE "$none"; then echo "ok   $c: invariants and properties hold, every action taken"
+	else echo "FAIL $c"; cat "$tmp/$c.out"; fail=1; fi
+done
+for c in WitnessPastTheHour WitnessNewBox WitnessOver WitnessFull WitnessNoPairing WitnessGone WitnessRemovedDirect; do
+	catch PeerLife "PeerLife$c"
+	if grep -q "Invariant $c is violated" "$tmp/PeerLife$c.out"; then echo "ok   PeerLife $c violated (reachable)"; else echo "FAIL PeerLife $c not violated"; miss; fail=1; fi
+done
+for m in client-counts free-leg box-is-session no-warning removal-waits box-after-removal full-silent no-idle; do
+	catch PeerLife "PeerLife-mutant-$m"
+	if v=$(grep -E -o '(Invariant|Action property) [A-Za-z]+ is violated|Temporal propert(y [A-Za-z]+ was|ies were) violated' "$tmp/PeerLife-mutant-$m.out"); then echo "ok   PeerLife mutant $m caught ($v)"; else echo "FAIL PeerLife mutant $m not caught"; miss; fail=1; fi
 done
 # PhoneBuffer: a person's computers keep files for their phone, with no readable
 # copy and (PhoneBufferCopies) with one. Zero coverage only in the steps of

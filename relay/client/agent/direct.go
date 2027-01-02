@@ -580,6 +580,7 @@ type pathStream struct {
 	// write's error: the one stream of a client's session that never
 	// moves (TestFixedSessionEndsWithWhatItsStreamRead)
 	wordFirst bool
+	turns     *turns // a direct stream's, with its session's datagrams (nil: none)
 }
 
 // firstWrite is bytes a stream sends ahead of anything else, once: the
@@ -614,6 +615,9 @@ func (s pathStream) Read(p []byte) (int, error) {
 	}
 	if n > 0 && s.heard != nil {
 		s.heard.Store(true)
+	}
+	if err != nil && s.turns != nil {
+		s.turns.end()
 	}
 	if err != nil && s.end != nil {
 		s.end.end(err)
@@ -786,7 +790,7 @@ func (s pathStream) Write(p []byte) (int, error) {
 			return 0, err
 		}
 	}
-	n, err := s.Conn.Write(p)
+	n, err := s.turns.write(p, s.Conn.Write)
 	if s.sent != nil {
 		s.sent.Add(uint64(n)) // #nosec G115 -- n >= 0
 	}

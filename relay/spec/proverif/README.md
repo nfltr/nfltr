@@ -599,6 +599,9 @@ key. TLS 1.3 as in `e2ee_tcp.pv`; the exporter is `h((k, ns, pk))`
 | 26 | witness: a datagram client takes A1's answer | F (reachable) | |
 | 27 | R takes a declaration of A1's `rid` only from the holder of its server key: an address holder, which sees every answer and holds A2, cannot make an agent serve it | T | `rid-unbound`, `reg-is-rec`, `reg-unsigned` |
 | 28 | witness: R takes the server's own declaration | F (reachable) | |
+| 29 | a datagram A1's agent sends on a session's direct connection reaches only that session's client | T | `nf1-agent-no-token`, the secret-check mutants |
+| 30 | a client's session is handed a datagram only if A1's agent sent it on that session: none of another session, none of its own sent back | T | `dgram-one-direction` (fails 22 too), `client-no-pin-check`, `rendezvous-any-key` |
+| 31 | witness: a client's session is handed one | F (reachable) | |
 
 Direct paths:
 the record's `hints` carry one fact, `d1` (the listener takes direct
@@ -625,6 +628,16 @@ Mutant `dgram-tag-unbound` (the agent accepts a datagram on any direct
 connection it accepted, bound or not): fails 22 alone. The flows inside
 the session, the tag's lifetime across associations and the revocation
 are the relay's `spec/DatagramAssoc.tla`.
+
+Both ends may send (queries 29-31): a session of `send/peer` has its
+datagrams on this carrier alone, with no flows, and no key or nonce of their
+own. The key is the direct connection's, one per direction (RFC 9001 5.1),
+made for this connection, which both tokens bind to this session; the nonce is
+QUIC's packet number, used once (RFC 9001 5.3), and a packet that comes twice
+is discarded (RFC 9000 12.3). So one of another session, of another pairing or
+of the other direction does not open, and the relay, which is not on the
+path, has none to read or change. Mutant `dgram-one-direction` (both
+directions sealed alike): 22 and 30.
 
 The kind (queries 25-26; design, no code yet): the hints are a
 flag list (`d1`, `u1`, `d1,u1`), modelled as the pair (direct, kind); `u1`

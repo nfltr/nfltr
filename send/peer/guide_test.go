@@ -56,9 +56,31 @@ func TestGuideExample(t *testing.T) {
 		t.Errorf("%s does not show example_test.go's serve as it is", guide)
 	}
 	_, again, _ := strings.Cut(read(t, "example_test.go"), "\n// keep stores")
-	again, _, _ = strings.Cut(again, "\n// Two apps")
+	again, _, _ = strings.Cut(again, "\n// call sends")
 	if !strings.Contains(read(t, guide), "```go\n// keep stores"+again+"```\n") {
 		t.Errorf("%s does not show example_test.go's keep and again as they are", guide)
+	}
+	_, call, _ := strings.Cut(read(t, "example_test.go"), "\n// call sends")
+	call, _, _ = strings.Cut(call, "\n// A call's")
+	if !strings.Contains(read(t, guide), "```go\n// call sends"+call+"```\n") {
+		t.Errorf("%s does not show example_test.go's call as it is", guide)
+	}
+	for _, want := range []string{
+		fmt.Sprintf("at most %d,%03d bytes", MaxDatagram/1000, MaxDatagram%1000),
+		fmt.Sprintf("The newest %d wait", datagramsKept),
+	} {
+		if !strings.Contains(read(t, guide), want) {
+			t.Errorf("%s does not say %q", guide, want)
+		}
+	}
+	_, next, _ := strings.Cut(read(t, "example_test.go"), "\n// onward is")
+	next, _, _ = strings.Cut(next, "\n// A session")
+	if !strings.Contains(read(t, guide), "```go\n// onward is"+next+"```\n") {
+		t.Errorf("%s does not show example_test.go's onward as it is", guide)
+	}
+	const lasts = "A direct session lasts until you close it; on nfltr.xyz a relayed one lasts an hour, and your app is told before it ends."
+	if !strings.Contains(read(t, guide), lasts) {
+		t.Errorf("%s does not say %q", guide, lasts)
 	}
 	f, err := parser.ParseFile(token.NewFileSet(), "", src, parser.ImportsOnly)
 	if err != nil {
@@ -77,7 +99,7 @@ func limitRows(flag func(string) string) []string {
 	l := anonshare.DefaultLimits
 	return []string{
 		fmt.Sprintf("| A code nobody uses | %d minutes |", anonshare.Unclaimed/time.Minute),
-		"| A session, from its offer | 1 hour |",
+		"| A relayed session, from its join | 1 hour |",
 		fmt.Sprintf("| Relayed bytes of one session | %s |", anonshare.Size(l.Cap)),
 		fmt.Sprintf("| Relayed bytes of one network a day | %s |", anonshare.Size(l.DayBytes)),
 		fmt.Sprintf("| Offers from one network an hour | %d |", l.PerHour),
@@ -107,8 +129,8 @@ func TestGuideLimits(t *testing.T) {
 	if want := strings.Join(limitRows(flag), "\n") + "\n"; !strings.Contains(text, want) {
 		t.Errorf("%s: its limits are not the code's:\n%s", guide, want)
 	}
-	if (life + 10*time.Second) != time.Hour {
-		t.Errorf("a session's life is %v, the guide says an hour", life)
+	if l, f := anonshare.DefaultLimits.AppLife, flag("nf1.anon.app_life"); l != time.Hour || f != "time.Hour" {
+		t.Errorf("the relay carries a session for %v (%s), the guide says an hour", l, f)
 	}
 	// TestNoNetwork, TestNoNetworkAnyMore and TestKilled hold a session to these.
 	for _, want := range []string{

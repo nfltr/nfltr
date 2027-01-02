@@ -347,6 +347,9 @@ apps-counts-plain | rendezvous.go | 	if b.app && !r.apps.take(r.lim.AppDayBytes,
 apps-roll-back | apps.go | 	if d := now.Unix() / (24 * 60 * 60); d > p.day { | 	if d := now.Unix() / (24 * 60 * 60); d != p.day { | TestAppsDay
 apps-zero-is-none | apps.go | 	if total > 0 && p.used+n > total { | 	if p.used+n > total { | TestAppsNoTotal
 apps-unlabelled | serve.go | 	if in.App && kind == KindShare && len(pass) == 0 { // a pass pays for its own | 	if false && in.App && kind == KindShare && len(pass) == 0 { // a pass pays for its own | TestAppsOnTheWire
+apps-no-life | rendezvous.go | 		b.dl = now.Add(r.lim.appLife()) | 		b.dl = now.Add(noEnd) | TestAppsLife
+apps-quiet-ends | rendezvous.go | 	if b.claimed.IsZero() || b.anyParked() || b.app { // an app's: Limits.AppLife alone, in b.dl | 	if b.claimed.IsZero() || b.anyParked() { // an app's: Limits.AppLife alone, in b.dl | TestAppsLife
+apps-gone-is-expired | rendezvous.go | 	case b.st == stClaimed && !b.app && !b.anyParked() && now.After(b.quietAt()): // past the join life, no progress for claimedQuiet (AnonShare.tla QuietDue) | 	case b.st == stClaimed && !b.anyParked() && now.After(b.quietAt()): // past the join life, no progress for claimedQuiet (AnonShare.tla QuietDue) | TestAppsGone
 # an IPv6 site's networks together
 site-claims-not-counted | limits.go | 		s.site.claims++ | 		s.site.claims += 0 | TestSiteCannotBurnEveryCode
 site-failed-not-spent | limits.go | 	s.site.settle(now, failed) | 	s.site.settle(now, false) | TestSiteCannotBurnEveryCode

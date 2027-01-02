@@ -73,6 +73,7 @@ relay/client/agent/direct_client.go: func (d *DirectClient) Start(raw net.Conn, 
 relay/client/agent/direct_client.go: func (d *DirectClient) StartUntold(raw net.Conn, tc *tlsend.Conn) *DirectSession
 relay/client/agent/direct_client.go: func FixedSession(raw net.Conn, tc *tlsend.Conn) *DirectSession
 relay/client/agent/direct_client.go: func (s *DirectSession) Datagrams() dgram.Direct
+relay/client/agent/direct_client.go: func (s *DirectSession) SessionDatagrams() *SessionDatagrams
 relay/client/agent/direct_client.go: func (s *DirectSession) Conn() net.Conn
 relay/client/agent/direct_client.go: func (s *DirectSession) Done() <-chan struct{}
 relay/client/agent/direct_client.go: func (s *DirectSession) Path() string
@@ -150,6 +151,7 @@ relay/client/agent/queue.go: func (c *QueueConn) Done() <-chan struct{}
 relay/client/agent/queue.go: func (c *QueueConn) Caller() (Caller, bool)
 relay/client/agent/queue.go: func (c *QueueConn) Message() bool
 relay/client/agent/queue.go: func (c *QueueConn) Path() string
+relay/client/agent/queue.go: func (c *QueueConn) SessionDatagrams() *SessionDatagrams
 relay/client/agent/queue.go: func (c *QueueConn) Read(b []byte) (int, error)
 relay/client/agent/queue.go: func (c *QueueConn) Write(b []byte) (int, error)
 relay/client/agent/queue.go: func (c *QueueConn) CloseWrite() error
@@ -190,6 +192,11 @@ relay/client/agent/services.go: func (t *ServiceTable) Registrations() []string
 relay/client/agent/services.go: func (t *ServiceTable) Refused() uint64
 relay/client/agent/services.go: type ServiceRefusedError struct { Target string E2EE bool Reason string Answer relayv1.ErrorReason }
 relay/client/agent/services.go: func (e *ServiceRefusedError) Error() string
+relay/client/agent/session_datagrams.go: type SessionDatagrams struct { }
+relay/client/agent/session_datagrams.go: func (s *SessionDatagrams) Now() bool
+relay/client/agent/session_datagrams.go: func (s *SessionDatagrams) Lost() <-chan struct{}
+relay/client/agent/session_datagrams.go: func (s *SessionDatagrams) Send(p []byte) error
+relay/client/agent/session_datagrams.go: func (s *SessionDatagrams) OnDatagram(f func(p []byte))
 relay/client/agent/session_plan.go: var ErrE2EENoFixedTarget
 relay/client/agent/session_plan.go: func SetTargetDialTimeout(d time.Duration)
 relay/client/agent/stats.go: type Stats struct { TCP, QUIC, GRPC TransportStats Reconnects Reconnects Fallbacks Fallbacks }
@@ -463,6 +470,7 @@ relay/client/nfnet/conn.go: func (c *Conn) LocalAddr() net.Addr
 relay/client/nfnet/conn.go: func (c *Conn) RemoteAddr() net.Addr
 relay/client/nfnet/conn.go: type Info struct { Target string Session string Trace string E2EE bool Instance string Machine string Path string NoAccount bool Caller *Caller }
 relay/client/nfnet/conn.go: func (c *Conn) Info() Info
+relay/client/nfnet/conn.go: func (c *Conn) Datagrams() *agent.SessionDatagrams
 relay/client/nfnet/conn.go: type Event struct { Kind string Time time.Time Target, Session string E2EE bool Instance, Path string Reason string Peer netip.AddrPort NAT string Attempts int BytesIn, BytesOut int64 Err *Error }
 relay/client/nfnet/conn.go: const ReasonDrainDeadline = "drain_deadline"
 relay/client/nfnet/conn.go: const ReasonSessionForgotten = "session_forgotten"

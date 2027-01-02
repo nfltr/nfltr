@@ -121,7 +121,13 @@ type outagePair struct {
 
 func newOutagePair(t *testing.T, relayOnly, quic bool) *outagePair {
 	t.Helper()
-	p := &outagePair{l: newLabOn(t, anonshare.DefaultLimits, 0, quic), sides: map[string]*outageSide{}}
+	return newOutagePairOn(t, anonshare.DefaultLimits, relayOnly, quic)
+}
+
+// newOutagePairOn is newOutagePair at a relay with the limits lim.
+func newOutagePairOn(t *testing.T, lim anonshare.Limits, relayOnly, quic bool) *outagePair {
+	t.Helper()
+	p := &outagePair{l: newLabOn(t, lim, 0, quic), sides: map[string]*outageSide{}}
 	options := func(name string) Options {
 		s := &outageSide{mid: anonrelaytest.NewLossy(1, 0, 10*time.Millisecond), udp: map[string]bool{}}
 		t.Cleanup(s.mid.Stop)

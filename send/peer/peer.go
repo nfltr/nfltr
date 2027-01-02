@@ -19,14 +19,14 @@
 // # Meeting again
 //
 // A code pairs the two for one session. To find each other again with no code,
-// after a restart or when the hour is over, each side stores the session's
+// after a restart or when the relay's hour is over, each side stores the session's
 // Pairing, a secret of a few hundred bytes, and both call Meet:
 //
 //	p, err := s.Pairing(ctx)                   // both sides: store p
 //	s, err := peer.Meet(ctx, p, peer.Options{}) // both sides, later
 //
 // This package stores nothing. A side that deletes its Pairing has ended it for
-// both.
+// both; Session.Remove ends a session that is up with it.
 //
 // # Who learns what
 //
@@ -44,14 +44,27 @@
 // a direct path, and every stream goes on where it stopped. After a minute
 // without one the relay may give it up (ErrPeerGone).
 //
-// An unused code lasts 10 minutes. A session lasts an hour from its Offer,
-// direct or relayed: then both sides read ErrOver, on every stream, and call
-// Meet, or pair again, to go on in a new one. Nothing renews it. What the relay carries of it is held to
-// the relay's byte limits (ErrBudget), which are the operator's to set on a
-// relay of your own (Options.Relay).
+// An unused code lasts 10 minutes. A direct session lasts until you close it; on
+// nfltr.xyz a relayed one lasts an hour, and your app is told before it ends
+// (Ending). Then both sides read ErrOver, on every stream, and call Meet, or
+// pair again, to go on in a new one. What the relay carries of a session is held
+// to its byte limits (ErrBudget). Its hour and its limits are the operator's to
+// set on a relay of your own (Options.Relay).
 //
-// A session's streams share one connection: a lost packet delays them all.
-// There are no datagrams.
+// A direct session whose path dies goes on through the relay. After more than
+// the relay's hour that takes a Pairing, which one of the two sides asked for
+// while they were connected: with it the session gets a new hour there by
+// itself, without one it ends (ErrPathLost). A side that is silent for two
+// minutes is given up, and Remove ends a session with a side that is not to
+// come back.
+//
+// # Datagrams
+//
+// A session's streams share one connection: a lost packet delays them all. For
+// what is worth nothing late, a call's sound or a game's positions, there are
+// datagrams beside them (SendDatagram, ReceiveDatagram): each arrives at once or
+// not at all. They go on a direct path only, and Datagrams says whether they go
+// now. Everything that must arrive belongs on a stream.
 package peer
 
 import (
@@ -64,7 +77,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -72,6 +84,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/nfltr/link"
+	"github.com/nfltr/nfltr/relay/client/agent"
+	"github.com/nfltr/nfltr/relay/client/capaddr"
 	"github.com/nfltr/nfltr/relay/client/nf1"
 	"github.com/nfltr/nfltr/relay/client/nfnet"
 	"github.com/nfltr/nfltr/relaycore/core/anonshare"
@@ -94,8 +108,9 @@ type Options struct {
 	// nil: none.
 	Logger *slog.Logger
 
-	met Pairing // Meet's: what the session's two sides met with
-	lab *lab    // a test's relay
+	met    Pairing  // Meet's: what the session's two sides met with
+	boxFor *Session // a meeting's that opens a box for it, and no session (life.go)
+	lab    *lab     // a test's relay
 }
 
 // lab is a test's network in place of the system's.
@@ -105,15 +120,10 @@ type lab struct {
 	nf1   nfnet.Config
 	agent func(context.Context) context.Context // the listener's dials
 	plain bool                                  // its box is no app's: an ordinary share's
+	stays bool                                  // a changed program: it does not end with its box
 }
 
 const (
-	// life is how long a session lasts from its Offer. The relay's own hours
-	// end a relayed session with a cut (nf1.anon.lifetime, from the address's
-	// registration) and a direct one after its box (anonshare.Claimed, from
-	// the join): the offering side ends both kinds a moment before, and says
-	// why (wordOver).
-	life = time.Hour - 10*time.Second
 	// The bounds of the pairing's steps and of a Close.
 	stepWait  = 30 * time.Second
 	closeWait = 5 * time.Second
@@ -128,11 +138,13 @@ const (
 // for what is under them notices a lost connection and makes the next one.
 var outlives = link.Liveness{Interval: link.MaxLivenessInterval, Timeout: detach}
 
-// The sealed words that end a session: a side's Close, and its life. The
-// box's CLOSE after one is the relay's to forge, and says nothing alone.
+// The sealed words that end a session: a side's Close, and its Remove. They go
+// over the box, which lives when a path died, and on a stream (say), which is
+// there without a box. The box's CLOSE after one is the relay's to forge, and
+// says nothing alone.
 const (
-	wordDone = "done"
-	wordOver = "over"
+	wordDone    = "done"
+	wordRemoved = "removed"
 )
 
 // digits are a code's relay digits: the number ends in relaylist.Nines of
@@ -188,7 +200,6 @@ func agentName() string {
 // its Open and Accept return once they joined, or say why nobody can.
 // ctx bounds Offer alone.
 func Offer(ctx context.Context, o Options) (code string, s *Session, err error) {
-	opened := time.Now()
 	cfg := o.config()
 	addr, _, err := nf1.Mint(cfg.Relay)
 	if err == nil && !o.RelayOnly {
@@ -226,7 +237,7 @@ func Offer(ctx context.Context, o Options) (code string, s *Session, err error) 
 	}
 	mb := op.Mailbox.(*anonshare.HTTPMailbox)
 	s = newSession(o, mb)
-	s.host = true
+	s.host, s.addr = true, addr
 	if ln != nil {
 		s.onClose(ln.Close)
 	}
@@ -236,13 +247,10 @@ func Offer(ctx context.Context, o Options) (code string, s *Session, err error) 
 	if lerr != nil {
 		return "", nil, s.abandon(ctx, lerr)
 	}
-	code, pw, err := anonshare.NewCode(strconv.Itoa(op.Channel) + strconv.Itoa(relaylist.Nines(digits)))
+	code, sd, err := sender(op)
 	if err != nil {
 		return "", nil, s.abandon(ctx, err)
 	}
-	sd := anonshare.NewSender(anonshare.Secret{Kind: anonshare.KindShare, SID: op.SID, Password: pw, Form: anonshare.FormWords}, time.Now(), nil)
-	hour := time.AfterFunc(life-time.Since(opened), s.over)
-	s.onClose(func() error { hour.Stop(); return nil })
 	go s.serve(sd, mb, addr, ln)
 	return code, s, nil
 }
@@ -251,13 +259,9 @@ func Offer(ctx context.Context, o Options) (code string, s *Session, err error) 
 // returns this side's Session once the two are connected. ctx bounds Join
 // alone. A wrong code spends the other side's: they Offer again.
 func Join(ctx context.Context, code string, o Options) (*Session, error) {
-	number, pw, err := anonshare.ParseCode(code)
+	channel, pw, err := split(code)
 	if err != nil {
-		return nil, o.fail(ctx, errors.Join(anonshare.ErrUsedOrWrong, err))
-	}
-	id, channel, ok := relaylist.Split(number, digits)
-	if !ok || id != relaylist.Nines(digits) {
-		return nil, o.fail(ctx, anonshare.ErrUsedOrWrong)
+		return nil, o.fail(ctx, err)
 	}
 	cfg := o.config()
 	d, err := nfnet.NewDialer(cfg)
@@ -278,10 +282,11 @@ func Join(ctx context.Context, code string, o Options) (*Session, error) {
 	}
 	s := newSession(o, mb)
 	s.onClose(d.Close)
-	box, target, err := share.Claim(ctx, mb, anonshare.Secret{Kind: anonshare.KindShare, SID: sid, Password: pw, Form: anonshare.FormWords}, cfg.Relay)
+	box, target, err := share.Claim(ctx, mb, secretOf(sid, pw), cfg.Relay)
 	if err != nil {
 		return nil, s.abandon(ctx, err)
 	}
+	s.rid = target.Address.RID
 	s.watch(box)
 	dctx, cancel := context.WithTimeout(rctx, stepWait)
 	defer cancel()
@@ -336,23 +341,27 @@ func (g *greeted) Write(p []byte) (int, error) {
 // any goroutine.
 type Session struct {
 	o      Options
-	host   bool // this side offered
-	mb     *anonshare.HTTPMailbox
-	ctx    context.Context // ends with the session
+	host   bool                  // this side offered
+	addr   *nf1.Listener         // the offering side's: what its boxes bind
+	rid    [capaddr.RIDSize]byte // the joining side's: the address it is connected to
+	ending chan time.Duration    // Ending's, one slot
+	ctx    context.Context       // ends with the session
 	cancel context.CancelFunc
 	up     chan struct{} // closed: the two are connected (mux, conn)
 	down   chan struct{} // closed: the connection between the two ended
-	told   chan struct{} // closed: the box ended
+	told   chan struct{} // closed: the box ended, and the session with it
 	done   chan struct{} // closed: the session ended (err)
 	gone   chan struct{} // closed: and all of it stopped
 	err    error
-	mine   error // mu: this side ends it, and why
-	ending sync.Once
+	mine   error     // mu: this side ends it, and why
+	once   sync.Once // end's
 
 	mu      sync.Mutex
 	conn    *nfnet.Conn
 	mux     *link.Mux
+	mb      *anonshare.HTTPMailbox // nil: it goes on without a box (outlives)
 	box     *anonshare.Session
+	bye     bool // the other side said that it closes the session
 	closers []func() error
 	opening chan struct{}        // one slot: Open's turn, for the order; never mu, which the end takes
 	opened  uint64               // opening: streams this side opened
@@ -361,11 +370,14 @@ type Session struct {
 	next    uint64               // the next Accept's
 	arrived chan struct{}        // closed at the next arrival
 	pairs   pairs
+
+	datagrams *agent.SessionDatagrams // set before up closes; nil: this session has none
+	came      chan []byte             // the other side's, for ReceiveDatagram
 }
 
 func newSession(o Options, mb *anonshare.HTTPMailbox) *Session {
 	s := &Session{o: o, mb: mb, up: make(chan struct{}), down: make(chan struct{}), told: make(chan struct{}), done: make(chan struct{}), gone: make(chan struct{}),
-		streams: map[*Stream]struct{}{}, early: map[uint64]*Stream{}, arrived: make(chan struct{}), opening: make(chan struct{}, 1),
+		streams: map[*Stream]struct{}{}, early: map[uint64]*Stream{}, arrived: make(chan struct{}), ending: make(chan time.Duration, 1), opening: make(chan struct{}, 1), came: make(chan []byte, datagramsKept),
 		pairs: pairs{gave: make(chan struct{}), got: make(chan struct{})}}
 	if o.met != nil {
 		s.pairs.once.Do(func() {})
@@ -418,15 +430,20 @@ func (s *Session) serve(sd *anonshare.Sender, mb anonshare.Mailbox, addr *nf1.Li
 }
 
 // watch ends the session with its box: the other side's word, or the relay's
-// (its budget, the other side gone).
+// (its time, its budget, the other side gone), unless the session needs no box
+// (outlives).
 func (s *Session) watch(box *anonshare.Session) {
 	s.mu.Lock()
 	s.box = box
+	life := s.mb.Life()
 	s.mu.Unlock()
+	over := make(chan struct{})
+	go s.warn(life, over)
 	go func() {
 		w, err := box.RecvWord(s.ctx)
-		for err == nil && s.takePair(w) {
-			w, err = box.RecvWord(s.ctx)
+		close(over)
+		if err != nil && (s.outlives(err) || s.o.lab != nil && s.o.lab.stays) {
+			return
 		}
 		close(s.told)
 		switch {
@@ -443,8 +460,8 @@ func (s *Session) watch(box *anonshare.Session) {
 			case <-time.After(closeWait):
 			case <-s.done:
 			}
-		case string(w) == wordOver:
-			err = errOver
+		case string(w) == wordRemoved:
+			err = errRemoved
 		default:
 			err = anonshare.ErrRecord
 		}
@@ -458,6 +475,9 @@ func (s *Session) run(c *nfnet.Conn, lc *link.Conn) {
 	s.mu.Lock()
 	s.conn, s.mux = c, m
 	s.mu.Unlock()
+	if s.datagrams = c.Datagrams(); s.datagrams != nil {
+		s.datagrams.OnDatagram(s.keep)
+	}
 	close(s.up)
 	go func() {
 		err := m.Serve(s.take)
@@ -469,6 +489,13 @@ func (s *Session) run(c *nfnet.Conn, lc *link.Conn) {
 // lost ends the session after its connection failed: with the box's word
 // when it comes, which says why.
 func (s *Session) lost(err error) {
+	s.mu.Lock()
+	bye := s.bye
+	s.mu.Unlock()
+	if bye {
+		s.end(errDone)
+		return
+	}
 	select {
 	case <-s.told:
 		return // watch ends it
@@ -483,7 +510,7 @@ func (s *Session) lost(err error) {
 // it stopped.
 func (s *Session) end(err error) {
 	first := false
-	s.ending.Do(func() { // the error alone: a lock is never held over the closes
+	s.once.Do(func() { // the error alone: a lock is never held over the closes
 		first = true
 		s.mu.Lock()
 		defer s.mu.Unlock() // with done: onClose adds nothing after it
@@ -500,8 +527,8 @@ func (s *Session) end(err error) {
 	defer close(s.gone)
 	s.cancel()
 	s.mu.Lock()
-	c, m, closers := s.conn, s.mux, s.closers
-	free := s.mine != nil || s.box == nil // not after the other side's word: it frees the box
+	c, m, mb, closers := s.conn, s.mux, s.mb, s.closers
+	free := mb != nil && (s.mine != nil || s.box == nil) // not after the other side's word: it frees the box
 	s.mu.Unlock()
 	if m != nil {
 		// Its last bytes wait for the other side's acknowledgement, which a
@@ -524,24 +551,18 @@ func (s *Session) end(err error) {
 	if free {
 		// Before this returns, for the program may exit then: the other side
 		// reads its end, a wrong code's too, from the relay's.
-		cut := time.AfterFunc(closeWait, func() { _ = s.mb.Close() })
+		cut := time.AfterFunc(closeWait, func() { _ = mb.Close() })
 		ctx, cancel := context.WithTimeout(context.Background(), closeWait)
-		_ = s.mb.Send(ctx, anonshare.Frame{Kind: anonshare.FrameClose, Body: []byte(anonshare.ReasonFailed)})
+		_ = mb.Send(ctx, anonshare.Frame{Kind: anonshare.FrameClose, Body: []byte(anonshare.ReasonFailed)})
 		cancel()
-		_ = s.mb.CloseSend()
+		_ = mb.CloseSend()
 		cut.Stop()
 	}
 	if m == nil {
 		stop()
 	}
-	_ = s.mb.Close()
-}
-
-// over ends the session at its life, and tells the other side.
-func (s *Session) over() {
-	if s.Err() == nil {
-		s.tell(errOver, wordOver)
-		s.end(errOver)
+	if mb != nil {
+		_ = mb.Close()
 	}
 }
 
@@ -592,6 +613,7 @@ func (s *Session) Close() error {
 		_ = st.Close()
 	}
 	if m != nil {
+		s.say(wordDone, false)
 		ctx, cancel := context.WithTimeout(context.Background(), closeWait)
 		_ = m.Drain(ctx)
 		cancel()
@@ -695,6 +717,10 @@ func (s *Session) Open(ctx context.Context, name string) (*Stream, error) {
 // number and its name. One whose name this package would refuse is reset, and
 // its number (nil in early) holds up no later one.
 func (s *Session) take(header []byte, ls *link.Session) {
+	if len(header) == 0 {
+		s.hear(ls)
+		return
+	}
 	n, size := binary.Uvarint(header)
 	if size <= 0 {
 		_ = ls.Reset()

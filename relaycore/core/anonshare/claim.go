@@ -100,6 +100,7 @@ type claimAnswer struct {
 	Drain  bool      `json:"drain,omitempty"`  // this relay drains carriers itself (RaceHeader, DrainHeader)
 	Alt    []AltPath `json:"alt,omitempty"`
 	Park   bool      `json:"park,omitempty"`   // this relay holds a share whose end is paused (park.go)
+	Life   int64     `json:"life,omitempty"`   // an app's: it ends so many seconds from now
 	Resume bool      `json:"resume,omitempty"` // chained: the code's relay resumes the hop on this claim's carriers (Claim.Resume)
 }
 
@@ -150,7 +151,7 @@ func (e *RelayEnd) claimedFrame() *Frame {
 
 func (e *RelayEnd) claimAnswer() claimAnswer {
 	w := e.OpenerWire()
-	return claimAnswer{SID: e.b.sid[:], Token: e.Token(), W: &w, Signal: e.Signal(), Month: errors.Is(e.b.sigOnly, ErrPausedMonth), QUIC: e.r.QUICPort, Drain: e.r.Drain, Park: e.b.parks()}
+	return claimAnswer{SID: e.b.sid[:], Token: e.Token(), W: &w, Signal: e.Signal(), Month: errors.Is(e.b.sigOnly, ErrPausedMonth), QUIC: e.r.QUICPort, Drain: e.r.Drain, Park: e.b.parks(), Life: e.r.lifeOf(e.b)}
 }
 
 // ClaimedFrame is FrameClaimed with the answer v (core/relaychain passes
@@ -356,7 +357,7 @@ func (c *Client) claimOnce(ctx context.Context, kind Kind, op, cred string, sent
 	copy(sid[:], out.SID)
 	mb = c.mailboxOn(sctx, cancel, kind, out.Token, out.QUIC, out.Drain, out.Drain || out.Resume)
 	mb.alt, mb.opener, mb.signal = altPaths(out.Alt), *out.W, pausedOf(out.Signal, out.Month)
-	mb.parks = out.Park
+	mb.parks, mb.life = out.Park, time.Duration(out.Life)*time.Second
 	if op == opChain {
 		mb.home = c.homeOf(mb.tok, mb.alt)
 	}

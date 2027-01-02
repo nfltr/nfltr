@@ -66,14 +66,15 @@ func endDatagrams(target net.Conn, why dgram.Reason) bool {
 }
 
 // setDirect gives target's association (a udp service's) the direct
-// datagrams of its session s, and a queued service's session s's reset and
-// path; any other target, or none, is left as it is.
+// datagrams of its session s, and a queued service's session s's reset,
+// path and datagrams; any other target, or none, is left as it is.
 func setDirect(target net.Conn, s *directSession) {
 	if q, ok := target.(*QueueConn); ok && s != nil {
 		cut := func() { s.tr.targetReset(); s.reset() }
 		q.cut.Store(&cut)
 		path := s.c.Path
 		q.path.Store(&path)
+		q.dg.Store(s.dg)
 	}
 	if t, ok := target.(datagramTarget); ok && s != nil {
 		t.srv.SetDirect(s.dg)

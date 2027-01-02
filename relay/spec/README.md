@@ -890,6 +890,16 @@ for a packet goes on the stream) is a choice between the two carriers the
 model has, no state of its own: `Read`'s and `ReplyA`'s `spill` (before, the model sent every datagram of a bound flow direct,
 which the traces of the move test refuted at its 4000-byte datagram).
 
+A share's session (`send/peer`) uses the direct carrier without an association:
+no flow, no control, no stream to spill to, so only `RecvDgA` and `RecvDgC`'s
+checks of the tag and of the session per frame apply (`NoDeliverAfterRevoke`,
+`NoCrossFlow`, as they stand). `NoLostOnMove` does not: its agent sends direct
+from its attach on (`datagramsOf`, client/agent/session_datagrams.go), not only
+once it heard the client, so what it sends in the half round trip before the
+client checked its token is lost, as any datagram may be. The client still
+sends only once it checked the token, since before that the far end is not
+proved (`cap_address.pv` 21).
+
 The agent sends no refusal while as many of its answers wait for the stream
 as it may have flows (`answersFull`, client/dgram/limits.go). To the client
 that is `RecvA`'s `refuse` still unread in `a2c`: the refused flow is live at
@@ -902,7 +912,7 @@ refusal, and `ExpireC` ends the client's flow (`AllFlowsEnd` needs no answer).
 | `Read` (flow table, queue), `RecvC`, `ExpireC`, `NoticeC` | client/dgram/client.go |
 | `RecvA`, `ReplyA`, `ExpireA`, `Revoke`, `CleanupA` | client/dgram/server.go |
 | `RecvDgC`, `RecvDgA` (the association's half), the direct branch of `Read` and `ReplyA`, spill | client/dgram/direct.go |
-| `RecvDgA` and `RecvDgC` (the tag and the session's state per frame), the direct send gate (`aheard`, `cbnd`) | client/agent/direct_datagram.go |
+| `RecvDgA` and `RecvDgC` (the tag and the session's state per frame), the direct send gate (`aheard`, `cbnd`) | client/agent/direct_datagram.go, client/agent/session_datagrams.go |
 | `BindA` (attach, then the token) | client/agent/direct_server.go `acceptDirect` |
 | `BindC` (the agent's token checked) | client/agent/direct_client.go `tokenCheck` |
 | the stream, its one sender, `Cut` | client/dgram/assoc.go |

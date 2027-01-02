@@ -875,6 +875,10 @@ func (d *DirectClient) start(first, addrs, raw net.Conn, told bool) *DirectSessi
 // association (dgram.Client.SetDirect).
 func (s *DirectSession) Datagrams() dgram.Direct { return s.dg }
 
+// SessionDatagrams is the session's datagrams with no association over them
+// (send/peer).
+func (s *DirectSession) SessionDatagrams() *SessionDatagrams { return datagramsOf(s.dg, true) }
+
 // Conn is the net.Conn the session's TLS runs on.
 func (s *DirectSession) Conn() net.Conn { return s.nc }
 
@@ -1090,7 +1094,7 @@ func (s *DirectSession) tryDirect(proved <-chan struct{}) (string, int) {
 	if path == PathPunched {
 		n = &s.d.punchedN
 	}
-	tc := &tokenCheck{pathStream: pathStream{Conn: st, sent: &n.sent, recv: &n.recv}, ready: make(chan struct{})}
+	tc := &tokenCheck{pathStream: pathStream{Conn: st, sent: &n.sent, recv: &n.recv, turns: newTurns()}, ready: make(chan struct{})}
 	s.pickHold(p, peer)
 	heard := new(atomic.Bool)
 	q := p.q
