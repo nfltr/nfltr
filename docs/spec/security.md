@@ -74,8 +74,11 @@ Anything less is refused at start:
 - **Always TLS.** On loopback with neither form the relay makes a
   self-signed certificate; a non-loopback `--listen` needs `--tls-cert` and
   `--tls-key`, or `--tls-self-signed` (ECDSA P-256 in `<data-dir>/tls/`,
-  kept across restarts; every start prints the SHA-256 fingerprint). Half a
-  key pair, or both forms, is refused.
+  kept across restarts; every start prints the SHA-256 fingerprint), or
+  `--tls-auto` (one public name's certificate by ACME TLS-ALPN-01, RFC 8737,
+  kept with its key and the account key 0600 in the same directory; only a
+  handshake for that name gets it, any other the self-signed one). Half a
+  key pair, or two forms, is refused.
 - **Machine certificates only.** The data dir holds the machine CA
   (`machine-ca/`, its key 0600) and the `machines` file; the first start
   writes machine `admin`'s single-use enrolment code to

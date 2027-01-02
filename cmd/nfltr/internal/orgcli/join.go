@@ -65,8 +65,11 @@ func formatInvite(b inviteBundle) string {
 // parseInviteBundle reads the pairs of an invite's text, on one line or
 // several; a missing, repeated or unknown key refuses it.
 func parseInviteBundle(data []byte) (inviteBundle, error) {
-	bad := errors.New("not an nfltr invite: paste the whole text you were sent (it starts with \"invite nfltr-org-invite-v1.\")")
 	f := strings.Fields(string(data))
+	bad := errors.New("not an nfltr code or invite: paste the whole text you were sent. A code (nfltr machines add, nfltr-relay machines code) starts with " + MachineCodePrefix + " and an invite (nfltr people invite) with \"invite nfltr-org-invite-v1.\"; nothing was changed")
+	if len(f) > 0 && f[0] == "invite" {
+		bad = errors.New("not a whole nfltr invite: paste the whole text you were sent (it starts with \"invite nfltr-org-invite-v1.\"); nothing was changed")
+	}
 	if len(f)%2 != 0 {
 		return inviteBundle{}, bad
 	}

@@ -48,6 +48,7 @@ func newLabOn(t *testing.T, lim anonshare.Limits, loss float64, quic bool) *simL
 		viper.Set("nf1.enabled", true)
 		viper.Set("nf1.hosts", []string{relayName})
 		viper.Set("nf1.anon.enabled", true)
+		viper.Set("nf1.parked.enabled", true)
 	})
 	l := &simLab{n: memnettest.NewNet(1), mid: anonrelaytest.NewLossy(1, loss, 10*time.Millisecond)}
 	router := anonrelaytest.NewLossRouter(1, loss, 10*time.Millisecond)

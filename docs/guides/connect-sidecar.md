@@ -257,6 +257,9 @@ part of it. The agent forms (`<agent>/<service>`,
   `"bytes_in":79,"bytes_out":22` (catproto, `TestCloseEventCountsExecFraming`).
   `reason`, when there is one, is what the code does not say: the
   refusal's reason, `drain_deadline`, `session_forgotten` or `holder_gone` (below).
+  `approve`, on an `error` event while this machine's access requests for the
+  target wait for an answer, lists the command an approver runs for each
+  (`nfltr access approve r-...`), ready to send them (`TestRefusalGivesTheApproversLines`).
 - Exit codes (also the `code` of an `error` event):
 
   | exit | code | when |

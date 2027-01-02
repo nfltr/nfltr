@@ -76,7 +76,10 @@ PartFull == n >= Part /\ Mutant # "no-part"
 DayFull == (Closed \/ (Mutant = "zero-is-none" /\ Total = 0)) /\ Mutant # "open-past-total"
 
 \* Rendezvous.OpenApp: the pool's part, its day, then the relay's sessions.
-OpenApp(b) ==
+\* meets: the box is for two apps that paired before and meet again
+\* (send/peer Meet, send/spec/PeerMeet.tla), which the relay counts and refuses
+\* as any app's (meeting-free: it does not count it).
+OpenApp(b, meets) ==
     /\ Rolled /\ st[b] = "none"
     /\ IF PartFull \/ DayFull
        THEN /\ act' = IF PartFull THEN "part-full" ELSE "day-full"
@@ -86,9 +89,9 @@ OpenApp(b) ==
             /\ UNCHANGED <<st, named, n, late>>
        ELSE /\ st' = [st EXCEPT ![b] = "open"]
             /\ named' = [named EXCEPT ![b] = TRUE]
-            /\ n' = n + 1
+            /\ n' = IF Mutant = "meeting-free" /\ meets THEN n ELSE n + 1
             /\ late' = (late \/ Closed)
-            /\ act' = "open-app"
+            /\ act' = IF meets THEN "open-meeting" ELSE "open-app"
     /\ UNCHANGED <<day, used, clock, carried, plain, wronged>>
 
 \* Rendezvous.OpenWire: an open that names nothing meets the relay's own
@@ -172,7 +175,7 @@ Roll ==
     /\ UNCHANGED <<st, named, n, clock, carried, plain, wronged, late>>
 
 Next ==
-    \/ \E b \in Boxes : OpenApp(b) \/ OpenPlain(b) \/ Claim(b) \/ Free(b)
+    \/ \E b \in Boxes : (\E meets \in BOOLEAN : OpenApp(b, meets)) \/ OpenPlain(b) \/ Claim(b) \/ Free(b)
     \/ \E b \in Boxes, k \in Sizes : Carry(b, k) \/ Cut(b, k) \/ CarryPlain(b, k)
     \/ Clock \/ Roll
 
@@ -211,5 +214,6 @@ WitnessCut == act # "cut"
 WitnessNewDay == ~(act = "open-app" /\ day = 1 /\ carried[0] = Total)
 WitnessClockBack == ~(clock < day /\ act = "open-app")
 WitnessPlainOnClosedDay == ~(act = "carry-plain" /\ Closed)
+WitnessMeeting == ~(act = "open-meeting" /\ n = Part)
 WitnessNoTotal == ~(carried[0] = MaxBytes)
 =============================================================================

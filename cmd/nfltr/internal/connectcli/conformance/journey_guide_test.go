@@ -4,6 +4,7 @@
 package conformance
 
 import (
+	"bufio"
 	"bytes"
 	"fmt"
 	"io"
@@ -363,16 +364,19 @@ func TestJourneyGuides(t *testing.T) {
 
 // demoVendorAccess: a customer lets a vendor's engineer reach one service
 // for a while, sees the request, revokes with the session open, and reads
-// the record. Two organisations in two relay accounts, as the example
-// vendor-access (github.com/nfltr/examples) sets up with one command; here
-// that setup is the harness's (story organisation counts its steps), on
-// real nfltr and nfltr-relay processes in place of containers.
+// the record. It starts from clean homes and a relay nobody enrolled at:
+// the page's own commands make the two organisations, each in a relay
+// account of its own, on real nfltr and nfltr-relay processes.
 func demoVendorAccess(t *testing.T) {
-	j := newJourney(t)
-	customer, site, engineer := j.machine("customer", "admin"), j.machine("site-1", "admin"), j.machine("eng-1", "")
-	j.login(customer, true)
-	j.addMachine(customer, site)
-	j.login(engineer, true)
+	if os.Getenv("NFLTR_JOURNEY") != "1" {
+		t.Skip("the out-of-the-box journey runs with NFLTR_JOURNEY=1 (make test-journey)")
+	}
+	r := newRelay(t, nil)
+	r.firstFree = true
+	r.start(t)
+	j := journeyOn(t, r)
+	vendor, engineer := j.machine("vendor", ""), j.machine("eng-1", "vendor")
+	customer, site := j.machine("customer", ""), j.machine("site-1", "customer")
 	console := serve(t, echo)
 
 	g := j.guide("your-software-in-customer-networks.md", "vendor-access", map[string]string{
@@ -381,25 +385,50 @@ func demoVendorAccess(t *testing.T) {
 		"<their organisation id>": `reach it with: nfltr pipe --org (o-\S+)`,
 		"<grant>":                 `approved: grant ([0-9a-f]+)`,
 	})
-	g.own = []string{"localhost:7001", "127.0.0.1:" + strconv.Itoa(console.port())}
+	g.own = []string{
+		"localhost:7001", "127.0.0.1:" + strconv.Itoa(console.port()), "127.0.0.1:8001", "127.0.0.1:0",
+		"nfltr relay machines", nfltrtestbin.Relay(t) + " machines", "~/nfltr-relay", filepath.Join(r.dir, "relay"),
+	}
+	joinCode := func(out string) string { return regexp.MustCompile(`(?m)^nfltr-join-v1\.\S+`).FindString(out) }
+	code := joinCode(g.run(vendor, "relay"))
+	j.movedKeys(vendor, g.run(vendor, "vendor", code, "vendor", journeyPass, journeyPass, "n")) // the keys stay for the rotation below
+	j.waitIssuer(vendor)
+	g.run(engineer, "engineer", joinCode(g.run(vendor, "vendor")))
+	code = joinCode(g.run(vendor, "relay"))
+	j.movedKeys(customer, g.run(customer, "customer", code, journeyPass, journeyPass, "n"))
+	j.waitIssuer(customer)
+	g.run(site, "site-1", joinCode(g.run(vendor, "relay")))
+	out := g.run(customer, "customer")
+	if !regexp.MustCompile(`on the relay run nfltr relay machines code --data-dir <its data dir> --name site-1 --account m-\S+; `).MatchString(out) {
+		t.Errorf("machines add on a relay that is not the customer's does not name the relay's command:\n%s", out)
+	}
+	g.run(site, "site-1", joinCode(out))
 	g.start(site, "site-1", `site-1/console`)
 	g.run(customer, "customer", journeyPass) // the invite
 	early := j.pipeRefusal(engineer, "site-1/console")
 	j.check("vendor-access: the engineer dials before asking", strings.Contains(early, "nfltr access request"), early)
 	g.run(engineer, "engineer") // the request
-	if out := g.run(customer, "customer"); !strings.Contains(out, "TICKET-4821") || !strings.Contains(out, "site-1/console") {
-		t.Fatalf("the customer does not see what is asked and why:\n%s", out)
+	if out := g.run(customer, "customer"); !strings.Contains(out, "TICKET-4821") || !strings.Contains(out, "site-1/console") || !strings.Contains(out, "answers with nfltr access approve r-") {
+		t.Fatalf("the customer does not see what is asked, why and how to answer:\n%s", out)
 	}
 	g.run(customer, "customer", "y") // the approval
 
 	session := j.held(engineer, g.line(engineer, "engineer"))
 	session.say(t, "status")
+	forward := g.start(engineer, "engineer", `listening -> site-1/console on 127\.0\.0\.1:\d+`)
+	local := regexp.MustCompile(`site-1/console on (127\.0\.0\.1:\d+)`).FindStringSubmatch(forward.output())[1]
+	if got := echoOnce(t, local); got != "page\n" {
+		t.Fatalf("through the forwarded port: %q\n%s", got, forward.output())
+	}
 	g.run(customer, "customer") // the revoke, the session open
 	at := time.Now()
 	if code := session.p.exitCode(t, 30*time.Second); code == 0 {
 		t.Errorf("the revoked session ended with exit 0, as if whole:\n%s", session.p.output())
 	}
 	t.Logf("the open session ended %.1f s after the revoke", time.Since(at).Seconds())
+	if got := echoOnce(t, local); got != "" {
+		t.Errorf("the forwarded port still reaches the service after the revoke: %q", got)
+	}
 	j.refusalNamesRequest(j.pipeRefusal(engineer, "site-1/console", "--org", regexp.MustCompile(g.values["<their organisation id>"]).FindStringSubmatch(g.seen)[1]), "after the revoke")
 	// A machine sends its record at most every 30 s (nfltr access help).
 	cut := regexp.MustCompile(`site-1/console.*grant r-\S+ by owner@.* revoked `)
@@ -411,7 +440,7 @@ func demoVendorAccess(t *testing.T) {
 	if out := g.run(customer, "customer"); !cut.MatchString(out) {
 		t.Fatalf("the customer's record does not show the session, its grant, its approver and the revoke:\n%s", out)
 	}
-	g.done(10, 10*time.Minute)
+	g.done(37, 10*time.Minute)
 
 	// The next visit: a new request with the same invite, after the revoke.
 	again := j.guide("your-software-in-customer-networks.md", "vendor-again", g.values)
@@ -445,6 +474,21 @@ func demoVendorAccess(t *testing.T) {
 	if out, _ := j.cmd(customer, "", false, "org", "status").CombinedOutput(); !strings.Contains(string(out), "root key "+key[2]) {
 		t.Fatalf("the root key nfltr org partner printed is not the one nfltr org status shows on the customer's machine:\n%s", out)
 	}
+}
+
+// echoOnce sends one line to the echo service behind addr and returns what
+// came back: "" when the connection was refused or cut.
+func echoOnce(t *testing.T, addr string) string {
+	t.Helper()
+	c, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	_ = stalltest.SetDeadline(c, 30*time.Second)
+	_, _ = io.WriteString(c, "page\n")
+	got, _ := bufio.NewReader(c).ReadString('\n')
+	return got
 }
 
 // organisationDemo is demoOrganisation with every machine a home on this

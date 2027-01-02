@@ -75,6 +75,8 @@ type ListenOptions struct {
 	// (agentservices.ParkedHeader): no credential,
 	// Direct on. It takes small messages (DialOptions.Message) too, which
 	// Accept returns with Conn.Message true; every other session is direct.
+	// With DirectRelayed it takes messages only, and whoever has the address
+	// learns none of this machine's from it.
 	Parked bool
 	// Plain serves a plain service though Config.Org is set.
 	Plain bool
@@ -260,7 +262,7 @@ func listenService(cfg Config, service string, o ListenOptions) (agent.Service, 
 		if cfg.Token == "" && cfg.ClientCert == nil && !o.Share {
 			// no credential: served anonymously, its relay carrying
 			// signalling only
-			if o.Direct != DirectOn {
+			if o.Direct != DirectOn && !(o.Parked && o.Direct == DirectRelayed) {
 				return s, usage("Listen: an address served with no account (no Token or ClientCert) takes direct paths only: Direct on (datagram services: not yet)")
 			}
 			l, err := o.Address.WithAnonymous()

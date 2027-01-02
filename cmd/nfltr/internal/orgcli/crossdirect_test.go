@@ -142,6 +142,7 @@ func TestAccessVendorDirectGrantWithTheIssuerOff(t *testing.T) {
 	if _, out, _ := eng.access("grants"); !strings.Contains(out, waits(second)) || strings.Count(out, "waiting on approver") != 2 {
 		t.Fatalf("eng's grants after a second ask and a refused third: %q, want the two that wait", out)
 	}
+	approversLines(t, eng, id, second)
 	waitFor(t, "the status lists the second request", func() bool { _, out, _ := alice.access("grants"); return strings.Contains(out, second) })
 	alice.accessOK("deny", second)
 	if _, out, _ := eng.access("grants"); !strings.Contains(out, "the approver of organisation "+inv.Org+" denied request "+second+"; run nfltr access request web-1/web --org "+inv.Org) || strings.Contains(out, waits(second)) || !strings.Contains(out, waits(id)) {
@@ -446,7 +447,7 @@ func TestAccessVendorRequestReadInTheBoxWithTheIssuerOff(t *testing.T) {
 	if next := "next: ask an approver of organisation " + cid + " to run nfltr access approve " + id + ", then run nfltr access grants here"; !strings.Contains(out, next) {
 		t.Fatalf("the vendor's request names no next step %q:\n%s", next, out)
 	}
-	if _, out, errs := alice.access("grants"); !strings.Contains(out, "request "+id+": organisation "+vid+", which this machine has no name for (claims: \"person:eng@vendor.example\") asks for") || !strings.Contains(out, "not yet in the status") {
+	if _, out, errs := alice.access("grants"); !strings.Contains(out, "request "+id+": organisation "+vid+", which this machine has no name for (claims: \"person:eng@vendor.example\") asks for") || !strings.Contains(out, "not yet in the status") || !strings.Contains(out, "; an approver answers with nfltr access approve "+id+" or nfltr access deny "+id+"\n") {
 		t.Fatalf("alice's grants do not show the request in the box: %q %s", out, errs)
 	}
 	if code, out, errs := alice.access("approve", "--yes", "--wait", "1s", "--vendor-name", "Acme support", id); code != 0 || !strings.Contains(out, "the grant is in the requester's drop box") ||

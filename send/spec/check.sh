@@ -1,5 +1,5 @@
 #!/bin/sh
-# check.sh: TLC on Resume.tla, End.tla, Commit.tla, Offer.tla, Stripe.tla, Reopen.tla, SwitchStatus.tla, Delivered.tla, CopyEnd.tla, InboxLink.tla, InboxGrant.tla, InboxPair.tla, InboxStore.tla and OwnInbox.tla (spec/README.md): the model with -coverage 1000
+# check.sh: TLC on Resume.tla, End.tla, Commit.tla, Offer.tla, Stripe.tla, Reopen.tla, SwitchStatus.tla, Delivered.tla, CopyEnd.tla, InboxLink.tla, InboxGrant.tla, InboxPair.tla, InboxStore.tla, OwnInbox.tla and PeerMeet.tla (spec/README.md): the model with -coverage 1000
 # (exit 1 on an action no state took), each witness violated, each mutant
 # caught. java and tla2tools.jar from $TLA_JAVA and $TLA_JAR, else
 # github.com/nfltr/link's scripts/fetch-tla.sh output (the pinned versions).
@@ -228,6 +228,18 @@ done
 for m in no-lock app-keeps new-door dead-end share-unasked revoke-direct share-each message-carries both-open code-again from-the-start; do
 	catch OwnInbox "OwnInbox-mutant-$m"
 	if v=$(grep -E -o 'Invariant [A-Za-z]+ is violated|Temporal propert(y [A-Za-z]+ was|ies were) violated' "$tmp/OwnInbox-mutant-$m.out"); then echo "ok   OwnInbox mutant $m caught ($v)"; else echo "FAIL OwnInbox mutant $m not caught"; miss; fail=1; fi
+done
+# PeerMeet: two apps that paired meet again. -deadlock: as OwnInbox.
+tlc PeerMeet PeerMeet -deadlock -coverage 1000
+if grep -q 'No error has been found' "$tmp/PeerMeet.out" && ! grep -qE '^  <[A-Za-z]+ line .*>: 0:0$' "$tmp/PeerMeet.out"; then echo "ok   PeerMeet: invariants and Meets hold, every action taken"
+else echo "FAIL PeerMeet"; cat "$tmp/PeerMeet.out"; fail=1; fi
+for c in WitnessMet WitnessMetAgain WitnessSameCode WitnessTwoAsk WitnessForgotten WitnessSessionOutlives; do
+	catch PeerMeet "PeerMeet$c"
+	if grep -q "Invariant $c is violated" "$tmp/PeerMeet$c.out"; then echo "ok   PeerMeet $c violated (reachable)"; else echo "FAIL PeerMeet $c not violated"; miss; fail=1; fi
+done
+for m in no-proof serves-on stays-open offer-each dead-code; do
+	catch PeerMeet "PeerMeet-mutant-$m"
+	if v=$(grep -E -o 'Invariant [A-Za-z]+ is violated|Temporal propert(y [A-Za-z]+ was|ies were) violated' "$tmp/PeerMeet-mutant-$m.out"); then echo "ok   PeerMeet mutant $m caught ($v)"; else echo "FAIL PeerMeet mutant $m not caught"; miss; fail=1; fi
 done
 # PhoneBuffer: a person's computers keep files for their phone, with no readable
 # copy and (PhoneBufferCopies) with one. Zero coverage only in the steps of

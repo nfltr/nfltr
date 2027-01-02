@@ -819,14 +819,14 @@ func (o SessionOptions) errorEvent(err error, fallback nfnet.Code) Event {
 		}
 		ev.Message += customerHint(nfnet.CodeE2EEClientRefused, "", org, o.target())
 		if rootBehind(o.org()) { // whatever its grants: no machine admits the old root
-			ev.Message = rootBehindSaid(o.target())
+			ev.Message, ev.Approve = rootBehindSaid(o.target()), nil
 		}
 	}
 	if ev.Code == nfnet.CodeNotFound.String() && o.Target.Org != "" && o.org() != nil { // the relay lets nobody through on a pass that ended
 		id, n := o.org(), o.Target.Name
 		_, pass := id.CrossPassCertificate(o.Target.Org, n.Service, n.Where)
 		if word := id.CrossPassWord(o.Target.Org, pass, n.Service, n.Where, democlock.Now()); word != "" {
-			ev.Message = word + " (" + err.Error() + ")"
+			ev.Message, ev.Approve = word+" ("+err.Error()+")", nil
 			return ev
 		}
 	}

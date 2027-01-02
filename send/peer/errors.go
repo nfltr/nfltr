@@ -25,7 +25,7 @@ var (
 	// ErrUnused is Offer's session's: nobody joined in 10 minutes.
 	ErrUnused = errors.New("nobody joined within 10 minutes: offer again and give out the new code")
 	// ErrOver ends a session after its hour.
-	ErrOver = errors.New("a session lasts an hour and this one's is over: offer a new code to go on")
+	ErrOver = errors.New("a session lasts an hour and this one's is over: meet again with its pairing, or offer a new code, to go on")
 	// ErrBudget is the relay's byte limits, of a session or of this
 	// network's day.
 	ErrBudget = errors.New("the relay carried all it carries for this session or this network today: try again tomorrow, or run your own relay")
@@ -33,11 +33,15 @@ var (
 	ErrFull = errors.New("the public relay is full for apps; run your own")
 	// ErrBusy is a relay with no room, or with as many sessions or offers of
 	// this network as it takes at once or an hour.
-	ErrBusy = errors.New("too many sessions at the relay now, or offered from this network: close one, or try again in a few minutes")
+	ErrBusy = errors.New("too many sessions at the relay now, or offered or waiting from this network: close one, or try again in a few minutes")
 	// ErrStreams is Open's, of a session with as many streams as it holds.
 	ErrStreams = errors.New("this side has 1,024 streams open, the most a session holds: close some first")
 	// ErrPeerGone ends a session whose other side stopped without a Close.
-	ErrPeerGone = errors.New("the connection to the other side is lost (its program ended, or one of the two lost its network): offer a new code to go on")
+	ErrPeerGone = errors.New("the connection to the other side is lost (its program ended, or one of the two lost its network): meet again with its pairing, or offer a new code, to go on")
+	// ErrAbsent is Meet's: its ctx ended and the other side had not come.
+	ErrAbsent = errors.New("the other side did not come: have its app open and waiting too, then meet again; if it removed this pairing, pair again with a new code")
+	// ErrPairing is Meet's: these bytes are no Pairing.
+	ErrPairing = errors.New("these bytes are no pairing, or a damaged one: pair again with a new code")
 	// ErrRelay is a relay that cannot be reached, or carries no sessions.
 	ErrRelay = errors.New("no session at this relay: check this machine's network, the relay's name, and that it takes sessions without an account")
 	// ErrDirectOnly is a relay that carries nothing now.

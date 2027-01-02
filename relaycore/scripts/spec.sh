@@ -1168,11 +1168,11 @@ mutants)
 	done
 	# AppPool.tla: the boxes apps open past their part of the relay or their
 	# bytes a day, or at the cost of the other shares.
-	for b in no-part claim-frees never-given-back check-after open-past-total stay-open plain-in-pool counts-plain roll-back; do
+	for b in no-part claim-frees never-given-back check-after open-past-total stay-open plain-in-pool counts-plain roll-back meeting-free; do
 		expect AppPool.cfg AppPool.tla "apps:$b" -e "$m$b\"/"
 	done
 	expect AppPoolOff.cfg AppPool.tla "apps:zero-is-none" -e "${m}zero-is-none\"/"
-	for w in PartFull PlainBesideFull DayFull Cut NewDay ClockBack PlainOnClosedDay; do
+	for w in PartFull PlainBesideFull DayFull Cut NewDay ClockBack PlainOnClosedDay Meeting; do
 		expect AppPool.cfg AppPool.tla "witness:apps-$w" -e "s/^    TypeOK\$/    Witness$w/"
 	done
 	expect AppPoolOff.cfg AppPool.tla "witness:apps-NoTotal" -e "s/^    TypeOK\$/    WitnessNoTotal/"

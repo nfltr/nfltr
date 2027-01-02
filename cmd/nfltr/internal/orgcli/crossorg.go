@@ -127,10 +127,12 @@ func crossRequest(ctx context.Context, e env, v memberView, cid, where, service,
 			ans.Request, where, service, cid, dur, atMost, cid, wait, e.now().Add(orgpki.OrderLife).UTC().Format(time.RFC3339))
 		fmt.Fprintf(e.stdout, "next: ask an approver of organisation %s to run nfltr access approve %s, then run nfltr access grants here; once approved, reach it with: %s\n",
 			cid, ans.Request, reach)
+		fmt.Fprint(e.stdout, transportcli.SendApprover(asked.Approve()))
 		return nil
 	}
 	fmt.Fprintf(e.stdout, "request %s: %s/%s of organisation %s for %s%s; its approver answers with nfltr access approve %s; once approved, reach it with: %s\n",
 		ans.Request, where, service, cid, dur, atMost, ans.Request, reach)
+	fmt.Fprint(e.stdout, transportcli.SendApprover("nfltr access approve "+ans.Request))
 	return nil
 }
 
@@ -138,7 +140,8 @@ func crossRequest(ctx context.Context, e env, v memberView, cid, where, service,
 // nfltr access grants lists it.
 type askedRow struct {
 	transportcli.CrossAsk
-	State string `json:"state"` // transportcli.AskWaiting, AskEnded, AskDenied, AskLapsed or AskBack
+	State   string `json:"state"`             // transportcli.AskWaiting, AskEnded, AskDenied, AskLapsed or AskBack
+	Approve string `json:"approve,omitempty"` // while it waits: the line its approver types
 }
 
 // askedFor is how long nfltr access grants still lists a request that was
@@ -213,7 +216,11 @@ func (v memberView) asked(now time.Time) []askedRow {
 			over = a.Back
 		}
 		if a.Where != "" && now.Sub(over) < askedFor {
-			out = append(out, askedRow{CrossAsk: a, State: a.State(now)})
+			r := askedRow{CrossAsk: a, State: a.State(now)}
+			if r.State == transportcli.AskWaiting {
+				r.Approve = a.Approve()
+			}
+			out = append(out, r)
 		}
 	}
 	return out
@@ -224,7 +231,7 @@ func (v memberView) asked(now time.Time) []askedRow {
 func (r askedRow) line(now time.Time) string {
 	what := fmt.Sprintf("request %s: this machine asked organisation %s for %s:%s for %s (%s): ", r.ID, r.Org, orgid.KindMachine, r.Target(), time.Duration(r.ForS)*time.Second, orDash(r.Reason))
 	if r.State == transportcli.AskWaiting {
-		return what + r.Waits() + "; once approved, reach it with: " + transportcli.GrantedCommand(svcname.Name{Where: r.Where, Service: r.Service}, r.Org)
+		return what + r.Waits() + "; once approved, reach it with: " + transportcli.GrantedCommand(svcname.Name{Where: r.Where, Service: r.Service}, r.Org) + "\n" + strings.TrimSuffix(transportcli.SendApprover(r.Approve), "\n")
 	}
 	return what + r.Refused(now)
 }

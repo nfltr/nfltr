@@ -15,6 +15,7 @@ import (
 	"github.com/nfltr/nfltr/cmd/nfltr/internal/cliconfig"
 	"github.com/nfltr/nfltr/cmd/nfltr/internal/cliutil"
 	"github.com/nfltr/nfltr/cmd/nfltr/internal/fleetapi"
+	"github.com/nfltr/nfltr/cmd/nfltr/internal/machinecli"
 	"github.com/nfltr/nfltr/cmd/nfltr/internal/orgcli"
 	"github.com/nfltr/nfltr/cmd/nfltr/internal/teststep"
 	"github.com/nfltr/nfltr/internal/platform/proxyurl"
@@ -90,7 +91,7 @@ func machinesAdd(args []string, getenv func(string) string, stdout, stderr io.Wr
 		code, err = MintCode(getenv, name, relayGroup)
 		if se, ok := errors.AsType[fleetapi.StatusError](err); ok && inOrg && (se.Status == http.StatusNotFound || se.Status == http.StatusForbidden) && ownRelayAPI(getenv) {
 			code, err = "", nil
-			fmt.Fprintf(stderr, "Your relay mints enrolment codes only for its admin machine, which this is not: %s needs its relay account first (nfltr-relay machines code on the relay, then nfltr join with that code there).\n", name)
+			fmt.Fprintf(stderr, "Your relay mints enrolment codes only for its admin machine, which this is not. Unless %s is enrolled there already, first on the relay run %s; on %s run nfltr join with the code it prints, then nfltr join again with the code below.\n", name, relayCodeCmd(getenv, name), name)
 		}
 		if err != nil && !inOrg {
 			return fail(stderr, "machines add", err)
@@ -112,20 +113,35 @@ func machinesAdd(args []string, getenv func(string) string, stdout, stderr io.Wr
 	}
 	fmt.Fprintln(stderr, madeLine(made))
 	if relayErr != nil {
-		return fail(stderr, "machines add", relayless(made, relayErr, m.Relay != "" && !proxyurl.IsHostedRelay(m.Relay)))
+		ownCmd := ""
+		if m.Relay != "" && !proxyurl.IsHostedRelay(m.Relay) {
+			ownCmd = relayCodeCmd(getenv, name)
+		}
+		return fail(stderr, "machines add", relayless(made, relayErr, ownCmd))
 	}
 	fmt.Fprintln(stderr, nextLine(made))
 	return 0
 }
 
+// relayCodeCmd makes name's enrolment code on a relay of one's own, in this
+// machine's account: without --account the relay starts a new one, which
+// the organisation's code cannot join.
+func relayCodeCmd(getenv func(string) string, name string) string {
+	account := "<a machine of this account>"
+	if mc := machinecli.ForRelay(getenv("NFLTR_SERVER")); mc != nil {
+		account = mc.MachineID()
+	}
+	return "nfltr relay machines code --data-dir <its data dir> --name " + name + " --account " + account
+}
+
 // relayless says of the organisation's code m, shown, that the relay made
 // no enrolment code to go with it (err), and what the new machine runs
-// instead: at a relay of one's own (own: the code names it) that relay's
-// code first, at nfltr.xyz the sign-in in the browser.
-func relayless(m orgcli.CodeMade, err error, own bool) error {
+// instead: at a relay of one's own (ownCmd, its relayCodeCmd; else "") that
+// relay's code first, at nfltr.xyz the sign-in in the browser.
+func relayless(m orgcli.CodeMade, err error, ownCmd string) error {
 	do := fmt.Sprintf("on %s run nfltr login --join - and paste this code (it signs the machine in, then joins)", m.Name)
-	if own {
-		do = fmt.Sprintf("on the relay run nfltr-relay machines code --name %s, then on %s nfltr join with the code it prints and nfltr join again with this one", m.Name, m.Name)
+	if ownCmd != "" {
+		do = fmt.Sprintf("on the relay run %s, then on %s nfltr join with the code it prints and nfltr join again with this one", ownCmd, m.Name)
 	}
 	return fmt.Errorf("the code above stands, but the relay did not make the enrolment code that goes with it: %w; to finish, %s within %s.%s", err, do, lifeOf(m), endOf(m))
 }

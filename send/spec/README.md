@@ -789,6 +789,46 @@ relay's limits relay-core's `ParkedAddr.tla`. 17,616 states.
 | `code-again` | a claimed code, which works no more, is named again | `Ended` |
 | `from-the-start` | a session on the other path sends the file again | `NothingTwice` |
 
+### PeerMeet.tla
+
+`PeerMeet.tla` models two programs of `send/peer` that paired once and meet
+again with no code: `OwnInbox.tla`'s message and share, without its file. The
+host waits at its parked address (`HostMeets`); a guest asks there and proves
+its key (`GuestMeets`, `Ask`), gets the code of an ordinary app session, claims
+it once (`Claim`, `Up`) or asks again (`AnswerLost`, `Again`), over programs
+that end (`GuestEnds`, `HostEnds`), the session's hour (`Hour`, `HostLearns`,
+`GuestLearns`) and a side that forgets (`HostForgets`, `GuestForgets`). The
+guest's file is in use twice, and a stranger knows the address. Who reads a code
+is relay-core's `AnonShare.tla`'s, the address's limits `ParkedAddr.tla`'s, the
+session's place in the apps' part `AppPool.tla`'s. 17,864 states; with three
+guests, run by hand, 187,810.
+
+| invariant / property | meaning |
+|---|---|
+| `RemovedStaysOut` | no session comes up once a side forgot the pairing |
+| `StrangerStaysOut` | nor with who has the address and no key of the pairing |
+| `OneOffer` | the host has one box at a time |
+| `OneSession`, `OneGuest` | a guest whose session lives has the host's, and only one has |
+| `Meets` | while both keep the pairing the two meet, unless the behaviour's offers are used up |
+
+| witness (violated) | shows |
+|---|---|
+| `WitnessMet`, `WitnessMetAgain` | a meeting; another one after the hour |
+| `WitnessSameCode` | an answer was lost, and the two meet all the same with the same offer |
+| `WitnessTwoAsk` | two guests have one code, and one of them the session |
+| `WitnessForgotten` | a guest asks where nobody answers any more |
+| `WitnessSessionOutlives` | a session that is up goes on after both forgot |
+
+| mutant | the failure it plants | caught by |
+|---|---|---|
+| `no-proof` | who has the address is taken for the guest | `StrangerStaysOut` |
+| `serves-on` | the address stays served after its side forgot the pairing | `RemovedStaysOut` |
+| `stays-open` | the host takes guests while it has a session | `OneSession` |
+| `offer-each` | each ask opens a session | `OneOffer` |
+| `dead-code` | the code of a session that ended is named again | `Meets` |
+
+The same failures in the code are `send/peer/testdata/mutants.txt`'s.
+
 ### PhoneBuffer.tla
 
 `PhoneBuffer.tla` models a person's own computers that keep files for their
@@ -938,6 +978,8 @@ faults of the code are `cmd/nfltr/internal/inboxd/testdata/mutants.txt`.
 | `InboxStore.tla` | `xfer/objects.go`; nfltr `cmd/nfltr/internal/catcli/place_bucket.go`, `inbox.go` (`add`: `List`) |
 | `OwnInbox.tla` `Asked`, `Swept`, `Serve`, `Yield`, `Land` | nfltr `cmd/nfltr/internal/inboxd/parked.go` (`shareFor`, `runShare`, `endShares`), `grantserve.go`, `ownapp.go` (`serveGrants`: `Serve`, `Yield`), `links.go`; `cmd/nfltr/internal/anoncli/inboxshare.go` |
 | `OwnInbox.tla` `Direct`, `Late`, `Claim`, `Reopen`, `Forget`, `Again`, `Send` | nfltr `cmd/nfltr/internal/anoncli/inboxway.go` (`find`, `share`, `known`, `letGo`), `inbox.go` |
+| `PeerMeet.tla` `HostMeets`, `Ask`, `Up`, `HostForgets` | `peer/meet.go` (`host`, `proved`, `answer`) |
+| `PeerMeet.tla` `GuestMeets`, `Claim`, `Again` | `peer/meet.go` (`guest`, `ask`); `peer/peer.go` (`Offer`, `Join`) |
 | `SwitchStatus.tla` `Open`, `Register`, `Remove` | nfltr `cmd/nfltr/internal/anoncli/stripes.go` `open` (`opening`: pending before the OPEN goes out), `add`, `idleSession.Close` (removed after Stripe.Close) |
 | `SwitchStatus.tla` `Attach` | nfltr `internal/paths/direct.go` (the direct server: `stripes.wait`, `Stripe.Attach`, `pathswitch.Refuse`); link `pathswitch/conn.go` `Attach` (the resend) |
 | `SwitchStatus.tla` `Move`, `Read`, `Ack`, `End` | nfltr `internal/paths/direct.go` (the sender's moves), `stripes.go` `serve`; link `pathswitch/conn.go` `Move`, `Close` |

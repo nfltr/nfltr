@@ -3431,7 +3431,7 @@ box is let in to be cut at its first bytes.
 
 | action | Go |
 |---|---|
-| `OpenApp` | `core/anonshare` `Rendezvous.OpenApp`, `appPool.admit` (from `ServeOpen`, `app` and no pass) |
+| `OpenApp` | `core/anonshare` `Rendezvous.OpenApp`, `appPool.admit` (from `ServeOpen`, `app` and no pass); `meets`: for two apps that paired before (`send/peer` `Meet`), no difference here |
 | `OpenPlain` | `Rendezvous.OpenWire` |
 | `Claim` | `Rendezvous.ClaimChannel` (the box keeps its place) |
 | `Free` | `Rendezvous.free`, every way a box ends |
@@ -3441,14 +3441,15 @@ box is let in to be cut at its first bytes.
 | `Roll` | `appPool.roll` |
 
 Invariants (`AppPool.cfg`: four boxes, three sessions, one of them apps', a
-day of 3 units; `AppPoolOff.cfg`: no day total; `make spec`, 199,166 and
-356,759 distinct states, depth 23): `AppsWithinPart`, `CountIsApps` (the
+day of 3 units; `AppPoolOff.cfg`: no day total; `make spec`, 205,587 and
+381,484 distinct states, depth 23): `AppsWithinPart`, `CountIsApps` (the
 count is the apps' live boxes), `BytesWithinTotal`, `OnlyAppsUseTheDay`,
 `CutClosesDay`, `NoneLate` (no app is opened on a closed day),
 `PlainUntouched`, `OffIsOff`. Mutants (`make spec-mutants`), each caught:
 `no-part`, `claim-frees`, `never-given-back`, `check-after`,
 `open-past-total`, `stay-open`, `plain-in-pool`, `counts-plain`,
-`roll-back`, `zero-is-none`. Witnesses, each violated: `WitnessPartFull`,
+`roll-back`, `zero-is-none`, `meeting-free` (a meeting's box is not counted).
+Witnesses, each violated: `WitnessPartFull`, `WitnessMeeting`,
 `WitnessPlainBesideFull`, `WitnessDayFull`, `WitnessCut`, `WitnessNewDay`,
 `WitnessClockBack`, `WitnessPlainOnClosedDay`, `WitnessNoTotal`. Go:
 `TestAppsHoldAQuarter`, `TestAppsDay`, `TestAppsNoTotal`,

@@ -274,7 +274,7 @@ func newServiceTable(services []Service, pc net.PacketConn) (*ServiceTable, erro
 		if s.NF1 != nil && (!s.Kind.Sessions() || s.E2EE != agentservices.E2EEOn || s.Org != nil || s.Group != "") {
 			return nil, fmt.Errorf("service %q: a capability address (nf1) needs a tcp or udp service with e2ee on and no organisation or group", s.Name)
 		}
-		if s.NF1 != nil && s.NF1.Anonymous() && s.Direct != DirectOn {
+		if s.NF1 != nil && s.NF1.Anonymous() && s.Direct != DirectOn && !(s.NF1.TakesMessages() && s.Direct == DirectRelayed) { // messages alone
 			return nil, fmt.Errorf("service %q: an address served with no account takes direct paths only (want %q)", s.Name, DirectOn)
 		}
 		if s.NF1 != nil && s.Kind == agentservices.UDP {

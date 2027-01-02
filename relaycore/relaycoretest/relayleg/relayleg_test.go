@@ -74,8 +74,9 @@ func (r *legRouter) SendPacket(p qsimnet.Packet) error {
 }
 
 // legBytes counts one party's bytes on its legs to the relay: its TCP
-// connections' and its sockets' datagrams', each way.
-type legBytes struct{ tcpIn, tcpOut, udpIn, udpOut atomic.Int64 }
+// connections' and its sockets' datagrams', each way; conns: the TCP
+// connections it made.
+type legBytes struct{ tcpIn, tcpOut, udpIn, udpOut, conns atomic.Int64 }
 
 func (b *legBytes) String() string {
 	return fmt.Sprintf("tcp in %d out %d, udp in %d out %d", b.tcpIn.Load(), b.tcpOut.Load(), b.udpIn.Load(), b.udpOut.Load())
@@ -168,6 +169,7 @@ func newLegLab(t *testing.T, seed uint64, loss float64, tcpRate int64, quic bool
 		if err != nil {
 			return nil, err
 		}
+		b.conns.Add(1)
 		return legConn{c, b}, nil
 	}
 	party := func(ctx context.Context, b *legBytes) context.Context {
@@ -595,6 +597,81 @@ func TestRelayLegUDPBlockedSessionsSpread(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestRelayLegLaterSessionKeepsItsOwnConnection: once two sessions were open
+// at a time where every datagram is dropped, each later one rides a connection
+// of its own, though no other is open any more: a receiver that closed the
+// sessions that crawled is never put back on the connection they crawled on.
+func TestRelayLegLaterSessionKeepsItsOwnConnection(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		defer legWait(legLinger)
+		lab := newLegLab(t, 1, 0, 0, true)
+		lab.router.blocked.Store(true)
+		nl, _, err := nf1.Mint("relay.test")
+		if err != nil {
+			t.Fatal(err)
+		}
+		l, err := nfnet.Listen(lab.lctx, nfnet.Config{Relay: "relay.test", AgentRelay: lab.relay.GRPC, Agent: "leg", Token: lab.relay.Key, Plaintext: true},
+			"leg", nfnet.ListenOptions{Address: nl, Direct: nfnet.DirectOff})
+		if err != nil {
+			t.Fatalf("Listen: %v", err)
+		}
+		defer l.Close() //nolint:errcheck
+		go func() {
+			for {
+				c, err := l.Accept()
+				if err != nil {
+					return
+				}
+				go func() {
+					_, _ = io.Copy(c, c)
+					_ = c.Close()
+				}()
+			}
+		}()
+		d, err := nfnet.NewDialer(nfnet.Config{Plaintext: true, DialRelay: func(ctx context.Context, _ string) (net.Conn, error) {
+			return lab.dial(ctx, &lab.dia)
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer d.Close()          //nolint:errcheck
+		legWait(5 * time.Second) // the agent registered the address, its link is up
+		// open is a session that carried a byte both ways, and how many
+		// connections the listener made for it.
+		open := func() (*nfnet.Conn, int64) {
+			had := lab.lis.conns.Load()
+			ctx, cancel := context.WithTimeout(lab.dctx, 20*time.Second)
+			defer cancel()
+			c, err := d.Dial(ctx, l.Address(), nfnet.DialOptions{Direct: nfnet.DirectOff})
+			if err != nil {
+				t.Fatalf("Dial: %v", err)
+			}
+			b := []byte{1}
+			if _, err := c.Write(b); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := io.ReadFull(c, b); err != nil {
+				t.Fatal(err)
+			}
+			return c, lab.lis.conns.Load() - had
+		}
+		first, _ := open() // may bring the link up
+		second, own := open()
+		if own != 1 {
+			t.Fatalf("a session beside another: %d connections made, want 1", own)
+		}
+		for range 3 {
+			_, _ = first.Close(), second.Close()
+			legWait(legLinger)
+			if first, own = open(); own != 1 {
+				t.Fatalf("a later session, alone: %d connections made, want 1", own)
+			}
+		}
+		_ = first.Close()
+	})
 }
 
 // TestRelayLegOnQUICIsNotOnTCP: where UDP passes, RelayOnTCP is false: a

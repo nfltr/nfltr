@@ -1,9 +1,9 @@
 ---
 title: Run Your Own Relay (Beta)
 head_title: Run Your Own Relay (Beta) — NFLTR Tutorial
-description: "Beta, step by step: run the nfltr relay on your own Linux VM with nfltr relay serve, your TLS certificate or a pinned self-signed one, enrol each machine with nfltr join and its relay code, then run tunnels, pipes and share links through it."
+description: "Beta, step by step: run the nfltr relay on your own Linux VM with nfltr relay serve, a public TLS certificate it renews itself, your own, or a pinned self-signed one, enrol each machine with nfltr join and its relay code, then run tunnels, pipes and share links through it."
 section: Tutorials
-lead: "**Beta.** By default your machines meet on nfltr.xyz. You can instead run the relay on a VM or machine of your own and join your machines to it, so the path between them stays on your network. It is the same `nfltr` binary: `nfltr relay serve`. You bring the TLS certificate (or let the relay make a self-signed one); each machine enrols with a single-use code and holds a certificate of the relay's own machine CA. This tutorial goes from an empty Linux VM to your machines connected through it. Everything else on this site describes nfltr.xyz."
+lead: "**Beta.** By default your machines meet on nfltr.xyz. You can instead run the relay on a VM or machine of your own and join your machines to it, so the path between them stays on your network. It is the same `nfltr` binary: `nfltr relay serve`. The relay gets and renews a public TLS certificate for its name, or takes yours, or makes a self-signed one; each machine enrols with a single-use code and holds a certificate of the relay's own machine CA. This tutorial goes from an empty Linux VM to your machines connected through it. Everything else on this site describes nfltr.xyz."
 ---
 
 ***
@@ -68,14 +68,17 @@ Nothing else needs to be reachable: the internal API and the Prometheus metrics 
 
 The relay does not listen on the network without TLS. Pick one:
 
+- **A public certificate the relay gets and renews itself**, for a public name such as `relay.example.com`: `--tls-auto --tls-name relay.example.com --http-port 443`. Point the name's A record (and AAAA, if it has one) at this machine and open TCP port 443 to the internet, where Let's Encrypt checks the name; using it accepts their terms of service. If your router or firewall sends port 443 to another port of the relay, give that port as `--http-port` and add `--public-port 443`. Your machines need no pin. The certificate is kept in `<data-dir>/tls` and renewed 30 days before it ends, with no restart. Until the first one is there the relay serves a self-signed one, its log says what is missing, and it tries again by itself. It is for that one name: share links keep their own certificate ([section 7](#shares)).
 - **A certificate your machines already trust** (your company CA, or a public one such as Let's Encrypt via certbot) for the name your machines use, for example `relay.example.com`. Your machines need no pin. Put the PEM files where the relay user can read them, e.g. `/etc/nfltr-relay/fullchain.pem` and `privkey.pem` (mode 0640, group `nfltr-relay`).
 - **A self-signed certificate** that the relay creates once and keeps in `<data-dir>/tls` (ten years). Your machines pin its SHA-256 fingerprint: they trust exactly that certificate, and any other host is verified as before. List every name and IP your machines use with `--tls-name`.
 
 What an organisation signs for this relay (its owner's root at `nfltr org init`, a machine at `nfltr join`) names the relay by the name your machines dial, or by the certificate's fingerprint where they pin it or dial a private name or address, so that no other relay can use it here. The relay knows its names from its certificate: there is nothing to set. Only when something in front of the relay ends TLS, or the certificate is a wildcard, tell the relay the name your machines dial: start it with `NF1_HOSTS=relay.example.com:8444` in its environment (several with spaces between).
 
+**From self-signed to automatic:** stop the relay and start it on the same data directory with `--tls-auto --tls-name relay.example.com` in place of `--tls-self-signed`. Keep the port your machines use: leave `--http-port` as it was, send port 443 to it, and add `--public-port 443`. Nothing changes on your machines. One that reaches the relay by its address, or by any name but that one, still gets the self-signed certificate it pinned; one that reaches it by that name accepts the public one, as long as it has the usual public CAs in its trust store.
+
 ## 3. Start the relay {#start}
 
-Start it once in the foreground as the relay user to create the first machine's enrolment code and see the banner. With your certificate:
+Start it once in the foreground as the relay user to create the first machine's enrolment code and see the banner. With an automatic certificate, start it as the service below instead: port 443 needs the permission its unit gives, and the banner is in its log. With your certificate:
 
 ```bash
 $ sudo -u nfltr-relay nfltr relay serve --data-dir /var/lib/nfltr-relay \
@@ -117,7 +120,7 @@ $ sudo systemctl enable --now nfltr-relay
 $ sudo journalctl -u nfltr-relay | grep 'TLS certificate SHA-256'
 ```
 
-For the self-signed form, use the `--tls-self-signed --tls-name …` flags in `ExecStart` instead of the certificate files. Ports below 1024 need extra capabilities; keep the defaults.
+For the self-signed form, use the `--tls-self-signed --tls-name …` flags in `ExecStart` instead of the certificate files. For the automatic one, use `--tls-auto --tls-name relay.example.com --http-port 443`, and add `AmbientCapabilities=CAP_NET_BIND_SERVICE` under `[Service]`: a port below 1024 needs it. Then `sudo journalctl -u nfltr-relay | grep 'tls:'` shows the certificate issued, or what is missing and when the relay tries again. The metrics `nfltr_relay_proxy_tls_certificate_expiry_timestamp_seconds` and `nfltr_relay_proxy_tls_certificate_last_failure_timestamp_seconds` give its end and the last failed try; `GET /healthz/certs` answers 503 while a renewal fails.
 
 The relay limits each agent to 1000 requests per second, with bursts up to twice that. The start-up log prints the limit, and a request over it is answered 429 with a body naming `--agent-rate-limit`. Change it with `--agent-rate-limit N`, or turn it off with `--agent-rate-limit 0` (which also turns off the per-visitor limit on share links) when every machine on the relay is yours. The number of connected agents is not limited unless you set `--max-agents N`; an agent above it stops with an error naming the limit.
 
@@ -194,7 +197,7 @@ With your own relay, nfltr contacts nothing but your relay on its own: not nfltr
 
 What still goes out, and only because you set it up:
 
-- **Let's Encrypt**, only when a machine shares a link without the wildcard certificate ([section 7](#shares)).
+- **Let's Encrypt**, from the relay with `--tls-auto` ([section 2](#tls)), and when a machine shares a link without the wildcard certificate ([section 7](#shares)).
 - **`nfltr update`** downloads releases from `storage.googleapis.com/nfltr-downloads`, only when you run it, and says so first when your own relay is configured. Nothing in nfltr checks for updates by itself. To keep the relay's VM offline, copy the binary to it instead.
 - **`nfltr login`** signs in to nfltr.xyz; you do not need it with your own relay.
 
@@ -202,13 +205,13 @@ What still goes out, and only because you set it up:
 
 - **Restart** (`sudo systemctl restart nfltr-relay`): the machines and the self-signed certificate stay the same, share codes and messages not yet received stay (in the data directory's `shares.db`), and agents reconnect by themselves (in the check above, within 12 seconds). Certificate files you replace in place (`--tls-cert`, `--tls-key`, for example after a renewal) need no restart: the relay checks them at most every 10 seconds and serves the new pair; a pair that does not load is ignored and the current one kept.
 - **Upgrade**: `sudo nfltr update --apply` (or the two install commands again), then restart. Upgrade the machines' CLIs the same way.
-- **Back up**: stop the relay and copy `/var/lib/nfltr-relay` (`machine-ca/`, `machines`, `shares.db` with its `-wal` and `-shm` files, and `tls/` when self-signed). To restore, put the copy back with the relay stopped and start it: the same machines and share codes.
-- **New machine CA**: stop the relay, delete `machine-ca/`, `machines` and `admin-enrol-code`, start it, and enrol each machine again with a new code. **New self-signed certificate**: delete `tls/` the same way; machines need the new pin.
+- **Back up**: stop the relay and copy `/var/lib/nfltr-relay` (`machine-ca/`, `machines`, `shares.db` with its `-wal` and `-shm` files, and `tls/` unless you bring the certificate files). To restore, put the copy back with the relay stopped and start it: the same machines and share codes.
+- **New machine CA**: stop the relay, delete `machine-ca/`, `machines` and `admin-enrol-code`, start it, and enrol each machine again with a new code. **New self-signed certificate**: delete `tls/cert.pem` and `tls/key.pem` the same way; machines need the new pin.
 
 ## Not supported in the beta {#not-supported}
 
 - Share links without `--share-domain`: the relay refuses them with HTTP 400 and its reason, `shares need http.share_domain` (<a href="#shares">section 7</a>).
-- The dashboard and Google sign-in; high availability, failover or several relays; automatic certificates (ACME): you bring and renew the certificate files; Windows as the relay host.
+- The dashboard and Google sign-in; high availability, failover or several relays; an automatic wildcard certificate for share links; Windows as the relay host.
 
 ## Troubleshooting {#troubleshooting}
 
@@ -220,7 +223,7 @@ What still goes out, and only because you set it up:
   <tr><td><code>no machine certificate for relay relay.lan:8444</code></td><td>This machine has not enrolled: run <code>nfltr join</code> with its relay code.</td></tr>
   <tr><td><code>HTTP 401</code> from the relay</td><td>The certificate is not this relay's machine CA's, or the machine was revoked: enrol it again with a new code.</td></tr>
   <tr><td><code>dial tcp 192.168.1.10:8444: connect: connection refused</code></td><td>The relay is not running or the firewall blocks the port: check <code>systemctl status nfltr-relay</code> and the ufw rule.</td></tr>
-  <tr><td><code>--listen 0.0.0.0: give --tls-cert and --tls-key, or --tls-self-signed (whose fingerprint clients pin)</code></td><td>Started on a network address without a certificate. Add one of the TLS forms from step 2.</td></tr>
+  <tr><td><code>--listen 0.0.0.0: give --tls-cert and --tls-key, or --tls-auto --tls-name &lt;public name&gt; (a public certificate the relay gets and renews itself), or --tls-self-signed (whose fingerprint clients pin)</code></td><td>Started on a network address without a certificate. Add one of the TLS forms from step 2.</td></tr>
   <tr><td><code>data dir /var/lib/nfltr-relay is open to other users (mode 755): chmod 700 /var/lib/nfltr-relay</code></td><td>Run the <code>chmod</code> it names.</td></tr>
 </table>
 

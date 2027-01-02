@@ -113,6 +113,8 @@ go run . <code>       # on the other machine: joins
 |---|---|
 | `peer.Offer(ctx, opts)` | opens a session and returns the code to show |
 | `peer.Join(ctx, code, opts)` | joins the session of that code |
+| `s.Pairing(ctx)` | a secret that each side stores, to meet the other again with no code |
+| `peer.Meet(ctx, pairing, opts)` | both sides call it later: a new session, with no code |
 | `s.Open(ctx, name)` | opens a named stream to the other side, up to 1,024 at once |
 | `s.Accept(ctx)` | waits for the other side's next stream |
 | `st.Read`, `st.Write`, `st.CloseWrite` | a stream is a `net.Conn` that can also end its writing alone |
@@ -121,7 +123,8 @@ go run . <code>       # on the other machine: joins
 | `peer.Options{Relay, RelayOnly, Logger}` | a relay of your own; never show the other side this machine's address |
 
 The session is end-to-end encrypted and survives a change of network. It lasts
-an hour; then the two pair again. [The guide](web/docs/guides/peer-to-peer-app.md)
+an hour; then the two [meet again](web/docs/guides/peer-to-peer-app.md#again)
+with no code, if each stored its pairing. [The guide](web/docs/guides/peer-to-peer-app.md)
 has every error, the limits and an example with several kinds of stream.
 
 ## Build

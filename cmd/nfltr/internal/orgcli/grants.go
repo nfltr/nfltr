@@ -247,6 +247,7 @@ func cmdAccessRequest(args []string, e env) error {
 	}
 	fmt.Fprintf(e.stdout, "request %s: %s/%s for %s; an approver of it answers with nfltr access approve %s (or deny); once approved, run nfltr access grants here: it fetches the grant, and then you can use the service\n",
 		ans.Request, place, service, *dur, ans.Request)
+	fmt.Fprint(e.stdout, transportcli.SendApprover("nfltr access approve "+ans.Request))
 	return nil
 }
 
@@ -306,13 +307,13 @@ func cmdAccessGrants(args []string, e env) error {
 	}
 	if *asJSON {
 		return json.NewEncoder(e.stdout).Encode(struct {
-			Asked    []askedRow                  `json:"asked,omitempty"` // this machine's own requests to other organisations
-			Requests []orgpki.StatusGrantRequest `json:"requests"`
-			InBox    []orgpki.StatusGrantRequest `json:"box_requests,omitempty"`
-			Grants   []orgpki.StatusGrant        `json:"grants"`
-			Given    []orgid.Pass                `json:"passes_given,omitempty"`
-			Taken    []orgid.Pass                `json:"passes_taken,omitempty"`
-		}{asked, v.st.Requests, inBox, v.st.Grants, given, taken})
+			Asked    []askedRow           `json:"asked,omitempty"` // this machine's own requests to other organisations
+			Requests []openRow            `json:"requests"`
+			InBox    []openRow            `json:"box_requests,omitempty"`
+			Grants   []orgpki.StatusGrant `json:"grants"`
+			Given    []orgid.Pass         `json:"passes_given,omitempty"`
+			Taken    []orgid.Pass         `json:"passes_taken,omitempty"`
+		}{asked, openRows(v.st.Requests), openRows(inBox), v.st.Grants, given, taken})
 	}
 	if len(asked)+len(v.st.Requests)+len(inBox)+len(v.st.Grants)+len(direct)+len(gone)+len(given)+len(taken) == 0 {
 		fmt.Fprintln(e.stdout, "no open requests and no grants")
@@ -335,12 +336,12 @@ func cmdAccessGrants(args []string, e env) error {
 			g.ID, g.OrgID, g.Revoked.UTC().Format(time.RFC3339), atPlace(g.Where, g.Service), target, g.OrgID)
 	}
 	for _, r := range v.st.Requests {
-		fmt.Fprintf(e.stdout, "request %s: %s asks for %s for %s (%s), open until %s\n", r.ID, asker(e.dir, r.Who, r.VOrg, r.VID, ""), atPlace(r.Where, r.Service),
-			time.Duration(r.ForS)*time.Second, reasonOf(r.VOrg, r.Reason), r.Void.UTC().Format(time.RFC3339))
+		fmt.Fprintf(e.stdout, "request %s: %s asks for %s for %s (%s), open until %s%s\n", r.ID, asker(e.dir, r.Who, r.VOrg, r.VID, ""), atPlace(r.Where, r.Service),
+			time.Duration(r.ForS)*time.Second, reasonOf(r.VOrg, r.Reason), r.Void.UTC().Format(time.RFC3339), answerWith(r.ID))
 	}
 	for _, r := range inBox {
-		fmt.Fprintf(e.stdout, "request %s: %s asks for %s for %s (%s), open until %s; not yet in the status (read in the request box: no issuer has taken it yet)\n", r.ID, asker(e.dir, r.Who, r.VOrg, r.VID, ""), atPlace(r.Where, r.Service),
-			time.Duration(r.ForS)*time.Second, reasonOf(r.VOrg, r.Reason), r.Void.UTC().Format(time.RFC3339))
+		fmt.Fprintf(e.stdout, "request %s: %s asks for %s for %s (%s), open until %s; not yet in the status (read in the request box: no issuer has taken it yet)%s\n", r.ID, asker(e.dir, r.Who, r.VOrg, r.VID, ""), atPlace(r.Where, r.Service),
+			time.Duration(r.ForS)*time.Second, reasonOf(r.VOrg, r.Reason), r.Void.UTC().Format(time.RFC3339), answerWith(r.ID))
 	}
 	for _, g := range v.st.Grants {
 		if orgid.IsPassID(g.Request) { // a pass to another organisation's machine, which the issuer lists for the relay
@@ -348,10 +349,32 @@ func cmdAccessGrants(args []string, e env) error {
 				g.Until.UTC().Format(time.RFC3339), g.By, g.Request)
 			continue
 		}
-		fmt.Fprintf(e.stdout, "grant %s: %s may use %s until %s, approved by %s (request %s)\n", g.Serial, asker(e.dir, g.Who, g.VOrg, g.VID, ""), atPlace(g.Where, g.Service),
-			g.Until.UTC().Format(time.RFC3339), g.By, g.Request)
+		fmt.Fprintf(e.stdout, "grant %s: %s may use %s until %s, approved by %s (request %s); an approver ends it with nfltr access revoke %s\n", g.Serial, asker(e.dir, g.Who, g.VOrg, g.VID, ""), atPlace(g.Where, g.Service),
+			g.Until.UTC().Format(time.RFC3339), g.By, g.Request, g.Serial)
 	}
 	return nil
+}
+
+// openRow is an open request as nfltr access grants --json lists it.
+type openRow struct {
+	orgpki.StatusGrantRequest
+	Approve string `json:"approve"` // the line an approver types
+}
+
+func openRows(rs []orgpki.StatusGrantRequest) []openRow {
+	if rs == nil {
+		return nil
+	}
+	out := make([]openRow, len(rs))
+	for i, r := range rs {
+		out[i] = openRow{r, "nfltr access approve " + r.ID}
+	}
+	return out
+}
+
+// answerWith names the commands that answer the open request id.
+func answerWith(id string) string {
+	return fmt.Sprintf("; an approver answers with nfltr access approve %[1]s or nfltr access deny %[1]s", id)
 }
 
 func orDash(s string) string {
@@ -415,7 +438,9 @@ func cmdAccessAnswer(args []string, e env, act string) error {
 			// Not a grant request: on the root's machine the id names a
 			// dashboard wish (one approve; the former org approve).
 			return cmdApproveWish(wishArgs(args, act), e)
-		case !v.awaitRequest(ctx, pos[0], min(*wait, statusWait)):
+		case !requestIDShape.MatchString(pos[0]): // listed nowhere, and no request just made has it: nothing to wait for
+			return fmt.Errorf("no request and no wish %s is open, and it is not a whole request id (r- and 16 letters, digits, - or _): copy it again from the line you were sent, or from nfltr access grants, which lists the open ones; nothing was signed", termtext.Quote(pos[0]))
+		case !v.awaitListed(ctx, e, pos[0], min(*wait, statusWait)):
 			box := ""
 			if berr != nil {
 				box = fmt.Sprintf(", and its request box was not read (%v)", berr)
@@ -629,6 +654,16 @@ func (v memberView) isWish(ctx context.Context, id string) bool {
 	}
 	wishes, err := wr.OrgWishes(ctx, v.pins.OrgID)
 	return err != nil || slices.ContainsFunc(wishes, func(w mailboxclient.OrgWish) bool { return w.ID == id })
+}
+
+// requestIDShape is the id of a request nfltr access request makes: r- and
+// 12 random bytes in base64url.
+var requestIDShape = lazyregexp.New(`^r-[A-Za-z0-9_-]{16}$`)
+
+// awaitListed is awaitRequest, said before it waits.
+func (v *memberView) awaitListed(ctx context.Context, e env, id string, wait time.Duration) bool {
+	fmt.Fprintf(e.stderr, "request %s is not listed yet: looking for it for up to %s, since one just made takes a moment (is the id right? nfltr access grants lists the open ones)\n", id, wait)
+	return v.awaitRequest(ctx, id, wait)
 }
 
 // awaitRequest polls the relay's status, up to wait, for request id open

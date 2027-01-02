@@ -286,9 +286,8 @@ fetch-counts-twice | buffer.go | 	if p.sp.have(ctx) && passName(p.sp.held) == na
 fetch-never-counts | buffer.go | 	if p.sp.have(ctx) && passName(p.sp.held) == name { | 	if false { | TestAFetchedPassCountsOnce
 # A relayed share leaves connections whose routes crawl: the receiver for
 # one beside them (xfer.Receiving.Beside), the sender's one QUIC connection
-# for another route (relay client's link_route.go); on a sender's TCP link the
-# relay puts no later session on the connection that crawled.
+# for another route (relay client's link_route.go). That the relay puts no later
+# session on a TCP connection that crawled: relaycore's relayleg-mutants.txt.
 share-never-beside | share.go | 	if d.beside() { // the page and the LAN have no other route to find | 	if false && d.beside() { // the page and the LAN have no other route to find | TestRelayedShareLeavesABadRoute
 route-never | ../../../../relay/client/agent/link_route.go | 		if !bad || before >= routeSlow { | 		if bad || !bad || before >= routeSlow { | TestRelayedShareLeavesABadRoute
 route-never-back | ../../../../relay/client/agent/link_route.go | 	if after, _, ok := r.rate(routeFor); !ok || after >= routeClearly*before { | 	if after, _, ok := r.rate(routeFor); !ok || after >= 0*before { | TestBadRoutesEverywhere
-own-not-again | ../../../../relaycore/core/session/agent_link.go | 	own := nf1 && (l.shared[p.token] > 0 || u.owned) && l.own[p.token] < agentLinkOwnMax | 	own := nf1 && l.shared[p.token] > 0 && l.own[p.token] < agentLinkOwnMax | TestRelayedShareLeavesABadRoute

@@ -97,13 +97,39 @@ func (a CrossAsk) Again() string {
 	return "nfltr access request " + a.Target() + " --org " + a.Org + " --reason WHY"
 }
 
+// Approve is the line a's approver types. It gives whoever holds it
+// nothing: the issuer takes the answer of an approver of the service only
+// (relay org/orgpki grantAnswer), and a serving machine checks the signer
+// again (relay client/orgid).
+func (a CrossAsk) Approve() string { return "nfltr access approve " + a.ID }
+
+// Approvals are the Approve lines of this machine's requests that wait at
+// now for a's service of a's organisation, a's own among them.
+func Approvals(a CrossAsk, now time.Time) []string { return approvals(CrossAsks(orgDir()), a, now) }
+
+func approvals(asks []CrossAsk, a CrossAsk, now time.Time) []string {
+	var lines []string
+	for _, b := range asks {
+		if b.Org == a.Org && b.Target() == a.Target() && b.State(now) == AskWaiting {
+			lines = append(lines, b.Approve())
+		}
+	}
+	return lines
+}
+
+// SendApprover is what a person who waits is told to pass on: each of
+// lines (CrossAsk.Approve) on a line of its own, ready to paste.
+func SendApprover(lines ...string) string {
+	return "send the approver this, to run on their machine:\n  " + strings.Join(lines, "\n  ") + "\n"
+}
+
 // Waits says whom a waits on, since when, and what they run.
 func (a CrossAsk) Waits() string {
 	who := "an approver organisation " + a.Org + " named for " + a.Target()
 	if a.Approver != "" {
 		who = a.Approver + " of organisation " + a.Org
 	}
-	return fmt.Sprintf("waiting on approver (%s) since %s; they answer with nfltr access approve %s, until %s", who, stampUTC(a.At), a.ID, stampUTC(a.Void()))
+	return fmt.Sprintf("waiting on approver (%s) since %s; they answer with %s, until %s", who, stampUTC(a.At), a.Approve(), stampUTC(a.Void()))
 }
 
 // Refused is why a session to a's service has no grant at now and the one

@@ -230,11 +230,12 @@ func TestSweepFailureRefusesNextSession(t *testing.T) {
 // sweep after it still running) waits for that end and is served, not
 // refused max_sessions: the slot is busy only until the sweep ends
 // (smoke-test-demo row 28c, red once on a busy VM). The sweep here passes
-// at the start and takes a second after the session.
+// at the start, takes a second after the first session and writes nothing after
+// the second, whose sweep may still run when the test's directory goes.
 func TestSessionDuringSweepWaits(t *testing.T) {
 	d := t.TempDir()
 	sweeping := filepath.Join(d, "sweeping")
-	sweep := `[ -e "$1/start" ] || { touch "$1/start"; exit 0; }; touch "$1/sweeping"; sleep 1; rm "$1/sweeping"`
+	sweep := `[ -e "$1/start" ] || { touch "$1/start"; exit 0; }; [ ! -e "$1/swept" ] || exit 0; touch "$1/sweeping"; sleep 1; touch "$1/swept"; rm "$1/sweeping"`
 	addr, _ := serve(t, Service{Argv: []string{"sh", "-c", "echo up; exec cat"}, Sweep: []string{"sh", "-c", sweep, "-", d}})
 	c1 := dial(t, addr)
 	lines(t, c1, 1)

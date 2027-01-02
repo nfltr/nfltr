@@ -6,6 +6,7 @@ package transportcli
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -61,6 +62,28 @@ func TestAskedRequestSaysWhatBecameOfIt(t *testing.T) {
 		if strings.Contains(got, again) != c.again {
 			t.Errorf("%s: %q names the command that asks again: %v, want %v", c.name, got, !c.again, c.again)
 		}
+	}
+}
+
+// Each request that waits for the service has its approver's line; one
+// answered, lapsed, of another service or of another organisation has none
+// there.
+func TestApprovalsNameEveryWaitingRequest(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC)
+	ask := func(org, id, service string, at time.Time) CrossAsk {
+		return CrossAsk{Org: org, ID: id, Where: "site-1", Service: service, At: at}
+	}
+	denied := ask("o-cust", "r-3", "console", at)
+	denied.Denied = at
+	asks := []CrossAsk{ask("o-cust", "r-1", "console", at), ask("o-cust", "r-2", "console", at), denied,
+		ask("o-cust", "r-4", "console", at.Add(-orgpki.OrderLife)), ask("o-cust", "r-5", "other", at), ask("o-else", "r-6", "console", at)}
+	got := approvals(asks, asks[0], at.Add(time.Minute))
+	if want := []string{"nfltr access approve r-1", "nfltr access approve r-2"}; !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+	if got, want := SendApprover(got...), "\n  nfltr access approve r-1\n  nfltr access approve r-2\n"; !strings.HasSuffix(got, want) {
+		t.Errorf("%q, want each on a line of its own", got)
 	}
 }
 

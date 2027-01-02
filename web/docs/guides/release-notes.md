@@ -10,6 +10,21 @@ lead: "What changed in each release, newest first. A behaviour change that can s
 
 <!-- nfltr-doccheck: skip-file historical -->
 
+## v2.1.169 {#v2-1-169}
+
+### Improvements {#v2-1-169-improvements}
+
+- **A relay of your own gets its public certificate by itself.** `nfltr relay serve --tls-auto --tls-name relay.example.com --http-port 443` asks Let's Encrypt for one and renews it with no restart. Until the first one is there the relay runs on its self-signed certificate and says why. Machines that pinned the self-signed certificate go on as they are ([your own relay](/docs/guides/own-relay)).
+- **Two apps that paired once meet again without a code.** In the Go package `send/peer`, each side keeps what `Session.Pairing` gives it, and `peer.Meet` connects the two again later, also after a restart. Deleting it on either side ends the pairing ([guide](/docs/guides/peer-to-peer-app)).
+- **A vendor's visit, set up from nothing, is one page.** [The vendor access guide](/docs/guides/your-software-in-customer-networks) has every command in order, for both sides. `nfltr access grants` names the commands that approve, deny and end an access, and `nfltr machines add` prints the whole command for a relay that the other side runs.
+- **Whoever waits for access sees what to send the approver.** A request that waits prints the exact `nfltr access approve` line, one for each request, and `--json` carries it as `approve`.
+
+### Fixes {#v2-1-169-fixes}
+
+- **`nfltr machines add` gives the right advice when your own relay stops answering.** The command it printed put the new machine in an account of its own, where the organisation's code then failed.
+- **`nfltr access approve` with a mistyped id says at once what it looks for.** It was silent for up to 30 seconds. An id that cannot be one is refused right away.
+- **`nfltr join` names both things you can paste:** a code starts with `nfltr-join-v1.`, an invite with `invite nfltr-org-invite-v1.`
+
 ## v2.1.168 {#v2-1-168}
 
 ### Improvements {#v2-1-168-improvements}

@@ -1523,6 +1523,7 @@ relaycore/platform/metrics/metrics_edge.go: func ObserveHTTPRequest(route, metho
 relaycore/platform/metrics/metrics_edge.go: func IncrUploadRefusals(reason string)
 relaycore/platform/metrics/metrics_edge.go: func SetUploadBufferReservedBytes(n int64)
 relaycore/platform/metrics/metrics_edge.go: func SetTLSCertExpiry(name string, unixSeconds int64)
+relaycore/platform/metrics/metrics_edge.go: func SetTLSCertLastFailure(name string, unixSeconds int64)
 relaycore/platform/metrics/metrics_edge.go: func IncrTLSCertRenewals(name, result string)
 relaycore/platform/metrics/metrics_edge.go: func IncrConnRefusals(listener, reason string)
 relaycore/platform/metrics/metrics_edge.go: func AddConnRefusals(listener, reason string, n int)

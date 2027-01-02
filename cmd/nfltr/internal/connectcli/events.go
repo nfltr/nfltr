@@ -81,7 +81,7 @@ func errorEventIn(org, target string, err error, fallback nfnet.Code) Event {
 	if e.OnPass { // it names who passed the access on, and what to do
 		return Event{Event: "error", Target: target, Code: e.Code.String(), Reason: e.Reason, Message: e.Message}
 	}
-	return Event{Event: "error", Target: target, Code: e.Code.String(), Reason: e.Reason, Message: explain(e) + signInHint(e.Reason) + accessHint(e.Code, target) + offlineHint(e.Reason, target) + customerHint(e.Code, e.Reason, org, target) + endedHint(e.Reason, org, target)}
+	return Event{Event: "error", Target: target, Code: e.Code.String(), Reason: e.Reason, Message: explain(e) + signInHint(e.Reason) + accessHint(e.Code, target) + offlineHint(e.Reason, target) + customerHint(e.Code, e.Reason, org, target) + endedHint(e.Reason, org, target), Approve: approvals(e.Code, org, target)}
 }
 
 // farEndCut is the message of a session cut without a reason: the far end
@@ -164,6 +164,31 @@ var crossAsk = func(org, target string, now time.Time) (transportcli.CrossAsk, b
 	return transportcli.AskOf(org, svcname.Name{Where: where, Service: service}, now)
 }
 
+// crossApprovals are the lines that answer the requests waiting beside a;
+// tests stub it.
+var crossApprovals = transportcli.Approvals
+
+// askBehind is this machine's request for target that says why code
+// refused it (customerHint). A name of the own organisation that its
+// machine refused is that machine's refusal, whatever a customer's of the
+// same name was asked.
+func askBehind(code nfnet.Code, org, target string, now time.Time) (transportcli.CrossAsk, bool) {
+	if code != nfnet.CodeNotFound && (code != nfnet.CodeE2EEClientRefused || org == "") {
+		return transportcli.CrossAsk{}, false
+	}
+	return crossAsk(org, target, now)
+}
+
+// approvals are the lines the approvers type for the requests a refusal
+// waits on; none when it waits on no request.
+func approvals(code nfnet.Code, org, target string) []string {
+	now := democlock.Now()
+	if a, ok := askBehind(code, org, target, now); ok && a.State(now) == transportcli.AskWaiting {
+		return crossApprovals(a, now)
+	}
+	return nil
+}
+
 // customerOf is d's organisation (--org) when it is another than own's, the
 // session's identity; else "".
 func customerOf(d transportcli.Dest, own *orgid.Identity) string {
@@ -194,12 +219,9 @@ func customerHint(code nfnet.Code, reason, org, target string) string {
 	if code != nfnet.CodeNotFound && code != nfnet.CodeE2EEClientRefused || strings.HasPrefix(target, "nf1") || !strings.Contains(target, "/") {
 		return ""
 	}
-	// A name of the own organisation that its machine refused is that
-	// machine's refusal, whatever a customer's of the same name was asked.
-	if now := democlock.Now(); org != "" || code == nfnet.CodeNotFound {
-		if a, ok := crossAsk(org, target, now); ok && a.Refused(now) != "" {
-			return "; " + a.Refused(now)
-		}
+	now := democlock.Now()
+	if a, ok := askBehind(code, org, target, now); ok && a.Refused(now) != "" {
+		return "; " + a.Refused(now)
 	}
 	orgs := askedOrgs(org)
 	switch len(orgs) {
@@ -300,25 +322,26 @@ func modeHint(reason string) string {
 
 // Event is one JSON line on stderr.
 type Event struct {
-	Event      string `json:"event"`            // open, close, error, listening, waiting (for a direct path), path; flow_open, flow_close (a udp: listen's); progress (cp); receiving, received, receive_failed (serve --recv)
-	Source     string `json:"source,omitempty"` // a flow's source address at the udp: listen
-	Mapping    string `json:"mapping,omitempty"`
-	Target     string `json:"target,omitempty"`
-	Listen     string `json:"listen,omitempty"`
-	Session    string `json:"session,omitempty"`
-	E2EE       *bool  `json:"e2ee,omitempty"`
-	Code       string `json:"code,omitempty"`
-	Reason     string `json:"reason,omitempty"` // why, beyond code: the refusal's ErrorReason, or a reset's: drain_deadline, session_forgotten, holder_gone
-	Message    string `json:"message,omitempty"`
-	BytesIn    *int64 `json:"bytes_in,omitempty"`    // received from the remote
-	BytesOut   *int64 `json:"bytes_out,omitempty"`   // sent to it
-	Total      *int64 `json:"total,omitempty"`       // progress, receiving: the transfer's file bytes
-	Transfer   string `json:"transfer,omitempty"`    // receiving, received, receive_failed (serve --recv): the transfer's id
-	Path       string `json:"path,omitempty"`        // open, path: the session's path, direct or relayed (a path event's Reason: why)
-	Peer       string `json:"peer,omitempty"`        // ... direct: the agent's address it learned
-	Attempts   int    `json:"attempts,omitempty"`    // ... the punch round's attempts behind it (at most 3)
-	ExitStatus *int   `json:"exit_status,omitempty"` // remote_failed: the exec command's status (-1: killed)
-	Time       string `json:"time"`
+	Event      string   `json:"event"`            // open, close, error, listening, waiting (for a direct path), path; flow_open, flow_close (a udp: listen's); progress (cp); receiving, received, receive_failed (serve --recv)
+	Source     string   `json:"source,omitempty"` // a flow's source address at the udp: listen
+	Mapping    string   `json:"mapping,omitempty"`
+	Target     string   `json:"target,omitempty"`
+	Listen     string   `json:"listen,omitempty"`
+	Session    string   `json:"session,omitempty"`
+	E2EE       *bool    `json:"e2ee,omitempty"`
+	Code       string   `json:"code,omitempty"`
+	Reason     string   `json:"reason,omitempty"` // why, beyond code: the refusal's ErrorReason, or a reset's: drain_deadline, session_forgotten, holder_gone
+	Message    string   `json:"message,omitempty"`
+	Approve    []string `json:"approve,omitempty"`     // error: the line an approver types for each request of this machine it waits on
+	BytesIn    *int64   `json:"bytes_in,omitempty"`    // received from the remote
+	BytesOut   *int64   `json:"bytes_out,omitempty"`   // sent to it
+	Total      *int64   `json:"total,omitempty"`       // progress, receiving: the transfer's file bytes
+	Transfer   string   `json:"transfer,omitempty"`    // receiving, received, receive_failed (serve --recv): the transfer's id
+	Path       string   `json:"path,omitempty"`        // open, path: the session's path, direct or relayed (a path event's Reason: why)
+	Peer       string   `json:"peer,omitempty"`        // ... direct: the agent's address it learned
+	Attempts   int      `json:"attempts,omitempty"`    // ... the punch round's attempts behind it (at most 3)
+	ExitStatus *int     `json:"exit_status,omitempty"` // remote_failed: the exec command's status (-1: killed)
+	Time       string   `json:"time"`
 
 	landed bool // cp's close: the far end answered, end to end, that all of it landed (cpCloseEvent)
 }
@@ -373,6 +396,9 @@ func (e *Events) Emit(ev Event) {
 		switch ev.Event {
 		case "error":
 			fmt.Fprintf(e.W, "nfltr: %s: %s\n", ev.Code, ev.Message) //ownwords: filtered above
+			if len(ev.Approve) > 0 {
+				fmt.Fprint(e.W, "nfltr: "+transportcli.SendApprover(ev.Approve...)) //ownwords: this machine's own request ids
+			}
 		case "waiting", "progress": // a person waits: say why, or how far cp is
 			fmt.Fprintf(e.W, "nfltr: %s\n", ev.Message) //ownwords: filtered above
 		case "close": // silence after an upload reads as delivered: say when nothing confirmed it
@@ -385,6 +411,9 @@ func (e *Events) Emit(ev Event) {
 		}
 	default:
 		log.New(e.W, "", log.LstdFlags).Print(termtext.Long(textLine(ev)))
+		if len(ev.Approve) > 0 {
+			fmt.Fprint(e.W, transportcli.SendApprover(ev.Approve...)) //ownwords: this machine's own request ids
+		}
 	}
 }
 

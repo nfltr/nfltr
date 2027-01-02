@@ -42,7 +42,7 @@ Guides: [SSH to a machine behind NAT](/docs/guides/ssh-behind-nat), [Reach a pri
 
 **Fits when** traffic between your machines must stay on your network and you can run a small Linux VM, its firewall and its certificate. `nfltr relay serve` runs the relay; one `nfltr login --relay` step points each machine at it. Messages, files, SSH and TCP tunnels work against it.
 
-**Not ready for** the dashboard, failover, automatic certificate renewal or a Windows host. Share links work only on a domain of yours with a wildcard certificate. It is a beta.
+**Not ready for** the dashboard, failover or a Windows host. Share links work only on a domain of yours with a wildcard certificate. It is a beta.
 
 Guide: [Run your own relay (beta)](/docs/guides/own-relay).
 

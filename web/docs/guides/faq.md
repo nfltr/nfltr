@@ -38,7 +38,7 @@ json_ld: |
         "name": "Can I run the relay on my own network?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes, in beta: nfltr relay serve runs the relay on a Linux VM or machine of yours, with your TLS certificate or a self-signed one your machines pin, and each machine enrols there with nfltr join and a relay code. nfltr pipe, cp, forward and ssh (messages, files, TCP and SSH tunnels) and nfltr up work on it, with each machine enrolled by a single-use code, and so do share links on a domain of yours (--share-domain) with a wildcard certificate on the machine that shares. Not in the beta: the dashboard, automatic (ACME) certificates and failover (it is one process on one machine). With your own relay, nfltr contacts nothing but that relay on its own; any STUN or TURN server you name is contacted because you set it up."
+          "text": "Yes, in beta: nfltr relay serve runs the relay on a Linux VM or machine of yours, with a public TLS certificate it gets and renews itself, yours, or a self-signed one your machines pin, and each machine enrols there with nfltr join and a relay code. nfltr pipe, cp, forward and ssh (messages, files, TCP and SSH tunnels) and nfltr up work on it, with each machine enrolled by a single-use code, and so do share links on a domain of yours (--share-domain) with a wildcard certificate on the machine that shares. Not in the beta: the dashboard and failover (it is one process on one machine). With your own relay, nfltr contacts nothing but that relay on its own; any STUN or TURN server you name is contacted because you set it up."
         }
       },
       {
@@ -158,7 +158,7 @@ More: [SSH to a machine behind NAT](/docs/guides/ssh-behind-nat) · [Run your ow
 
 ## Can I run the relay on my own network?
 
-Yes, in beta: `nfltr relay serve` runs the relay on a Linux VM or machine of yours, with your TLS certificate or a self-signed one your machines pin, and each machine enrols there with `nfltr join` and a relay code. `nfltr pipe`, `cp`, `forward` and `ssh` (messages, files, TCP and SSH tunnels) and `nfltr up` work on it, with each machine enrolled by a single-use code, and so do share links on a domain of yours (`--share-domain`) with a wildcard certificate on the machine that shares. Not in the beta: the dashboard, automatic (ACME) certificates and failover (it is one process on one machine). With your own relay, nfltr contacts nothing but that relay on its own; any STUN or TURN server you name is contacted because you set it up.
+Yes, in beta: `nfltr relay serve` runs the relay on a Linux VM or machine of yours, with a public TLS certificate it gets and renews itself, yours, or a self-signed one your machines pin, and each machine enrols there with `nfltr join` and a relay code. `nfltr pipe`, `cp`, `forward` and `ssh` (messages, files, TCP and SSH tunnels) and `nfltr up` work on it, with each machine enrolled by a single-use code, and so do share links on a domain of yours (`--share-domain`) with a wildcard certificate on the machine that shares. Not in the beta: the dashboard and failover (it is one process on one machine). With your own relay, nfltr contacts nothing but that relay on its own; any STUN or TURN server you name is contacted because you set it up.
 
 More: [Run your own relay (beta)](/docs/guides/own-relay) · [What leaves your network](/docs/guides/own-relay#egress)
 

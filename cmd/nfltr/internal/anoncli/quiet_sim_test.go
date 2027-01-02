@@ -253,8 +253,9 @@ func TestLiveDeviceIsNeverCalledStopped(t *testing.T) {
 // UDP is blocked. Its old sessions are over, and the receiver opens no new
 // one until it took the 32 MiB the relay holds of them, for a minute: the
 // receiver's asks tell the sender meanwhile that it is there, and the sender
-// says nothing.
+// says nothing. No packet is lost: a loss can let a new session through
+// early, which tells the sender the same and hides an ask that does not.
 func TestDrainingReceiverIsNotCalledStopped(t *testing.T) {
 	t.Parallel()
-	liveShare(t, 1, sharelab.RelayTCP, 0.01, senderMoved)
+	liveShare(t, 1, sharelab.RelayTCP, 0, senderMoved)
 }

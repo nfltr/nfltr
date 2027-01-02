@@ -55,6 +55,11 @@ func TestGuideExample(t *testing.T) {
 	if !strings.Contains(read(t, guide), "```go\n// serve answers"+kinds+"\n}\n```\n") {
 		t.Errorf("%s does not show example_test.go's serve as it is", guide)
 	}
+	_, again, _ := strings.Cut(read(t, "example_test.go"), "\n// keep stores")
+	again, _, _ = strings.Cut(again, "\n// Two apps")
+	if !strings.Contains(read(t, guide), "```go\n// keep stores"+again+"```\n") {
+		t.Errorf("%s does not show example_test.go's keep and again as they are", guide)
+	}
 	f, err := parser.ParseFile(token.NewFileSet(), "", src, parser.ImportsOnly)
 	if err != nil {
 		t.Fatal(err)
@@ -77,6 +82,8 @@ func limitRows(flag func(string) string) []string {
 		fmt.Sprintf("| Relayed bytes of one network a day | %s |", anonshare.Size(l.DayBytes)),
 		fmt.Sprintf("| Offers from one network an hour | %d |", l.PerHour),
 		fmt.Sprintf("| Offers and offered sessions of one network at once | %s |", flag("nf1.anon.source_max")),
+		fmt.Sprintf("| Pairings of one network that wait for the other side at once | %s |", flag("nf1.parked.source_max")),
+		fmt.Sprintf("| New pairings of one network that wait, after the first %s | 1 an hour |", flag("nf1.parked.new_keys")),
 		fmt.Sprintf("| Wrong codes from one network an hour | %d |", l.FailedClaims),
 		fmt.Sprintf("| Sessions of all apps at once | a quarter of the relay's (%d of %d) |", l.Sessions/4, l.Sessions),
 	}
@@ -92,6 +99,9 @@ func TestGuideLimits(t *testing.T) {
 			t.Fatalf("no relay setting %s", name)
 		}
 		return m[1]
+	}
+	if every := flag("nf1.parked.new_key_every"); every != "time.Hour" {
+		t.Errorf("a network brings a new pairing every %s, the guide says an hour", every)
 	}
 	text := read(t, guide)
 	if want := strings.Join(limitRows(flag), "\n") + "\n"; !strings.Contains(text, want) {

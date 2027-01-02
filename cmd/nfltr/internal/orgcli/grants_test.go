@@ -143,8 +143,8 @@ func TestAccessGrantRequestApproveRevoke(t *testing.T) {
 	}
 	id := requestID.FindStringSubmatch(out)[1]
 	waitFor(t, "the status lists the request", func() bool { _, out, _ := alice.access("grants"); return strings.Contains(out, id) })
-	if _, out, _ := alice.access("grants"); !strings.Contains(out, "person:bob@example.com asks for machine:web-1/web for 4h0m0s (INC-1)") {
-		t.Fatalf("grants on alice's machine: %q", out)
+	if _, out, _ := alice.access("grants"); !strings.Contains(out, "person:bob@example.com asks for machine:web-1/web for 4h0m0s (INC-1)") || !strings.Contains(out, "; an approver answers with nfltr access approve "+id+" or nfltr access deny "+id+"\n") {
+		t.Fatalf("grants on alice's machine: %q, want the request and the commands that answer it", out)
 	}
 	if code, _, errs := bob.access("approve", "--yes", id); code != 1 || !strings.Contains(errs, "not an approver") {
 		t.Fatalf("bob approves his own request: %d %s", code, errs)
@@ -180,6 +180,9 @@ func TestAccessGrantRequestApproveRevoke(t *testing.T) {
 	// interrupted after the issuer took it) says it is done; deny names the
 	// revoke that ends it.
 	waitFor(t, "alice's status carries the grant", func() bool { _, out, _ := alice.access("grants"); return strings.Contains(out, "grant "+serial) })
+	if _, out, _ := alice.access("grants"); !strings.Contains(out, "(request "+id+"); an approver ends it with nfltr access revoke "+serial+"\n") {
+		t.Fatalf("grants on alice's machine: %q, want the command that ends the grant", out)
+	}
 	if code, out, errs := alice.access("approve", "--yes", id); code != 0 || !strings.Contains(out, "request "+id+" is approved already: grant "+serial) {
 		t.Fatalf("approve again once approved: %d %q %s", code, out, errs)
 	}

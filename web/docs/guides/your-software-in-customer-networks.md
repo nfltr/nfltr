@@ -27,16 +27,86 @@ Across these shapes, the data path to the cloud is already outbound only; nobody
 
 The customer and you are two [organisations](/docs/guides/organisations), each with its own root key. Neither holds a key of the other, and the relay holds none. The customer's machine shares one service by name, for example `site-1/console`; the service listens on a loopback address, and the machine dials out to the relay.
 
-1. **The customer sends you an invite** (`nfltr access invite site-1/console`): one code naming its organisation, the machine and service, and who approves (its owner unless it names another person), signed by its root and valid for 24 hours unless it says otherwise. Its root names that person approver of the service if it has none. The serving machine checks every grant against the approvers the root names, so a grant signed by anyone else admits nobody. The invite grants nothing. [Before the first invite](#customer) has what the customer sets up first.
+1. **The customer sends you an invite** (`nfltr access invite site-1/console`): one code naming its organisation, the machine and service, and who approves (its owner unless it names another person), signed by its root and valid for 24 hours unless it says otherwise. Its root names that person approver of the service if it has none. The serving machine checks every grant against the approvers the root names, so a grant signed by anyone else admits nobody. The invite grants nothing. [Set it up, once](#setup) has the commands that come before it, and [Before the first invite](#customer) what the customer decides first.
 2. **Your engineer asks** with the invite, a duration and a reason. A forged, altered or expired invite is refused on your engineer's machine before anything is sent.
 3. **The customer's approver sees the request** (your organisation, the service, the duration, the reason) and approves it. The grant is for exactly what was asked: neither the approver nor anyone else can widen or lengthen it. It also ends no later than the certificate of the machine that approved it, a day at most, and `approve` says when before it asks. That is on purpose: once the customer revokes a stolen or lost approver machine, nothing it approved outlives its last certificate, even on a machine that has not heard of the revoke. For a longer job, your engineer asks again and the customer approves again.
 4. **Your engineer's sessions to that service are admitted while the grant lasts.** Another service of the same machine, or another machine, is refused.
 5. **It ends at its time**, and the serving machine ends a session that is open then. The customer can end it sooner with one command, and a session open at that moment ends too.
 6. **The customer's machines keep the record of every session**: when, which service, from which machine, under which grant, who approved it, your organisation, the bytes each way and how it ended.
 
-Both sides need an organisation first ([the customer's](#customer); yours the same way). On a relay one of you runs, each organisation starts with [a relay code of its own](#relay).
+### Set it up, once {#setup}
 
-The commands, in order. On the customer's machine `site-1`, share the service (it listens on port 7001 there):
+Four machines take part: yours (`vendor`) and your engineer's (`eng-1`), the customer's (`customer`) and the one with the service (`site-1`). Each side makes an organisation of its own: a list of its machines and rules, signed by a root key that stays on the machine that made it, under a passphrase you choose there. Install nfltr on each:
+
+```bash {run skip="installs the released nfltr"}
+$ curl -fsSL https://nfltr.xyz/install.sh | sh
+```
+
+The steps below use a relay you run, on a Linux machine all four can reach. On nfltr.xyz there is no relay to start and there are no relay codes: `nfltr login` on `vendor` and on `customer`, each with its own account, signs in and makes the organisation, and one `nfltr machines add` with one `nfltr join` brings in `eng-1` and `site-1`.
+
+**The relay.** Install it and start it under the name or address the machines reach it by ([Run your own relay](/docs/guides/own-relay) has the firewall, your own certificate and the service that keeps it running):
+
+```bash {run skip="installs the released nfltr and keeps running"}
+$ curl -fsSL https://nfltr.xyz/install.sh | sh -s -- --with relay
+$ nfltr relay serve --data-dir ~/nfltr-relay --tls-self-signed --tls-name relay.example.com
+```
+
+In a second terminal there, print the first machine's code, which works once:
+
+```bash {run skip="needs two organisations on one relay" demo="vendor-access relay"}
+$ nfltr relay machines code --data-dir ~/nfltr-relay --code-file ~/nfltr-relay/admin-enrol-code
+```
+
+**Your side.** On `vendor`, paste that code. `nfltr join` asks for the machine's name and a passphrase, makes your organisation, and says where its two recovery keys are: move them off the machine. Then make your engineer's code:
+
+```bash {run skip="needs two organisations on one relay" demo="vendor-access vendor"}
+$ nfltr join
+$ nfltr machines add eng-1
+```
+
+On `eng-1`, paste it:
+
+```bash {run skip="needs two organisations on one relay" demo="vendor-access engineer"}
+$ nfltr join
+```
+
+**The customer's side.** On the relay, make a code that starts an account for the customer, and send it to them:
+
+```bash {run skip="needs two organisations on one relay" demo="vendor-access relay"}
+$ nfltr relay machines code --data-dir ~/nfltr-relay --name customer
+```
+
+On `customer`, paste it. It makes the customer's organisation as above:
+
+```bash {run skip="needs two organisations on one relay" demo="vendor-access customer"}
+$ nfltr join
+```
+
+Then, on the relay again, make the code that puts `site-1` in the customer's account:
+
+```bash {run skip="needs two organisations on one relay" demo="vendor-access relay"}
+$ nfltr relay machines code --data-dir ~/nfltr-relay --name site-1 --account customer
+```
+
+On `site-1`, paste it:
+
+```bash {run skip="needs two organisations on one relay" demo="vendor-access site-1"}
+$ nfltr join
+```
+
+`site-1` is now known to the relay, and not yet to the customer's organisation. On `customer`, make the code that lets it in (the command names the relay's step, which you have just done), and paste that on `site-1`:
+
+```bash {run skip="needs two organisations on one relay" demo="vendor-access customer"}
+$ nfltr machines add site-1
+```
+
+```bash {run skip="needs two organisations on one relay" demo="vendor-access site-1"}
+$ nfltr join
+```
+
+### The visit, command by command {#commands}
+
+On the customer's machine `site-1`, share the service (it listens on port 7001 there):
 
 ```bash {run skip="needs two organisations on one relay" demo="vendor-access site-1"}
 $ nfltr serve console --forward localhost:7001
@@ -67,6 +137,12 @@ Your engineer works, with the customer's organisation id, which the request prin
 
 ```bash {run skip="needs two organisations on one relay" demo="vendor-access engineer"}
 $ nfltr pipe --org <their organisation id> site-1/console
+```
+
+`pipe` is one raw connection in the terminal. For a web page, or any program that takes an address, open a port on your engineer's machine and point the browser at `http://127.0.0.1:8001`:
+
+```bash {run skip="needs two organisations on one relay" demo="vendor-access engineer"}
+$ nfltr forward --org <their organisation id> site-1/console --listen 127.0.0.1:8001
 ```
 
 The customer ends it early, and reads the record (a machine sends it at most every 30 seconds, so a session shows up to 30 seconds after it ends):
@@ -123,7 +199,7 @@ The record names Ana, your engineer and the colleague. Ana ends all of it with `
 
 ### Before the first invite: the customer's side {#customer}
 
-The customer needs an organisation of its own with the serving machine in it ([the whole path](/docs/guides/organisations#path)). Six things matter before a vendor is let in:
+The customer needs an organisation of its own with the serving machine in it ([the commands](#setup)). Six things matter before a vendor is let in:
 
 - **Who approves.** A person does, on the machine they joined the organisation with (the owner: the machine that made it). A [passkey](/docs/guides/organisations#passkey) approves requests of the customer's own people, for the whole time asked; it approves no request of yours, only denies it or revokes its grant. A machine added with a code or a token, the machine that shares the service included, approves nothing, whoever added it, unless its code named that power (`nfltr machines add NAME --may approve`): `nfltr access approve` there is refused and names where to approve. Without `--approver` the approver is the owner. To name another person, with a machine of their own: `nfltr people invite ana@customer.example`, and once `nfltr people list` shows them with a machine, `nfltr access invite site-1/console --approver ana@customer.example`. The name is not checked against the people who joined, so a mistyped one leaves nobody who can approve.
 - **Who adds the serving machine.** A member who is no admin, from their own machine (`nfltr machines add site-1`). A plain code's machine approves nothing, adds no machine and revokes no machine but itself, whoever made the code (`--may manage-own` would let it revoke that person's other machines: leave it out for a serving machine).

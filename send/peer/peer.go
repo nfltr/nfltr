@@ -16,6 +16,18 @@
 // the relay and moves by itself to a direct path when one is found; without
 // one it stays on the relay.
 //
+// # Meeting again
+//
+// A code pairs the two for one session. To find each other again with no code,
+// after a restart or when the hour is over, each side stores the session's
+// Pairing, a secret of a few hundred bytes, and both call Meet:
+//
+//	p, err := s.Pairing(ctx)                   // both sides: store p
+//	s, err := peer.Meet(ctx, p, peer.Options{}) // both sides, later
+//
+// This package stores nothing. A side that deletes its Pairing has ended it for
+// both.
+//
 // # Who learns what
 //
 // The other side learns this machine's IP addresses, the public one and
@@ -33,8 +45,8 @@
 // without one the relay may give it up (ErrPeerGone).
 //
 // An unused code lasts 10 minutes. A session lasts an hour from its Offer,
-// direct or relayed: then both sides read ErrOver, on every stream, and pair
-// again to go on. Nothing renews it. What the relay carries of it is held to
+// direct or relayed: then both sides read ErrOver, on every stream, and call
+// Meet, or pair again, to go on in a new one. Nothing renews it. What the relay carries of it is held to
 // the relay's byte limits (ErrBudget), which are the operator's to set on a
 // relay of your own (Options.Relay).
 //
@@ -82,7 +94,8 @@ type Options struct {
 	// nil: none.
 	Logger *slog.Logger
 
-	lab *lab // a test's relay
+	met Pairing // Meet's: what the session's two sides met with
+	lab *lab    // a test's relay
 }
 
 // lab is a test's network in place of the system's.
@@ -91,6 +104,7 @@ type lab struct {
 	base  string // the box's URL
 	nf1   nfnet.Config
 	agent func(context.Context) context.Context // the listener's dials
+	plain bool                                  // its box is no app's: an ordinary share's
 }
 
 const (
@@ -137,6 +151,7 @@ func (o Options) client() *anonshare.Client {
 	c := &anonshare.Client{Base: "https://" + o.relay(), App: true, At: anonshare.At{Relay: relaylist.Nines(digits), Digits: digits}}
 	if o.lab != nil {
 		c.Base, c.HTTP, c.Dial = o.lab.base, o.lab.http, anonshare.DialUpgrade
+		c.App = c.App && !o.lab.plain
 	}
 	return c
 }
@@ -161,6 +176,13 @@ func (o Options) direct() nfnet.DirectMode {
 	return nfnet.DirectOn
 }
 
+// agentName is a listener's name at the relay: one of its own each time.
+func agentName() string {
+	var id [4]byte
+	_, _ = rand.Read(id[:])
+	return "peer-" + hex.EncodeToString(id[:])
+}
+
 // Offer opens a session at the relay and returns the code that joins it, to
 // be shown to one other person, and the session. The session waits for them:
 // its Open and Accept return once they joined, or say why nobody can.
@@ -175,9 +197,7 @@ func Offer(ctx context.Context, o Options) (code string, s *Session, err error) 
 	if err != nil {
 		return "", nil, o.fail(ctx, err)
 	}
-	var id [4]byte
-	_, _ = rand.Read(id[:])
-	cfg.Agent = "peer-" + hex.EncodeToString(id[:])
+	cfg.Agent = agentName()
 	lctx, cancel := context.WithTimeout(ctx, stepWait)
 	defer cancel()
 	if o.lab != nil && o.lab.agent != nil {
@@ -206,6 +226,7 @@ func Offer(ctx context.Context, o Options) (code string, s *Session, err error) 
 	}
 	mb := op.Mailbox.(*anonshare.HTTPMailbox)
 	s = newSession(o, mb)
+	s.host = true
 	if ln != nil {
 		s.onClose(ln.Close)
 	}
@@ -315,6 +336,7 @@ func (g *greeted) Write(p []byte) (int, error) {
 // any goroutine.
 type Session struct {
 	o      Options
+	host   bool // this side offered
 	mb     *anonshare.HTTPMailbox
 	ctx    context.Context // ends with the session
 	cancel context.CancelFunc
@@ -338,11 +360,19 @@ type Session struct {
 	early   map[uint64]*Stream   // the other side's, not accepted yet, by their number (nil: reset)
 	next    uint64               // the next Accept's
 	arrived chan struct{}        // closed at the next arrival
+	pairs   pairs
 }
 
 func newSession(o Options, mb *anonshare.HTTPMailbox) *Session {
 	s := &Session{o: o, mb: mb, up: make(chan struct{}), down: make(chan struct{}), told: make(chan struct{}), done: make(chan struct{}), gone: make(chan struct{}),
-		streams: map[*Stream]struct{}{}, early: map[uint64]*Stream{}, arrived: make(chan struct{}), opening: make(chan struct{}, 1)}
+		streams: map[*Stream]struct{}{}, early: map[uint64]*Stream{}, arrived: make(chan struct{}), opening: make(chan struct{}, 1),
+		pairs: pairs{gave: make(chan struct{}), got: make(chan struct{})}}
+	if o.met != nil {
+		s.pairs.once.Do(func() {})
+		s.pairs.heard, s.pairs.kept = true, o.met
+		close(s.pairs.gave)
+		close(s.pairs.got)
+	}
 	s.ctx, s.cancel = context.WithCancel(context.Background())
 	return s
 }
@@ -395,6 +425,9 @@ func (s *Session) watch(box *anonshare.Session) {
 	s.mu.Unlock()
 	go func() {
 		w, err := box.RecvWord(s.ctx)
+		for err == nil && s.takePair(w) {
+			w, err = box.RecvWord(s.ctx)
+		}
 		close(s.told)
 		switch {
 		case err != nil:

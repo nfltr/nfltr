@@ -114,13 +114,48 @@ func serve(ctx context.Context, s *peer.Session) error {
 
 The other side writes `s.Open(ctx, "file")` once for each file: streams may share a name. A name is at most 255 bytes of UTF-8 text with no control characters, and `Open` refuses any other with an error. It travels with the stream's opening, so it costs no round trip. The name comes from the other side's program: check it as you check what that sends, before you use it as a file name, say.
 
+## Meet again without a code {#again}
+
+A code connects two apps once. To connect them again after a restart, or when the hour is over, each side stores a pairing while they are connected, and later both call `Meet`:
+
+```go
+// keep stores what this side needs to meet the other again. Both sides call it
+// while they are connected.
+func keep(ctx context.Context, s *peer.Session, file string) error {
+	p, err := s.Pairing(ctx)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(file, p, 0o600) // a secret: nobody else may read it
+}
+
+// again meets the other side with it, and waits a minute for them to call it
+// too.
+func again(ctx context.Context, file string) (*peer.Session, error) {
+	p, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	return peer.Meet(ctx, p, peer.Options{})
+}
+```
+
+Both sides can call `Meet` in any order. The one that comes second is connected within about 15 seconds, and both get a new session with its own hour. If nobody comes before `ctx` ends, the error is `ErrAbsent`. The package stores nothing itself.
+
+- **A pairing is a secret.** Whoever copies the file can take this side's place and meet the other side. They cannot read earlier sessions with it.
+- **To remove the other side, delete the file** and end a `Meet` that waits with it. Either side can do that alone. The other side then waits for nobody and gets `ErrAbsent`. Close a session that is still open.
+- Each side has a pairing of its own, so keep one file for each app you paired with. Use each in one `Meet` at a time.
+
 ## What to handle {#errors}
 
 Every error is a value of the package that you can test with `errors.Is`, and its text says what to do next.
 
 - **`ErrCode`, `ErrGuess`:** a code is good for one attempt. After a wrong one, offer again and give out the new code.
-- **`ErrOver`:** a session lasts an hour from its offer, direct or relayed. Both sides get this error then, on every stream. Pair again to go on.
-- **`ErrPeerGone`:** the other program ended or a network was lost for [more than a minute](#outage). Pair again.
+- **`ErrOver`:** a session lasts an hour from its offer, direct or relayed. Both sides get this error then, on every stream. [Meet again](#again), or offer a new code.
+- **`ErrPeerGone`:** the other program ended or a network was lost for [more than a minute](#outage). [Meet again](#again), or offer a new code.
+- **`ErrAbsent`:** the other side did not call `Meet` in time, or removed the pairing. Ask its person to open the app.
 - **`ErrFull`:** apps have used their part of the public relay. Run your own.
 - **`io.EOF` from `Accept`:** the other side closed the session.
 
@@ -134,7 +169,7 @@ After more than a minute without a network the session can end, and the app is t
 
 When the other program is killed, this side is told after about 20 seconds. When it calls `Session.Close` first, this side is told in under a second, so close the session when your program is interrupted (Ctrl+C) too.
 
-After such an outage or a kill, every stream, `Open` and `Accept` give `ErrPeerGone`, and the session cannot be resumed. To join again, the side that offered calls `peer.Offer` again and shows its new code, and the other side calls `peer.Join` with that one. Streams start anew, so an app that wants to go on where it stopped says on the new session how far it came, a file's received length for example.
+After such an outage or a kill, every stream, `Open` and `Accept` give `ErrPeerGone`, and the session cannot be resumed. Both sides call [`peer.Meet`](#again) with the pairing they stored. Without one, the side that offered calls `peer.Offer` again and shows its new code, and the other side calls `peer.Join` with that one. Streams start anew, so an app that wants to go on where it stopped says on the new session how far it came, a file's received length for example.
 
 ## Direct or through the relay {#paths}
 
@@ -145,7 +180,7 @@ A session starts through the relay, so it works at once. When the two networks a
 | | Sees | Never sees |
 |---|---|---|
 | The other side | what you send; your public IP address and your addresses on local networks | your addresses, when either side sets `RelayOnly` |
-| The relay | both public IP addresses, when you were connected, how many bytes it carried, and that this is an app's session | the words of the code, and what you send |
+| The relay | both public IP addresses, when you were connected, how many bytes it carried, that this is an app's session, and that two apps which meet again are the same two | the words of the code, and what you send |
 
 Everything between the two sides is encrypted end to end. The code pairs them, and one wrong guess ends it.
 
@@ -161,6 +196,8 @@ These hold for what goes through the relay. Bytes on a direct path are not count
 | Relayed bytes of one network a day | 10 GB |
 | Offers from one network an hour | 30 |
 | Offers and offered sessions of one network at once | 8 |
+| Pairings of one network that wait for the other side at once | 8 |
+| New pairings of one network that wait, after the first 8 | 1 an hour |
 | Wrong codes from one network an hour | 30 |
 | Sessions of all apps at once | a quarter of the relay's (100 of 400) |
 
@@ -171,8 +208,10 @@ Fair use: the package tells the relay that a session is an app's, nothing checks
 The limits above are settings of a relay, so on [your own relay](/docs/guides/own-relay) you choose them. Start it with sessions without an account turned on:
 
 ```bash
-NF1_ANON_ENABLED=true ANON_SHARE_ENABLED=true nfltr relay serve ...
+NF1_ANON_ENABLED=true NF1_PARKED_ENABLED=true ANON_SHARE_ENABLED=true nfltr relay serve ...
 ```
+
+`NF1_PARKED_ENABLED` is for apps that [meet again](#again).
 
 Give the relay a certificate that your users' machines already trust, and name the relay on both sides: `peer.Options{Relay: "relay.example.com"}`. These settings, in the environment of `nfltr relay serve`, lift the limits:
 

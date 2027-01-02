@@ -2,3 +2,17 @@
 # scripts/orgpki-mutants.sh, make test-orgpki-mutants).
 # The offering side goes on with a joiner that did not prove the code.
 joiner-unproven | ../../relaycore/core/anonshare/session.go | 	if err != nil || !hmac.Equal(macR, confirmTag(mk, ya, adA)) { | 	if false && (err != nil || !hmac.Equal(macR, confirmTag(mk, ya, adA))) { | TestWrongCode
+# Meet lets in who has the address and another key (PeerMeet.tla no-proof).
+meet-unproven | meet.go | 	return err == nil && bytes.Equal(key, k.Guest) | 	return err == nil && bytes.Equal(key, key) | TestMeetStranger
+# The address takes direct sessions: a stranger learns where the host is.
+meet-direct | meet.go | 	ln, err := nfnet.Listen(lctx, cfg, "peer", nfnet.ListenOptions{Address: l, Direct: nfnet.DirectRelayed, Parked: true}) | 	ln, err := nfnet.Listen(lctx, cfg, "peer", nfnet.ListenOptions{Address: l, Direct: nfnet.DirectOn, Parked: true}) | TestMeetStranger
+# Each ask opens another session (PeerMeet.tla offer-each).
+meet-offer-each | meet.go | 			if s == nil { // else the same code again: its answer was lost, or another call of the guest's has it | 			if s == nil || code != "" { | TestMeetTwice
+# A session that ended is offered again (PeerMeet.tla dead-code).
+meet-dead-code | meet.go | 			s, up, done = nil, nil, nil | 			up, done = nil, nil | TestMeetLostAnswer
+# The address stays served after its Meet ended (PeerMeet.tla serves-on).
+meet-serves-on | meet.go | 	defer ln.Close() //nolint:errcheck // it resets what is left of the messages | 	defer func() { go func() { time.Sleep(time.Minute); _ = ln.Close() }() }() | TestMeetRemoved
+# A meeting's session is not counted as an app's (AppPool.tla meeting-free).
+meet-uncounted | peer.go | 	c := &anonshare.Client{Base: "https://" + o.relay(), App: true, At: anonshare.At{Relay: relaylist.Nines(digits), Digits: digits}} | 	c := &anonshare.Client{Base: "https://" + o.relay(), App: o.met == nil, At: anonshare.At{Relay: relaylist.Nines(digits), Digits: digits}} | TestMeet
+# The other side's word names an address at another relay.
+pair-elsewhere | meet.go | 	if got, err := Pairing(b).open(); err != nil || got.addr.Relay != s.o.relay() { // this side will go there | 	if got, err := Pairing(b).open(); err != nil || got.addr.Relay == "" { | TestForeignPairWord

@@ -6,6 +6,8 @@ package peer_test
 import (
 	"context"
 	"net"
+	"os"
+	"time"
 
 	"github.com/nfltr/nfltr/send/peer"
 )
@@ -45,4 +47,39 @@ func ExampleStream_Name() {
 		return
 	}
 	_ = st.Close()
+}
+
+// keep stores what this side needs to meet the other again. Both sides call it
+// while they are connected.
+func keep(ctx context.Context, s *peer.Session, file string) error {
+	p, err := s.Pairing(ctx)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(file, p, 0o600) // a secret: nobody else may read it
+}
+
+// again meets the other side with it, and waits a minute for them to call it
+// too.
+func again(ctx context.Context, file string) (*peer.Session, error) {
+	p, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	return peer.Meet(ctx, p, peer.Options{})
+}
+
+// Two apps that paired with a code meet again without one.
+func ExampleMeet() {
+	ctx := context.Background()
+	s, err := peer.Join(ctx, "71299-the-other-side's-code", peer.Options{})
+	if err != nil || keep(ctx, s, "pairing") != nil {
+		return
+	}
+	<-s.Done() // its hour is over, say
+	if s, err = again(ctx, "pairing"); err == nil {
+		_ = s.Close()
+	}
 }

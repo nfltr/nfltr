@@ -35,6 +35,14 @@ var (
 		},
 		[]string{"name"},
 	)
+	tlsCertLastFailure = auto.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Namespace: proxyNamespace,
+			Name:      "tls_certificate_last_failure_timestamp_seconds",
+			Help:      "Unix time of the last certificate issuance/renewal attempt for a name that failed.",
+		},
+		[]string{"name"},
+	)
 	tlsCertRenewals = auto.NewCounterVec(
 		prometheus.CounterOpts{
 			Namespace: proxyNamespace,
@@ -81,6 +89,11 @@ func SetUploadBufferReservedBytes(n int64) { uploadBufferReserved.Set(float64(n)
 // SetTLSCertExpiry records when the certificate for name expires. allow:wrapper
 func SetTLSCertExpiry(name string, unixSeconds int64) {
 	tlsCertExpiry.WithLabelValues(name).Set(float64(unixSeconds))
+}
+
+// SetTLSCertLastFailure records when name's last failed attempt was. allow:wrapper
+func SetTLSCertLastFailure(name string, unixSeconds int64) {
+	tlsCertLastFailure.WithLabelValues(name).Set(float64(unixSeconds))
 }
 
 // IncrTLSCertRenewals counts an issuance/renewal attempt ("ok" or "error"). allow:wrapper

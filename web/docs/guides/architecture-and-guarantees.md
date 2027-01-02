@@ -241,7 +241,7 @@ These are open findings and claims the sources do not support. They are listed s
 - **Open findings of the security audit**: `trust_loopback` behind a same-host reverse proxy that adds no forwarding header, relay-served browse WebSockets not rechecked after logout, and minor items.
 - **Hosted retention and backups.** On nfltr.xyz the relay's databases are backed up daily and the backups deleted after 30 days; there are no disk snapshots. Server logs are kept 30 days. Weekly activity rows are to be kept 13 months, but nothing deletes them yet.
 - **link's own targets.** 24 hours of cumulative fuzzing and soak are targets, not results. The API is pre-1.0.
-- **Your own relay (beta).** There is no dashboard or automatic certificate; share links need a domain of yours and a wildcard certificate on the machine that shares; it has one process.
+- **Your own relay (beta).** There is no dashboard; `--tls-auto` keeps a public certificate for the relay's own name; share links need a domain of yours and a wildcard certificate on the machine that shares; it has one process.
 - **Authorization is per account and by access rules.** The relay authenticates the machine, not the person: a machine reaches the services its access rules allow (in an organisation, the rules signed with `nfltr access allow`; without one, the dashboard's Access page).
 
 ## Sources {#sources}
