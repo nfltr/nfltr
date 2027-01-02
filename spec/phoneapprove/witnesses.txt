@@ -1,0 +1,15 @@
+WitnessOpened PhoneApprove
+WitnessApprovedTwice Vendor
+WitnessRemovedOpened PhoneApprove
+WitnessRevokedOpened PhoneApprove
+WitnessUpgradeSigned PhoneApprove
+WitnessAttackerSigned PhoneApprove
+WitnessVendorOpened Vendor
+WitnessGroupOpened Vendor
+WitnessTwoOpen Swap
+WitnessHostileOutlives Issuer
+WitnessRecarried Issuer
+WitnessOutOfScopeSigned Vendor
+WitnessIntroOpened Qr
+WitnessIntroReused Qr
+WitnessIntroLate Qr

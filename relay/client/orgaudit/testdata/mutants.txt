@@ -1,0 +1,35 @@
+# Planted bugs of orgaudit (scripts/go-mutants.sh client/orgaudit/testdata/mutants.txt,
+# make test-go-mutants): the check one per finding it must make; spec/proverif/svc_access.pv
+# query 7 (BIND:svc.auditsig) for the signature and the machine's key.
+no-sig-check | orgaudit.go | 	if !verify(r.Key, recordContext, s.Rec, s.Sig) { | 	if false { | TestAuditGapAndAlterationFound
+no-key-check | orgaudit.go | 	if !c.machineKey(r.Signer, r.Key, r.Machine) { | 	if false { | TestAuditGapAndAlterationFound
+key-any-machine | orgaudit.go | 	return ok && err == nil && len(pub) == ed25519.PublicKeySize && s.Machine == machine && s.Key == c.KeyOf(pub) | 	return ok && err == nil && len(pub) == ed25519.PublicKeySize && s.Key == c.KeyOf(pub) | TestAuditGapAndAlterationFound
+key-any-key | orgaudit.go | 	return ok && err == nil && len(pub) == ed25519.PublicKeySize && s.Machine == machine && s.Key == c.KeyOf(pub) | 	return ok && err == nil && len(pub) == ed25519.PublicKeySize && s.Machine == machine | TestAuditGapAndAlterationFound
+replay-taken | orgaudit.go | 	case r.Seq <= a.seq: | 	case false: | TestAuditGapAndAlterationFound
+no-gap | orgaudit.go | 	case r.Seq > a.seq+1: | 	case false: | TestAuditGapAndAlterationFound
+no-chain | orgaudit.go | 	case r.Prev != a.hash: | 	case false: | TestAuditGapAndAlterationFound
+no-new-log | orgaudit.go | 			find("new log %s (log %s ended at seq %d)", r.Log, l, o.seq) | 			_, _ = l, o | TestAuditGapAndAlterationFound
+head-no-sig | orgaudit.go | 	if !verify(h.Key, headContext, s.Head, s.Sig) { | 	if false { | TestAuditHeadFindsWithheldLines
+no-withheld | orgaudit.go | 	if seq, _ := c.Held(h.Machine, h.Log); seq < h.Seq { | 	if seq, _ := c.Held(h.Machine, h.Log); false && seq < h.Seq { | TestAuditHeadFindsWithheldLines
+never-silent | orgaudit.go | 	if open == 0 || now.Sub(heard) < SilentAfter { | 	if true { | TestAuditHeadFindsWithheldLines
+# spec/AuditLog.tla: a gone process's sessions closed lost, the log's rotation.
+audit-recover-live | log.go | 	unlock, err := tryLockFile(path + ".lock") | 	unlock, err := func() {}, error(nil) | TestKilledProcessSessionClosedLost
+audit-no-recovery | log.go | 		k, err := l.closeOwner(id, now) | 		k, err := 0, error(nil) | TestKilledProcessSessionClosedLost
+audit-recover-no-log-check | log.go | 			if !ok { | 			if !ok && false { | TestKilledBetweenStepsClosedOnce
+audit-rotate-unacked | log.go | 		cut = min(acked, end-int64(len(last))-1) | 		cut = end - int64(len(last)) - 1 | TestAuditRotationKeepsTheLog
+audit-rotate-all | log.go | 		cut = min(acked, end-int64(len(last))-1) | 		cut = min(acked, end) | TestAuditRotationKeepsTheLog
+audit-rotate-drops-open | log.go | 			cut = min(cut, o) | 			_ = o | TestAuditRotationKeepsTheLog
+# A torn last line is cut before the next (only a torn tail).
+torn-line-kept | log.go | 	} else if end < fi.Size() { | 	} else if end < fi.Size() && false { | TestTornLineCutBeforeTheNext
+# Refusal bursts (spec/AuditLog.tla Fold, Flush): a refusal within a client's minute dropped; its
+# count waiting for the client's next refusal (the code before); folded by client, not client and service.
+refused-dropped | log.go | 		last.n++ | 		last.n += 0 | TestRefusalBurstEachTold
+refused-count-waits-next | log.go | 			after(RefusedEvery-at.Sub(last.at), func() { l.flushRefused(who, service, key) }) | 			_ = after | TestRefusalBurstEachTold
+refused-dedup-by-peer | log.go | 	key := who.Name + "\x00" + service | 	key := who.Name | TestRefusalBurstEachTold
+# A session served after nfltr logout removed the machine's directory made it again.
+owners-make-the-directory | log.go | 		if err := os.Mkdir(filepath.Join(l.Dir, OwnersDir), 0o700); err != nil && !errors.Is(err, os.ErrExist) { // nosemgrep: incorrect-default-permission -- the machine's private directory | 		if err := os.MkdirAll(filepath.Join(l.Dir, OwnersDir), 0o700); err != nil { | TestAuditDoesNotMakeARemovedDirectory
+# CompactLines puts a new file in the old one's place: a writer that waited
+# for the old one's lock would append to a file no longer there.
+replaced-file-written | append.go | 		if there, err := os.Stat(path); err == nil && os.SameFile(held, there) { | 		if there, err := os.Stat(path); err == nil && there != held { | TestCompactLinesLosesNoAppendedLine
+compact-keeps-all | append.go | 		if bytes.HasSuffix(l, []byte("\n")) && !drop(bytes.TrimSuffix(l, []byte("\n"))) { | 		if bytes.HasSuffix(l, []byte("\n")) { | TestCompactLinesLosesNoAppendedLine
+compact-keeps-torn | append.go | 		if bytes.HasSuffix(l, []byte("\n")) && !drop(bytes.TrimSuffix(l, []byte("\n"))) { | 		if !drop(bytes.TrimSuffix(l, []byte("\n"))) { | TestCompactLinesLosesNoAppendedLine

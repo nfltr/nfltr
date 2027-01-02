@@ -1,0 +1,4 @@
+soak/out/
+/soak/soak
+# TLC trace-explorer dumps (a run without -noGenerateSpecTE)
+spec/*_TTrace_*

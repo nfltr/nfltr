@@ -1,0 +1,7 @@
+# Mutants of what callers may make an agent hold (limits.go). Each line:
+# <mutant> | <file> | <exact line> | <replacement> | <test that must fail>.
+# scripts/go-mutants.sh; make test-go-mutants.
+calls-unbounded | limits.go | 	if s.all.calls >= maxServedCalls || src != nil && src.calls >= maxServedCallsOfSource { | 	if s.all.calls >= maxServedCalls { | TestHostileServedCallsAtOnceAreBounded
+calls-never-given-back | limits.go | 	if src.calls--; src.calls == 0 { | 	if src.calls == 0 { | TestServedCallsLimitIsPerSourceAndGivenBack
+bytes-unbounded | limits.go | 	if c.of.all.bytes+n > maxServedBytes || src.bytes+n > maxServedBytesOfSource { | 	if c.of.all.bytes+n > maxServedBytes*1000 { | TestServedCallsUnreadBytes
+bytes-never-read | server_stream.go | 		ss.charge.read(msg) | 		_ = msg | TestServedCallsUnreadBytes

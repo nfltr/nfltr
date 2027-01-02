@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>xyz.nfltr.agent</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/local/bin/nfltr</string>
+		<string>up</string>
+		<string>-c</string>
+		<string>/Users/ann/.config/nfltr/daemon.yaml</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>NFLTR_CONFIG</key>
+		<string>/Users/ann/.config/nfltr/nfltr.json</string>
+	</dict>
+	<key>WorkingDirectory</key>
+	<string>/Users/ann/.config/nfltr</string>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>StandardOutPath</key>
+	<string>/Users/ann/.config/nfltr/daemon.log</string>
+	<key>StandardErrorPath</key>
+	<string>/Users/ann/.config/nfltr/daemon.log</string>
+</dict>
+</plist>

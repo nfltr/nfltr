@@ -1,0 +1,76 @@
+// Copyright 2026 nfltr
+// SPDX-License-Identifier: Apache-2.0
+
+package compose
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/nfltr/nfltr/relay/client/machinecred"
+	"github.com/nfltr/nfltr/relay/proto/wire/dataplane"
+	"github.com/nfltr/nfltr/relaycore/core/identity"
+	"github.com/nfltr/nfltr/relaycore/core/session"
+)
+
+type refusingWith struct{ err error }
+
+func (refusingWith) Name() string { return "accounts" }
+func (r refusingWith) Authenticate(context.Context, identity.Credential) (identity.Principal, error) {
+	return identity.Principal{}, r.err
+}
+
+// TestMachineRefusalNamesItsReasonOnOwnRequests: the relay's own HTTP
+// routes (ownRequests) refuse a machine 401 with the provider's reason in
+// the status JSON.
+func TestMachineRefusalNamesItsReasonOnOwnRequests(t *testing.T) {
+	t.Parallel()
+	for err, want := range map[error]machinecred.Reason{
+		identity.ErrMachineRevoked:     machinecred.ReasonRevoked,
+		identity.ErrMachineExpired:     machinecred.ReasonExpired,
+		identity.ErrMachineNotEnrolled: machinecred.ReasonNotEnrolled,
+	} {
+		auth := identity.NewAuthenticator("accounts", refusingWith{fmt.Errorf("security: %w", err)})
+		h := ownRequests(auth, http.NotFoundHandler(), nil)
+		r := httptest.NewRequest(http.MethodGet, "/v1/x", nil)
+		r.Header.Set("Authorization", "Bearer k")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if got := machinecred.ReasonOf(&dataplane.NoUpgradeError{Body: w.Body.String()}); w.Code != http.StatusUnauthorized || got != want {
+			t.Errorf("%v: answered %d %q (reason %v), want 401 reason %v", err, w.Code, w.Body.String(), got, want)
+		}
+	}
+}
+
+type anyMachine struct{ identity.MachineID }
+
+func (anyMachine) Name() string { return "accounts" }
+func (m anyMachine) Authenticate(context.Context, identity.Credential) (identity.Principal, error) {
+	return identity.Principal{Owner: "o", Machine: m.MachineID, Subject: "s"}, nil
+}
+
+// TestOwnRequestsTakeTheVisitorsHopByHopHeadersFirst: what a request's
+// Connection names goes before the relay names the agent.
+func TestOwnRequestsTakeTheVisitorsHopByHopHeadersFirst(t *testing.T) {
+	t.Parallel()
+	auth := identity.NewAuthenticator("accounts", anyMachine{identity.NewMachineID()})
+	served := false
+	h := ownRequests(auth, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		served = true
+		if r.Header.Get(session.AgentIDKey) == "" || r.Header.Get("Connection") != "" || r.Header.Get("X-Hop") != "" {
+			t.Errorf("the agent is given %v", r.Header)
+		}
+	}), nil)
+	r := httptest.NewRequest(http.MethodGet, "/v1/x", nil)
+	r.Header.Set("Authorization", "Bearer k")
+	r.Header.Set("X-Agent-Id", "app")
+	r.Header.Set("Connection", session.AgentIDKey+", X-Hop")
+	r.Header.Set("X-Hop", "1")
+	h.ServeHTTP(httptest.NewRecorder(), r)
+	if !served {
+		t.Fatal("not served")
+	}
+}

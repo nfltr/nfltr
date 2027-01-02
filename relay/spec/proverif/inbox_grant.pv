@@ -1,0 +1,354 @@
+(* Copyright 2026 nfltr
+   SPDX-License-Identifier: Apache-2.0
+
+   inbox_grant.pv: a device paired with an inbox, and its proof at each
+   session it opens there (the grant's
+   limits and its end are send spec/InboxGrant.tla). README
+   "inbox_grant.pv".
+
+   Pairing. The inbox shows a QR: sid, sec (128 bits, used once) and fp, the
+   fingerprint of the key of its address for devices. The device claims the
+   relay's pair session; both prove sec (CPace, proven in relaycore
+   spec/proverif: here an authenticated channel under a key made of sec,
+   which whoever read the QR has too). Then
+     DOOR    inbox -> device: its address and public key; the device refuses
+             a key that is not fp's                       (BIND:ig.fp)
+     DEVICE  device -> inbox: its key and its own address for the other
+             direction
+     SEEN    inbox -> device: the inbox key's signature over sid, its own
+             DOOR record and the whole DEVICE record; only then the device
+             asks for Enter
+                                                             (BIND:ig.seen)
+   and the person presses Enter at the inbox when their device asks.
+
+   Session. The device opens the address (cap_address.pv: TLS pinned to
+   the inbox's key, not proven again: a private channel to the holder of
+   the key it dialled). The inbox sends a fresh challenge; the device
+   answers with its key and a signature over the address's rid and pin and
+   the challenge (BIND:ig.proof). The device also sends to an inbox of the
+   attacker's.
+   A device's key needs no signature in DEVICE: an inbox that was given
+   somebody else's key signs SEEN for it, no device asks, nobody presses
+   Enter, and a key nobody holds opens no session.
+
+   The other direction, in the same pairing. DOOR also names the key that the side with the QR sends
+   with, and DEVICE the address of the inbox that the device is itself. The
+   device lets that key in once SEEN covered the DOOR record it read, its
+   person said yes and PAIRED came; the inbox sends to the address that SEEN
+   covers. PAIRED is not signed: whoever read the QR can say it, and all it
+   does is to let in the key of the machine whose QR the person scanned.
+   The proof is the same, at the device's address.
+
+   A computer sends with the key of its own inbox's address ("computer":
+   Door.Device is Door.Key). One that was paired before it could send
+   ("later", with old-scan) names that key in its answer to a look, on a
+   session of the device to its address (BIND:ig.later). The device takes only
+   the key of the address it dialled, asks its person, lets the key in and then
+   gives its own inbox's address on that session, which the inbox keeps for the
+   key that the session proved, whatever key the record names (BIND:ig.back).
+   The device is paired with an inbox of the attacker's too, and the inbox with a
+   device of the attacker's.
+
+   A typed one-time code in place of the QR is the same exchange with no
+   fingerprint: "no-fp" without "leaked", where nobody else has the secret.
+
+   The attacker owns the relay, holds the address (a copied grant), holds a
+   device and an inbox of its own, and with flag "leaked" read the QR and
+   learns every proof once it was used.
+
+   Mutants:
+     no-fp            the device takes any key in DOOR
+     seen-unbound     SEEN does not cover the DEVICE record
+     door-unbound     SEEN does not cover the DOOR record
+     back-unbound     SEEN covers the DEVICE record without its address
+     store-early      the device lets DOOR's key in before SEEN
+   Variant:
+     old-scan         the device is an app from before the other direction:
+                      it names no address and lets nobody in
+     computer         the inbox sends with the key of its address
+     later            the other direction is confirmed after the pairing
+   Mutants of later:
+     self-grant       the answer to the look is the permission: nobody is asked
+     wrong-key        the device takes any key that the answer names
+     back-named       the inbox keeps the address for the key that the record names
+   More mutants:
+     no-challenge     the proof covers no challenge
+     no-address       the proof does not name the address
+     key-only         the inbox takes the key's name for the proof *)
+
+free c: channel.
+type skey.
+type pkey.
+fun pk(skey): pkey.
+fun sign(bitstring, skey): bitstring.
+reduc forall m: bitstring, k: skey; checksign(sign(m, k), pk(k)) = m.
+fun senc(bitstring, bitstring): bitstring.
+reduc forall m: bitstring, k: bitstring; sdec(senc(m, k), k) = m.
+fun aenc(bitstring, pkey): bitstring.
+reduc forall m: bitstring, k: skey; adec(aenc(m, pk(k)), k) = m.
+fun h(bitstring): bitstring.
+fun fpOf(pkey): bitstring.
+
+fun addrOf(bitstring, pkey): bitstring [data]. (* rid and pin: whoever dials it reaches that key *)
+
+const none: bitstring.
+const tPaired: bitstring.
+const tDoor, tDevice, tSeen, tProof, tChal, tData, tLook, tBack: bitstring.
+
+free skI: skey [private].        (* the inbox's key *)
+free addrI: bitstring.           (* its address: every holder of a copy has it *)
+free skA: skey.                  (* the attacker's inbox *)
+free addrA: bitstring.
+free skD: skey [private].        (* the person's device *)
+free skB: skey [private].        (* the key of the device's own inbox, the other direction's *)
+free ridB: bitstring [private].
+free fileD: bitstring [private]. (* what it sends to the inbox *)
+free skO: skey [private].        (* the key the inbox's side sends with *)
+free fileO: bitstring [private]. (* what it sends to the device *)
+letfun sends() = skO. (* NOT:computer *)
+letfun sends() = skI. (* ONLY:computer *)
+letfun backD() = addrOf(ridB, pk(skB)). (* NOT:old-scan *)
+letfun backD() = none. (* ONLY:old-scan *)
+
+event Asks(bitstring, pkey, pkey).        (* sid, the inbox key, its own key: the device asks for Enter *)
+event Took(bitstring, pkey, bitstring).   (* sid, device key, back address: the inbox took a DEVICE record *)
+event Made(bitstring, pkey, bitstring).   (* sid, device key, back: the device wrote it *)
+event Paired(pkey, bitstring).            (* the inbox stored the key and the address of the other direction *)
+event Opens(bitstring, bitstring).        (* address, challenge: the device proved itself *)
+event Admitted(pkey, bitstring).          (* key, challenge: the inbox admits *)
+event Got(pkey, bitstring).               (* key, bytes *)
+event Lets(bitstring, pkey).              (* sid, key: the device lets that key send to it *)
+event BAdmitted(pkey, bitstring).         (* the same two at the device's own inbox *)
+event BGot(pkey, bitstring).
+event Sent(bitstring, bitstring).         (* address, bytes *)
+event Says(bitstring, pkey).              (* address, key: the device's person says yes to the inbox there *)
+event LetsLater(bitstring, pkey).         (* the device lets that key in, after the pairing *)
+event Later(pkey, bitstring).             (* the inbox keeps the address for the device of key *)
+
+letfun inSeenDoor(d: bitstring) = d. (* NOT:door-unbound *)
+letfun inSeenDoor(d: bitstring) = tDoor. (* ONLY:door-unbound *)
+letfun inSeenBack(b: bitstring) = b. (* NOT:back-unbound *)
+letfun inSeenBack(b: bitstring) = tDevice. (* ONLY:back-unbound *)
+letfun seenOver(sid: bitstring, door: bitstring, dk: pkey, back: bitstring) = (tSeen, sid, inSeenDoor(door), dk, inSeenBack(back)). (* NOT:seen-unbound *)
+letfun seenOver(sid: bitstring, door: bitstring, dk: pkey, back: bitstring) = (tSeen, sid, inSeenDoor(door)). (* ONLY:seen-unbound *)
+letfun inProof(a: bitstring) = a. (* NOT:no-address *)
+letfun inProof(a: bitstring) = tProof. (* ONLY:no-address *)
+letfun proofOver(a: bitstring, n: bitstring) = (tProof, inProof(a), n). (* NOT:no-challenge *)
+letfun proofOver(a: bitstring, n: bitstring) = (tProof, inProof(a)). (* ONLY:no-challenge *)
+
+(* The person: Enter at the inbox only when their device asks, for this
+   QR. enter is what they see on the device's screen. *)
+free enter: channel [private].
+free keys: channel [private].   (* the inbox's list of paired keys *)
+free backs: channel [private].  (* the addresses it sends to *)
+free lets: channel [private].   (* the device's list of keys it lets in *)
+free laters: channel [private]. (* the addresses the inbox was given after the pairing *)
+free question, answer: channel [private]. (* the device's screen, and its person's yes *)
+
+let InboxPair(sid: bitstring, sec: bitstring) =
+  let k = h((sid, sec)) in
+  out(c, senc((tDoor, addrI, pk(skI), pk(sends())), k));
+  in(c, e: bitstring) [precise];       (* one record a session: the next one is not read *)
+  let (=tDevice, dk: pkey, back: bitstring) = sdec(e, k) in
+  event Took(sid, dk, back);
+  out(c, senc((tSeen, sign(seenOver(sid, (addrI, pk(skI), pk(sends())), dk, back), skI)), k));
+  in(enter, =sid);
+  event Paired(dk, back);
+  out(c, senc((tPaired, sid), k));
+  (out(keys, dk) | out(backs, back)).
+
+let DevicePair(sid: bitstring, sec: bitstring, fp: bitstring) =
+  let k = h((sid, sec)) in
+  in(c, e: bitstring);
+  let (=tDoor, a: bitstring, ik: pkey, ok: pkey) = sdec(e, k) in
+  if fpOf(ik) = fp then (* NOT:no-fp *)
+  event Made(sid, pk(skD), backD());
+  event Lets(sid, ok); (* ONLY:store-early *)
+  out(lets, ok); (* ONLY:store-early *)
+  out(c, senc((tDevice, pk(skD), backD()), k));
+  in(c, e2: bitstring);
+  let (=tSeen, sg: bitstring) = sdec(e2, k) in
+  if checksign(sg, ik) = seenOver(sid, (a, ik, ok), pk(skD), backD()) then
+  event Asks(sid, ik, pk(skD));
+  out(enter, sid);
+  in(c, e3: bitstring); (* NOT:old-scan *)
+  let (=tPaired, =sid) = sdec(e3, k) in (* NOT:old-scan *)
+  event Lets(sid, ok); (* NOT:old-scan *)
+  out(lets, ok); (* NOT:old-scan *)
+  0.
+
+(* A session: TLS pinned to the key of the address. *)
+let InboxSession(paired: pkey) =
+  in(c, ek: bitstring);
+  let k: bitstring = adec(ek, skI) in
+  new n: bitstring;
+  out(c, senc((tChal, n), k));
+  in(c, e: bitstring) [precise];
+  let (=tProof, dk: pkey, sg: bitstring) = sdec(e, k) in
+  if dk = paired then
+  if checksign(sg, dk) = proofOver(addrI, n) then (* NOT:key-only *)
+  event Admitted(dk, n);
+  in(c, e2: bitstring);
+  let (=tData, m: bitstring) = sdec(e2, k) in
+  event Got(dk, m).
+
+let DeviceSession(a: bitstring, ik: pkey, m: bitstring) =
+  new k: bitstring;
+  out(c, aenc(k, ik));
+  in(c, e: bitstring);
+  let (=tChal, n: bitstring) = sdec(e, k) in
+  event Opens(a, n);
+  out(c, senc((tProof, pk(skD), sign(proofOver(a, n), skD)), k));
+  out(c, sign(proofOver(a, n), skD)); (* ONLY:leaked *)
+  event Sent(a, m);
+  out(c, senc((tData, m), k)).
+
+(* The other direction: the device's own inbox, and the inbox's side as a
+   sender. The same proof, at another address. *)
+let BackSession(let1: pkey) =
+  in(c, ek: bitstring);
+  let k: bitstring = adec(ek, skB) in
+  new n: bitstring;
+  out(c, senc((tChal, n), k));
+  in(c, e: bitstring) [precise];
+  let (=tProof, dk: pkey, sg: bitstring) = sdec(e, k) in
+  if dk = let1 then
+  if checksign(sg, dk) = proofOver(addrOf(ridB, pk(skB)), n) then (* NOT:key-only *)
+  event BAdmitted(dk, n);
+  in(c, e2: bitstring);
+  let (=tData, m: bitstring) = sdec(e2, k) in
+  event BGot(dk, m).
+
+let OwnerSession(a: bitstring, m: bitstring) =
+  let addrOf(r: bitstring, ik: pkey) = a in
+  new k: bitstring;
+  out(c, aenc(k, ik));
+  in(c, e: bitstring);
+  let (=tChal, n: bitstring) = sdec(e, k) in
+  event Opens(a, n);
+  out(c, senc((tProof, pk(sends()), sign(proofOver(a, n), sends())), k));
+  out(c, sign(proofOver(a, n), sends())); (* ONLY:leaked *)
+  event Sent(a, m);
+  out(c, senc((tData, m), k)).
+
+(* The way back after the pairing: a look, the person's yes, the address. *)
+let InboxLater(paired: pkey) =
+  in(c, ek: bitstring) [precise];
+  let k: bitstring = adec(ek, skI) in
+  new n: bitstring;
+  out(c, senc((tChal, n), k));
+  in(c, e: bitstring) [precise];
+  let (=tProof, dk: pkey, sg: bitstring) = sdec(e, k) in
+  if dk = paired then
+  if checksign(sg, dk) = proofOver(addrI, n) then
+  out(c, senc((tLook, pk(sends())), k));
+  in(c, e2: bitstring) [precise];
+  let (=tBack, nk: pkey, b: bitstring) = sdec(e2, k) in
+  if nk = dk then (* NOT:back-named *)
+  event Later(nk, b);
+  out(laters, (nk, b)).
+
+let DeviceLater(a: bitstring, ik: pkey) =
+  new k: bitstring;
+  out(c, aenc(k, ik));
+  in(c, e: bitstring) [precise];
+  let (=tChal, n: bitstring) = sdec(e, k) in
+  event Opens(a, n);
+  out(c, senc((tProof, pk(skD), sign(proofOver(a, n), skD)), k));
+  out(c, sign(proofOver(a, n), skD)); (* ONLY:leaked *)
+  in(c, e2: bitstring) [precise];
+  let (=tLook, ok: pkey) = sdec(e2, k) in
+  if ok = ik then (* NOT:wrong-key *)
+  out(question, (a, ok)); (* NOT:self-grant *)
+  in(answer, (=a, =ok)); (* NOT:self-grant *)
+  event LetsLater(a, ok);
+  out(lets, ok); (* NOT:wrong-key *) (* there, for any key at all, the search has no end *)
+  out(c, senc((tBack, pk(skD), addrOf(ridB, pk(skB))), k)).
+
+let DevicePerson =
+  in(question, (a: bitstring, x: pkey));
+  event Says(a, x);
+  out(answer, (a, x)).
+
+(* 1. the inbox stores only the person's own device, with the address that
+   device wrote, also when the QR was read by others *)
+(* expect true *)
+query x: pkey, b: bitstring; event(Paired(x, b)) ==> x = pk(skD) && b = addrOf(ridB, pk(skB)). (* NOT:old-scan *)
+query x: pkey, b: bitstring; event(Paired(x, b)) ==> x = pk(skD) && b = none. (* ONLY:old-scan *)
+(* 2. one QR, one pairing: each is one DEVICE record that device wrote *)
+(* expect true *)
+query s: bitstring, x: pkey, b: bitstring; inj-event(Paired(x, b)) ==> inj-event(Made(s, x, b)).
+(* 3. the device asks for Enter only at the inbox whose QR it read, and that
+   inbox took its key and address *)
+(* expect true *)
+query s: bitstring, i: pkey, x: pkey; event(Asks(s, i, x)) ==> i = pk(skI) && event(Took(s, x, addrOf(ridB, pk(skB)))). (* NOT:old-scan *)
+query s: bitstring, i: pkey, x: pkey; event(Asks(s, i, x)) ==> i = pk(skI) && event(Took(s, x, none)). (* ONLY:old-scan *)
+(* 4. the inbox admits a session only for a proof the paired device made for
+   this inbox and this challenge, once *)
+(* expect true *)
+query x: pkey, n: bitstring; inj-event(Admitted(x, n)) ==> inj-event(Opens(addrI, n)).
+(* 5. what the inbox takes from the device, the device sent to it *)
+(* expect true *)
+query x: pkey, m: bitstring; event(Got(x, m)) ==> event(Sent(addrI, m)).
+(* 6. what the device sends is the inbox's alone *)
+(* expect true *)
+query attacker(fileD).
+(* 7. the device lets in only the key that the side with the QR sends with,
+   and only when that inbox took the device's record for this QR *)
+(* expect true *)
+query s: bitstring, x: pkey; event(Lets(s, x)) ==>
+  x = pk(skO) && (* NOT:computer *)
+  x = pk(skI) && (* ONLY:computer *)
+  event(Took(s, pk(skD), addrOf(ridB, pk(skB)))). (* NOT:old-scan *)
+  event(Took(s, pk(skD), none)). (* ONLY:old-scan *)
+(* 8. the device's own inbox admits a session only for a proof that key made
+   for this address and this challenge, once *)
+(* expect true *)
+query x: pkey, n: bitstring; inj-event(BAdmitted(x, n)) ==> inj-event(Opens(addrOf(ridB, pk(skB)), n)). (* NOT:later *)
+query n: bitstring; inj-event(BAdmitted(pk(skI), n)) ==> inj-event(Opens(addrOf(ridB, pk(skB)), n)). (* ONLY:later *)
+(* 9. what it takes, the inbox's side sent to it *)
+(* expect true *)
+query x: pkey, m: bitstring; event(BGot(x, m)) ==> event(Sent(addrOf(ridB, pk(skB)), m)). (* NOT:later *)
+query m: bitstring; event(BGot(pk(skI), m)) ==> event(Sent(addrOf(ridB, pk(skB)), m)). (* ONLY:later *)
+(* 10. what the inbox's side sends to the device is the device's alone *)
+(* expect true *)
+query attacker(fileO).
+(* 11-14. witnesses: a pairing, an admission, a file, a file the other way
+   (with later: to the address that the inbox was given after the pairing) *)
+(* expect false *)
+query x: pkey, b: bitstring; event(Paired(x, b)).
+(* expect false *)
+query x: pkey, n: bitstring; event(Admitted(x, n)).
+(* expect false *)
+query m: bitstring; event(Got(pk(skD), m)).
+(* expect false *)
+query m: bitstring; event(BGot(pk(skO), m)). (* NOT:computer *)
+query m: bitstring; event(BGot(pk(skI), m)). (* ONLY:computer *)
+(* 15. a key that the device lets in after the pairing had its person's yes *)
+(* expect true *)
+query a: bitstring, x: pkey; event(LetsLater(a, x)) ==> event(Says(a, x)). (* ONLY:later *)
+(* 16. and is the key of the address that the device was paired with *)
+(* expect true *)
+query a: bitstring, x: pkey; event(LetsLater(a, x)) ==> (a = addrI && x = pk(skI)) || (a = addrA && x = pk(skA)). (* ONLY:later *)
+(* 17. the address that the inbox keeps for the device is the device's *)
+(* expect true *)
+query b: bitstring; event(Later(pk(skD), b)) ==> b = addrOf(ridB, pk(skB)). (* ONLY:later *)
+
+process
+  out(c, pk(skI)); out(c, pk(skD)); out(c, pk(skA)); out(c, pk(skO));
+  ( !(new sid: bitstring; new sec: bitstring;
+      out(c, sid);
+      out(c, sec); (* ONLY:leaked *)
+      (InboxPair(sid, sec) | DevicePair(sid, sec, fpOf(pk(skI)))))
+  | !(in(keys, dk: pkey); !InboxSession(dk)) (* NOT:later *)
+  | !(in(keys, dk: pkey); (!InboxSession(dk) | !InboxLater(dk))) (* ONLY:later *)
+  | !InboxLater(pk(skA)) (* ONLY:later *)
+  | !DeviceLater(addrI, pk(skI)) (* ONLY:later *)
+  | !DeviceLater(addrA, pk(skA)) (* ONLY:later *)
+  | !DevicePerson (* ONLY:later *)
+  | !(in(laters, (=pk(skD), a: bitstring)); !OwnerSession(a, fileO)) (* ONLY:later *)
+  | !(in(lets, ok: pkey); !BackSession(ok))
+  | !(in(backs, a: bitstring); !OwnerSession(a, fileO))
+  | !(new m: bitstring; OwnerSession(addrOf(addrA, pk(skA)), m))
+  | !DeviceSession(addrI, pk(skI), fileD)
+  | !(new m: bitstring; DeviceSession(addrA, pk(skA), m)) )

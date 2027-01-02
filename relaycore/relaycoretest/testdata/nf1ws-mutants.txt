@@ -1,0 +1,15 @@
+# relaycoretest: each bug the nf1 WebSocket's window and an nf1 open's limits prevent, put back (scripts/go-mutants.sh, make test-go-mutants).
+# A browser's WebSocket never pushes back: a relay that sends past its credits buffers a stalled transfer in the page.
+ws-past-credit | ../frontend/connect/nf1ws.go | 		if c <= 0 { // the browser has not consumed the window: wait for its credit | 		if false && c <= 0 { | TestNF1WebSocketWindow
+ws-past-credit | ../frontend/connect/nf1ws.go | 		m := min(len(p)-n, maxWSMessage, int(c)) | 		m := min(len(p)-n, maxWSMessage) | TestNF1WebSocketWindow
+ws-credit-unbounded | ../frontend/connect/nf1ws.go | 	if s.credit.Add(g) > wsWindow { | 	if s.credit.Add(g) > 1<<40 { | TestNF1WebSocketWindow
+# One source's frames held (core/nf1anon limits.go) reach the agents' streams
+source-frames-unwired | ../core/session/core.go | 	c.Dispatcher.nf1anon = c.NF1Anon | 	_ = c.NF1Anon | TestAnonymousSourceFramesBounded
+# A direct path's control session that comes before the session it is for takes that one's place (spec/AccountLimit.tla ControlLeavesRoom).
+control-mark-unread | ../frontend/connect/nf1.go | 		if open.GetNf1Control() { | 		if false { | TestNF1ControlLeavesTheSessionItsPlace
+control-takes-open | ../frontend/connect/nf1.go | 		release, reason := admit(opens, nf1Account, ip) // a rate only: nothing stays counted | 		release, reason := opens.Admit(nf1Account, ip) | TestNF1ControlLeavesTheSessionItsPlace
+control-takes-address | ../frontend/connect/nf1.go | 			addr, reason := admit(lim.address, hex.EncodeToString(rid), ip) | 			addr, reason := lim.address.Admit(hex.EncodeToString(rid), ip) | TestNF1ControlLeavesTheSessionItsPlace
+control-takes-visitor | ../frontend/connect/nf1.go | 			admit, admitVisitor = (*connlimit.Accounts).AdmitSpare, f.Core.TCPDispatcher.AdmitControl | 			admit = (*connlimit.Accounts).AdmitSpare | TestNF1ControlLeavesTheSessionItsPlace
+spare-takes-last | ../platform/connlimit/account.go | 	return a.admit(account, ip, true) | 	return a.admit(account, ip, false) | TestNF1ControlLeavesTheSessionItsPlace
+# A crowd's control sessions spend the burst its sessions need (spec/AccountLimit.tla ControlLeavesHalf).
+spare-leaves-one | ../platform/connlimit/account.go | 		places, tokens = 2, func(burst int) int { return (burst+1)/2 + 1 } | 		places, tokens = 2, func(burst int) int { return min(burst, 1) + 1 } | TestNF1CrowdKeepsHalfTheBurst

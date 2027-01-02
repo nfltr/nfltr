@@ -1,0 +1,5 @@
+{"ev":"Up"}
+{"ev":"Start","att":1,"early":false}
+{"ev":"Sync","rtt_us":400}
+{"ev":"Dial","rtt_us":400,"wait_us":0,"since_us":5}
+{"ev":"Win","reason":""}

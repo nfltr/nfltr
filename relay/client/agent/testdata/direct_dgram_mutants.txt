@@ -1,0 +1,20 @@
+# Planted bugs of the direct path's datagrams (scripts/go-mutants.sh
+# client/agent/testdata/direct_dgram_mutants.txt, make test-go-mutants, in
+# make ci): each line "<mutant> | <file> | <exact line text> | <replacement> | <test>".
+# Models: spec/DatagramAssoc.tla (direct-ignores-assoc: NoDeliverAfterRevoke;
+# tag-unchecked: NoCrossFlow) and spec/proverif/cap_address.pv, e2ee_tcp.pv
+# (BIND:dgram.tag).
+direct-ignores-assoc | direct_datagram.go | 		if d.c.Current() != cur || bound != nil && !bound() { | 		if bound != nil && !bound() { | TestDatagramRevokeOnDirect
+tag-unchecked | direct_datagram.go | 		if d.c.Current() != cur || bound != nil && !bound() { | 		if d.c.Current() == nil || bound != nil && !bound() { | TestDatagramModelBindings
+# The client's test of its path is no session's datagram (direct_word.go).
+path-test-names-a-session | direct_word.go | 		if q.SendDatagram(nil) != nil { | 		if q.SendDatagram([]byte{0}) != nil { | TestAPathTestIsNoDatagramOfAService
+# Spec/DatagramAssoc.tla NoLostOnMove (client-binds-first,
+# agent-sends-unheard) and the session's clean end at the client's.
+token-before-attach | direct_server.go | 	ps.first.b = pathToken(sess.key, roleServer, o.Epoch, qk) | 	ps.first.b = pathToken(sess.key, roleServer, o.Epoch, qk); _ = ps.first.send(s) | TestDatagramDirectOnlyOnceTheAgentAttached
+client-sends-unbound | direct_datagram.go | 	if r := d.ready.Load(); r == nil || *r != cur { | 	if r := d.ready.Load(); false && (r == nil || *r != cur) { | TestDatagramDirectOnlyOnceTheAgentAttached
+agent-sends-unheard | direct_datagram.go | 	if r := d.ready.Load(); r == nil || *r != cur { | 	if r := d.ready.Load(); r != nil && *r != cur { | TestDatagramAgentDirectOnceItHeardTheClient
+target-closed-whole | datagram_target.go | func (t datagramTarget) CloseWrite() error { return t.srv.Close() } | func (t datagramTarget) CloseWrite() error { return t.Conn.Close() } | TestDatagramTargetEndsCleanlyAtTheClientsEnd
+# A share's session's datagrams (session_datagrams.go, send/peer).
+session-client-unbound | session_datagrams.go | 	if r := s.d.ready.Load(); s.client && (r == nil || *r != cur) { | 	if r := s.d.ready.Load(); s.client && (r != nil && *r != cur) { | TestSessionDatagramsOnlyToAProvedAgent
+session-datagram-uncounted | direct_datagram.go | 	if err == nil && s.sent != nil { | 	if err != nil && s.sent != nil { | TestSessionDatagramsCount
+datagrams-starve-stream | session_datagrams.go | 	return t.writing.Load() == 0 || t.left.Add(-int64(n)) >= 0 | 	return t.writing.Load() >= 0 || t.left.Add(-int64(n)) >= 0 | TestTurns

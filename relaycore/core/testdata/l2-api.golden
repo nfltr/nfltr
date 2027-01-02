@@ -1,0 +1,1756 @@
+relay/client/agent/acme.go: type ACMEConfig struct { Domains []string CacheDir string Email string }
+relay/client/agent/acme.go: func WithACME(cfg ACMEConfig) Option
+relay/client/agent/acme.go: func NewACMEE2EESetup(agentID string, domains []string, cacheDir, email string, logger *slog.Logger) (*E2EESetup, error)
+relay/client/agent/agent.go: type Route struct { Prefix string Backend string }
+relay/client/agent/agent.go: type Config struct { ServerAddr string AgentID string Routes []Route Token string TokenFile string TLS bool TLSConfig *tls.Config Retries int RetryWait int Drain time.Duration RequestTimeout int SkipVerify bool RewriteHost bool TCPTunnel bool TCPForwardAddr string TCPE2EEOnly bool TCPE2EEOrg Org Capabilities []string Concurrency int Liveness agentwire.Liveness Transport string HeartbeatRecvThreshold time.Duration Logger *slog.Logger }
+relay/client/agent/agent.go: type Option func(*agent)
+relay/client/agent/agent.go: func WithLabels(labels map[string]string) Option
+relay/client/agent/agent.go: func WithTLSCert(certFile, keyFile string) Option
+relay/client/agent/agent.go: func WithSelfSignedTLS() Option
+relay/client/agent/agent.go: func WithBackendTransport(wrap func(next http.RoundTripper) http.RoundTripper) Option
+relay/client/agent/agent.go: func WithMetadata(pairs ...string) Option
+relay/client/agent/agent.go: type Connection struct { AgentID string Header metadata.MD First bool HTTP http.Handler Done <-chan struct{} }
+relay/client/agent/agent.go: func WithConnected(fn func(Connection) (*Tunnel, error)) Option
+relay/client/agent/agent.go: func WithRedial(fn func(error)) Option
+relay/client/agent/agent.go: type Agent interface { Connect(ctx context.Context) error AgentID() string Done() <-chan struct{} Connected() bool Err() error Close() RotateE2EECert() (string, error) RotateE2EECertFromFiles(certFile, keyFile string) (string, error) Stats() Stats SetLabels(labels map[string]string) error }
+relay/client/agent/agent.go: func New(cfg Config, opts ...Option) Agent
+relay/client/agent/agent_link.go: const TransportTCP = "tcp"
+relay/client/agent/agent_link.go: const TransportQUIC = "quic"
+relay/client/agent/agent_link.go: const TransportAuto = "auto"
+relay/client/agent/agent_link.go: var Transports
+relay/client/agent/agent_link.go: func ParseTransport(s string) (string, error)
+relay/client/agent/agent_link.go: type QUICDialer struct { Host string TLS *tls.Config Transport *quic.Transport }
+relay/client/agent/backend_transport.go: func NewBackendTransport(tlsCfg *tls.Config, responseHeaderTimeout time.Duration) *http.Transport
+relay/client/agent/devicenet.go: type DeviceNet struct { }
+relay/client/agent/devicenet.go: func (n *DeviceNet) SetAddrs(as []netip.Addr)
+relay/client/agent/devicenet.go: func (n *DeviceNet) Changed()
+relay/client/agent/devicenet.go: func (n *DeviceNet) ForgetQUIC(failures *sync.Map)
+relay/client/agent/devicenet.go: func (n *DeviceNet) Addrs() ([]netip.Addr, error)
+relay/client/agent/devicenet.go: func (n *DeviceNet) Watch(ctx context.Context, os NetMonitor, changed func())
+relay/client/agent/devicenet.go: func RouteSource(peer netip.AddrPort) (netip.Addr, bool)
+relay/client/agent/devicenet.go: func WithDeviceNet(ctx context.Context, n *DeviceNet) context.Context
+relay/client/agent/devicenet.go: func DeviceNetFrom(ctx context.Context) *DeviceNet
+relay/client/agent/direct.go: type DirectMode string
+relay/client/agent/direct.go: const DirectOff DirectMode = ""
+relay/client/agent/direct.go: const DirectOn DirectMode = "on"
+relay/client/agent/direct.go: const DirectRelayed DirectMode = "relayed"
+relay/client/agent/direct.go: func ParseDirectMode(s string) (DirectMode, error)
+relay/client/agent/direct.go: const DirectServiceName = "nfltr-direct"
+relay/client/agent/direct.go: const QADALPN = "nfltr-qad/1"
+relay/client/agent/direct.go: const PathRelayed = "relayed"
+relay/client/agent/direct.go: const PathDirect = "direct"
+relay/client/agent/direct.go: const PathPunched = "punched"
+relay/client/agent/direct.go: type DirectEndpoint struct { }
+relay/client/agent/direct.go: func NewDirectEndpoint() (*DirectEndpoint, error)
+relay/client/agent/direct.go: func (e *DirectEndpoint) Transport() *quic.Transport
+relay/client/agent/direct.go: func (e *DirectEndpoint) Close() error
+relay/client/agent/direct.go: func (e *DirectEndpoint) QAD(ctx context.Context, addr string, tc *tls.Config) (netip.AddrPort, error)
+relay/client/agent/direct_birthday.go: const NATEasy = "easy"
+relay/client/agent/direct_birthday.go: const NATHard = "hard"
+relay/client/agent/direct_birthday.go: const NATUnknown = "unknown"
+relay/client/agent/direct_client.go: type DirectMachine interface { Certificate() (*tls.Certificate, error) CheckServer(certs []*x509.Certificate, name string, now time.Time) (time.Time, error) }
+relay/client/agent/direct_client.go: type DirectClientConfig struct { Machine DirectMachine Relayed func(ctx context.Context, agent string) (net.Conn, error) RelayedGroup func(ctx context.Context, name string, exclude []string) (net.Conn, error) QADTLS func(addr string) *tls.Config OwnQAD string NetMonitor NetMonitor NetChange func() Remaining func() int64 Detach time.Duration RelayOnly bool }
+relay/client/agent/direct_client.go: const ReasonWithheld = "withheld"
+relay/client/agent/direct_client.go: const ReasonOff = reasonOff
+relay/client/agent/direct_client.go: const ReasonNoQAD = reasonNoAddr
+relay/client/agent/direct_client.go: const ReasonNoAnswer = "no_answer"
+relay/client/agent/direct_client.go: const ReasonRefusedCert = "refused_cert"
+relay/client/agent/direct_client.go: const ReasonRefusedToken = "refused_token"
+relay/client/agent/direct_client.go: const ReasonDirectLost = "direct_lost"
+relay/client/agent/direct_client.go: const ReasonRelayLost = "relay_lost"
+relay/client/agent/direct_client.go: const ReasonRelayFaster = "relay_faster"
+relay/client/agent/direct_client.go: const QADAgentRelay = "agent_relay"
+relay/client/agent/direct_client.go: const QADOwnRelay = "own_relay"
+relay/client/agent/direct_client.go: const QADNone = "none"
+relay/client/agent/direct_client.go: const QADDiffer = "differ"
+relay/client/agent/direct_client.go: type PathEvent struct { Path string Reason string Peer netip.AddrPort NAT string Attempts int }
+relay/client/agent/direct_client.go: type DirectStats struct { DirectSent, DirectReceived, RelayedSent, RelayedReceived uint64 PunchedSent, PunchedReceived uint64 Punches map[string]uint64 Sessions map[string]int QAD map[string]uint64 }
+relay/client/agent/direct_client.go: type DirectClient struct { }
+relay/client/agent/direct_client.go: func NewDirectClient(cfg DirectClientConfig) (*DirectClient, error)
+relay/client/agent/direct_client.go: func (d *DirectClient) Stats() DirectStats
+relay/client/agent/direct_client.go: type DirectSession struct { }
+relay/client/agent/direct_client.go: func (d *DirectClient) Start(raw net.Conn, tc *tlsend.Conn) *DirectSession
+relay/client/agent/direct_client.go: func (d *DirectClient) StartUntold(raw net.Conn, tc *tlsend.Conn) *DirectSession
+relay/client/agent/direct_client.go: func FixedSession(raw net.Conn, tc *tlsend.Conn) *DirectSession
+relay/client/agent/direct_client.go: func (s *DirectSession) Datagrams() dgram.Direct
+relay/client/agent/direct_client.go: func (s *DirectSession) SessionDatagrams() *SessionDatagrams
+relay/client/agent/direct_client.go: func (s *DirectSession) Conn() net.Conn
+relay/client/agent/direct_client.go: func (s *DirectSession) Done() <-chan struct{}
+relay/client/agent/direct_client.go: func (s *DirectSession) Path() string
+relay/client/agent/direct_client.go: func (s *DirectSession) Run(cs tls.ConnectionState, agent, machine, service string, mode DirectMode, on func(PathEvent)) error
+relay/client/agent/direct_client.go: var ErrHolderGone
+relay/client/agent/direct_client.go: var ErrSessionForgotten
+relay/client/agent/direct_client.go: func (d *DirectClient) Close() error
+relay/client/agent/direct_learn.go: func (t *ServiceTable) LearnAddress()
+relay/client/agent/direct_nf1.go: type BrowserDirect interface { ServeBrowser(ctx context.Context, ctl net.Conn, l *nf1.Listener, serve func(ctx context.Context, tc net.Conn)) }
+relay/client/agent/direct_nf1.go: type NF1Route struct { Addr capaddr.Address Open func(ctx context.Context) (net.Conn, error) Anonymous bool Early *NF1Early MoveAfter <-chan struct{} }
+relay/client/agent/direct_nf1.go: type NF1Early struct { }
+relay/client/agent/direct_nf1.go: func StartNF1Early(ctx context.Context, r NF1Route) *NF1Early
+relay/client/agent/direct_nf1.go: func (e *NF1Early) Drop()
+relay/client/agent/direct_nf1.go: func (s *DirectSession) RunNF1(cs tls.ConnectionState, r NF1Route, mode DirectMode, on func(PathEvent)) error
+relay/client/agent/direct_nf1.go: func (s *DirectSession) WaitDirect(ctx context.Context) error
+relay/client/agent/direct_nf1.go: func (s *DirectSession) Err() error
+relay/client/agent/e2ee_session.go: func (s *E2EESetup) RequireBasicAuth(creds string)
+relay/client/agent/e2ee_share_policy.go: type SharePolicy struct { BasicAuth string BearerToken string RequiredHeaders map[string]string }
+relay/client/agent/e2ee_share_policy.go: func (s *E2EESetup) RequireSharePolicy(code string, p SharePolicy) error
+relay/client/agent/http_session.go: const HTTPSessionsOnly = "only"
+relay/client/agent/http_session.go: type Tunnel struct { HTTP http.Handler RawTCP bool ForwardAddr string E2EE *E2EESetup DefaultBackend string Services *ServiceTable Ready func(ctx context.Context) }
+relay/client/agent/http_session.go: func RunTunnel(ctx context.Context, client pb.DispatcherClient, dial RelayDialer, streamCtx context.Context, t Tunnel, logger *slog.Logger) error
+relay/client/agent/http_tunnel.go: const AgentIDHeader = "X-Tunnel-Agent-Id"
+relay/client/agent/http_tunnel.go: type Request struct { URI string TransactionID string }
+relay/client/agent/http_tunnel.go: func RequestOf(ctx context.Context) (Request, bool)
+relay/client/agent/http_tunnel.go: type TunnelHandler struct { }
+relay/client/agent/http_tunnel.go: func NewTunnelHandler(cfg Config) (*TunnelHandler, error)
+relay/client/agent/http_tunnel.go: func (h *TunnelHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
+relay/client/agent/labels.go: var ErrLabelUpdatesUnsupported
+relay/client/agent/link_again.go: func (c *QueueConn) OnTCPLeg() bool
+relay/client/agent/link_again.go: func (c *QueueConn) LeaveLeg()
+relay/client/agent/listen.go: func Listen(ctx context.Context, cfg Config, opts ...Option) (net.Listener, error)
+relay/client/agent/netmon.go: type NetMonitor interface { Changes() <-chan struct{} Close() error }
+relay/client/agent/netmon.go: func NewNetMonitor() (NetMonitor, error)
+relay/client/agent/org.go: type Org interface { Certificate() (*tls.Certificate, error) CheckClient(certs []*x509.Certificate, services []string, now time.Time) (until time.Time, err error) Changed() <-chan struct{} }
+relay/client/agent/org.go: type OrgAuditor interface { Audit(certs []*x509.Certificate, service string, services []string, opened time.Time) (end func(orgaudit.End), err error) AuditRefused(certs []*x509.Certificate, service string, why error, at time.Time) }
+relay/client/agent/org.go: type OrgForeigner interface { Foreign(certs []*x509.Certificate) bool }
+relay/client/agent/org.go: type AuditReserver interface { ReserveAudit() }
+relay/client/agent/org.go: var ErrOrgSessionUnrecorded
+relay/client/agent/org.go: var ErrOrgClientRefused
+relay/client/agent/org_identity.go: type Identity string
+relay/client/agent/org_identity.go: const IdentityOff Identity = ""
+relay/client/agent/org_identity.go: const IdentityHTTP Identity = "http"
+relay/client/agent/org_identity.go: const IdentityProxyV2 Identity = "proxy-v2"
+relay/client/agent/org_identity.go: const MachineHeader = "Nfltr-Machine"
+relay/client/agent/org_identity.go: const PersonHeader = "Nfltr-Person"
+relay/client/agent/org_identity.go: const GroupsHeader = "Nfltr-Groups"
+relay/client/agent/org_identity.go: const ServiceHeader = "Nfltr-Service"
+relay/client/agent/org_identity.go: const ForeignHeader = "Nfltr-Foreign"
+relay/client/agent/org_identity.go: const AssertionHeader = "Nfltr-Assertion"
+relay/client/agent/org_identity.go: const AssertionLife = time.Minute
+relay/client/agent/org_identity.go: const TLVMachine = 0xE0
+relay/client/agent/org_identity.go: const TLVPerson = 0xE1
+relay/client/agent/org_identity.go: const TLVGroups = 0xE2
+relay/client/agent/org_identity.go: const TLVService = 0xE3
+relay/client/agent/org_identity.go: const TLVForeign = 0xE4
+relay/client/agent/org_identity.go: const JWKSPath = "/.well-known/nfltr/jwks.json"
+relay/client/agent/org_identity.go: func JWKSHandler(o Org) http.Handler
+relay/client/agent/pathlog.go: type PathLog struct { }
+relay/client/agent/pathlog.go: type PathFacts struct { Relay, Direct []PathLeg Rounds, Attempts int Reason string NAT, PeerNAT string Own, Peer PathOffer OnePublic, TwoPublic bool Guessed bool }
+relay/client/agent/pathlog.go: type PathOffer struct { Local bool Public bool IPv6 bool }
+relay/client/agent/pathlog.go: type PathLeg struct { Transport string Conns int RTT, MinRTT time.Duration Sent, Resent uint64 Arrived, Late uint64 }
+relay/client/agent/pathlog.go: func (p *PathLog) RelayTCP(nc net.Conn)
+relay/client/agent/pathlog.go: func (p *PathLog) RelayQUIC(q *quic.Conn)
+relay/client/agent/pathlog.go: func (p *PathLog) Facts() PathFacts
+relay/client/agent/queue.go: const DefaultBacklog = 16
+relay/client/agent/queue.go: type SessionQueue struct { }
+relay/client/agent/queue.go: var ErrBacklogFull
+relay/client/agent/queue.go: func NewSessionQueue(backlog int) *SessionQueue
+relay/client/agent/queue.go: func (q *SessionQueue) Accept() (net.Conn, error)
+relay/client/agent/queue.go: func (q *SessionQueue) Close() error
+relay/client/agent/queue.go: func (q *SessionQueue) Addr() net.Addr
+relay/client/agent/queue.go: type QueueConn struct { }
+relay/client/agent/queue.go: func (c *QueueConn) Done() <-chan struct{}
+relay/client/agent/queue.go: func (c *QueueConn) Caller() (Caller, bool)
+relay/client/agent/queue.go: func (c *QueueConn) Message() bool
+relay/client/agent/queue.go: func (c *QueueConn) Path() string
+relay/client/agent/queue.go: func (c *QueueConn) SessionDatagrams() *SessionDatagrams
+relay/client/agent/queue.go: func (c *QueueConn) Read(b []byte) (int, error)
+relay/client/agent/queue.go: func (c *QueueConn) Write(b []byte) (int, error)
+relay/client/agent/queue.go: func (c *QueueConn) CloseWrite() error
+relay/client/agent/queue.go: func (c *QueueConn) Close() error
+relay/client/agent/queue.go: func (c *QueueConn) Reset() error
+relay/client/agent/queue.go: func (c *QueueConn) EndDelivered()
+relay/client/agent/queue.go: func (c *QueueConn) SetDeadline(t time.Time) error
+relay/client/agent/queue.go: func (c *QueueConn) SetReadDeadline(t time.Time) error
+relay/client/agent/queue.go: func (c *QueueConn) SetWriteDeadline(t time.Time) error
+relay/client/agent/queue.go: func (c *QueueConn) LocalAddr() net.Addr
+relay/client/agent/queue.go: func (c *QueueConn) RemoteAddr() net.Addr
+relay/client/agent/service_alpn.go: const ServiceALPNPrefix = "nfltr-svc/"
+relay/client/agent/service_alpn.go: const DatagramALPNPrefix = "nfltr-dg/"
+relay/client/agent/service_alpn.go: func DatagramALPN(proto string) string
+relay/client/agent/service_alpn.go: func MachineALPN(agent, service string) string
+relay/client/agent/service_alpn.go: func GroupALPN(service, group string) string
+relay/client/agent/service_alpn.go: var ErrServiceNotNegotiated
+relay/client/agent/service_alpn.go: func BindServiceTLS(cfg *tls.Config, proto string)
+relay/client/agent/service_alpn.go: const InstanceALPNSuffix = "+inst1"
+relay/client/agent/service_alpn.go: func PassALPN(proto string) string
+relay/client/agent/service_alpn.go: func VendorPassALPN(proto string) string
+relay/client/agent/service_alpn.go: func NegotiatedService(cs tls.ConnectionState) string
+relay/client/agent/service_alpn.go: func BindServiceTLSGossip(cfg *tls.Config, proto string)
+relay/client/agent/service_alpn.go: func BindNameTLS(cfg *tls.Config, protos []string, gossip bool)
+relay/client/agent/services.go: type Service struct { Name string Kind agentservices.Kind Target string E2EE agentservices.E2EE Cert *E2EESetup Org Org Group string Identity Identity Direct DirectMode Detach time.Duration Logger *slog.Logger NF1 *nf1.Listener Share bool Single bool BrowserDirect BrowserDirect Queue *SessionQueue Datagrams *dgram.Service }
+relay/client/agent/services.go: type ServiceTable struct { }
+relay/client/agent/services.go: type Caller struct { Machine, Group, Account, MachineName string }
+relay/client/agent/services.go: type Session struct { Service string }
+relay/client/agent/services.go: func (s Session) Caller() (c Caller, ok bool)
+relay/client/agent/services.go: func (t *ServiceTable) OnSession(f func(Session))
+relay/client/agent/services.go: func NewServiceTable(services []Service) (*ServiceTable, error)
+relay/client/agent/services.go: func (t *ServiceTable) Continue(prev *ServiceTable)
+relay/client/agent/services.go: func (t *ServiceTable) Close(ctx context.Context)
+relay/client/agent/services.go: func (t *ServiceTable) DirectTransport() *quic.Transport
+relay/client/agent/services.go: func (t *ServiceTable) RequireSharePolicy(service, code string, p SharePolicy) error
+relay/client/agent/services.go: func (t *ServiceTable) Declaration() string
+relay/client/agent/services.go: func (t *ServiceTable) Registrations() []string
+relay/client/agent/services.go: func (t *ServiceTable) Refused() uint64
+relay/client/agent/services.go: type ServiceRefusedError struct { Target string E2EE bool Reason string Answer relayv1.ErrorReason }
+relay/client/agent/services.go: func (e *ServiceRefusedError) Error() string
+relay/client/agent/session_datagrams.go: type SessionDatagrams struct { }
+relay/client/agent/session_datagrams.go: func (s *SessionDatagrams) Now() bool
+relay/client/agent/session_datagrams.go: func (s *SessionDatagrams) Lost() <-chan struct{}
+relay/client/agent/session_datagrams.go: func (s *SessionDatagrams) Send(p []byte) error
+relay/client/agent/session_datagrams.go: func (s *SessionDatagrams) OnDatagram(f func(p []byte))
+relay/client/agent/session_plan.go: var ErrE2EENoFixedTarget
+relay/client/agent/session_plan.go: func SetTargetDialTimeout(d time.Duration)
+relay/client/agent/stats.go: type Stats struct { TCP, QUIC, GRPC TransportStats Reconnects Reconnects Fallbacks Fallbacks }
+relay/client/agent/stats.go: type TransportStats struct { Conns int64 link.ConnStats }
+relay/client/agent/stats.go: type Reconnects struct { Move uint64 Drain uint64 Lost uint64 DialError uint64 }
+relay/client/agent/stats.go: type Fallbacks struct { QUICToTCP uint64 LinkToGRPC uint64 }
+relay/client/agent/stats.go: const ObserveTCP = "tcp"
+relay/client/agent/stats.go: const ObserveGRPC = "grpc"
+relay/client/agent/stats.go: func WithLinkObserver(fn func(transport string) link.Observer) Option
+relay/client/agent/tcp.go: func RunTCPTunnel(ctx context.Context, client pb.DispatcherClient, dial RelayDialer, streamCtx context.Context, forwardAddr string, logger *slog.Logger) error
+relay/client/agent/tcp.go: func RunServiceTunnel(ctx context.Context, client pb.DispatcherClient, dial RelayDialer, streamCtx context.Context, services *ServiceTable, e2ee *E2EESetup, logger *slog.Logger) error
+relay/client/agent/tcp_dataplane.go: type RelayDialer struct { GRPC func() (*grpc.ClientConn, error) Data func(context.Context) (net.Conn, error) Liveness link.Liveness Transport string QUIC *QUICDialer }
+relay/client/agent/tls.go: type E2EESetup struct { }
+relay/client/agent/tls.go: func NewE2EESetup(agentID, certFile, keyFile string, logger *slog.Logger) (*E2EESetup, error)
+relay/client/agent/tls.go: func (s *E2EESetup) RewriteHost()
+relay/client/agent/tls.go: func (s *E2EESetup) Fingerprint() string
+relay/client/agent/tls.go: func (s *E2EESetup) RunTCPTunnel(ctx context.Context, client pb.DispatcherClient, dial RelayDialer, streamCtx context.Context, forwardAddr, defaultBackend string, logger *slog.Logger) error
+relay/client/capaddr/capaddr.go: const Prefix = "nf1"
+relay/client/capaddr/capaddr.go: const Version = 1
+relay/client/capaddr/capaddr.go: const RIDSize = 16
+relay/client/capaddr/capaddr.go: const PinSize = 32
+relay/client/capaddr/capaddr.go: const SecretSize = 32
+relay/client/capaddr/capaddr.go: const ProofSize = 32
+relay/client/capaddr/capaddr.go: const ExporterLabel = "EXPORTER-nf1-proof"
+relay/client/capaddr/capaddr.go: var ErrNotAddress
+relay/client/capaddr/capaddr.go: var ErrEncoding
+relay/client/capaddr/capaddr.go: var ErrChecksum
+relay/client/capaddr/capaddr.go: var ErrVersion
+relay/client/capaddr/capaddr.go: var ErrLength
+relay/client/capaddr/capaddr.go: var ErrSecret
+relay/client/capaddr/capaddr.go: var ErrRelay
+relay/client/capaddr/capaddr.go: var ErrPin
+relay/client/capaddr/capaddr.go: var ErrRendezvous
+relay/client/capaddr/capaddr.go: var ErrTLS
+relay/client/capaddr/capaddr.go: var ErrProof
+relay/client/capaddr/capaddr.go: var ErrRegister
+relay/client/capaddr/capaddr.go: type Address struct { Relay string RID [RIDSize]byte Pin [PinSize]byte Secret [SecretSize]byte }
+relay/client/capaddr/capaddr.go: func New(relay string, spki []byte) (Address, error)
+relay/client/capaddr/capaddr.go: func (a Address) String() string
+relay/client/capaddr/capaddr.go: func Format(a Address) (string, error)
+relay/client/capaddr/capaddr.go: func Parse(s string) (Address, error)
+relay/client/capaddr/capaddr.go: func Pin(sec [SecretSize]byte, spki []byte) [PinSize]byte
+relay/client/capaddr/capaddr.go: func (a Address) CheckKey(spki []byte) error
+relay/client/capaddr/capaddr.go: func SignRecord(sk ed25519.PrivateKey, relay string, rid [RIDSize]byte, hints []byte) ([]byte, error)
+relay/client/capaddr/capaddr.go: func VerifyRecord(spki, rec []byte, relay string, rid [RIDSize]byte, hints []byte) error
+relay/client/capaddr/capaddr.go: func (a Address) CheckAnswer(spki, rec, hints []byte) error
+relay/client/capaddr/capaddr.go: func (a Address) VerifyConnection(cs tls.ConnectionState) error
+relay/client/capaddr/capaddr.go: func Exporter(cs tls.ConnectionState) ([]byte, error)
+relay/client/capaddr/capaddr.go: func Proof(sec [SecretSize]byte, exporter []byte) [ProofSize]byte
+relay/client/capaddr/capaddr.go: func Admit(sec [SecretSize]byte, exporter, proof []byte) error
+relay/client/capaddr/capaddr.go: func Nonce(sec [SecretSize]byte) [RIDSize]byte
+relay/client/capaddr/capaddr.go: func RIDOf(n [RIDSize]byte, spki []byte) [RIDSize]byte
+relay/client/capaddr/capaddr.go: func RegistrationProof(sk ed25519.PrivateKey, a Address) ([]byte, error)
+relay/client/capaddr/capaddr.go: func CheckRegistration(relay string, rid [RIDSize]byte, proof []byte) error
+relay/client/capaddr/link.go: const LinkBase = "https://ferry.nfltr.xyz/i#"
+relay/client/capaddr/link.go: const LinkVersion = "1"
+relay/client/capaddr/link.go: type LinkKind byte
+relay/client/capaddr/link.go: const LinkGet LinkKind = 'g'
+relay/client/capaddr/link.go: const LinkPut LinkKind = 'p'
+relay/client/capaddr/link.go: var ErrNotLink
+relay/client/capaddr/link.go: var ErrLinkNewer
+relay/client/capaddr/link.go: var ErrLinkCut
+relay/client/capaddr/link.go: func Link(kind LinkKind, a Address) (string, error)
+relay/client/capaddr/link.go: func ParseLink(s string) (LinkKind, Address, error)
+relay/client/connend/balance.go: const BalanceExhaustedHint = "the account's prepaid balance is exhausted: top up on the dashboard; reconnecting by itself once it is active again"
+relay/client/connend/balance.go: func IsBalanceExhausted(err error) bool
+relay/client/connend/fatal.go: var ErrRelaySilent
+relay/client/connend/fatal.go: type Fatal int
+relay/client/connend/fatal.go: const NotFatal Fatal = iota
+relay/client/connend/fatal.go: const FatalAuth
+relay/client/connend/fatal.go: const FatalVersion
+relay/client/connend/fatal.go: const FatalConfig
+relay/client/connend/fatal.go: const FatalReplaced
+relay/client/connend/fatal.go: func FatalClass(err error) Fatal
+relay/client/connend/fatal.go: func IsCredentialEnded(err error) bool
+relay/client/connend/fatal.go: func IsSessionReplaced(err error) bool
+relay/client/connend/fatal.go: func (f Fatal) Hint() string
+relay/client/connend/fatal.go: func FatalError(err error) error
+relay/client/dgram/assoc.go: type Config struct { MaxFlows int QueueLen, QueueBytes int Idle time.Duration AssocIdle time.Duration MaxDatagram int Service *Service }
+relay/client/dgram/assoc.go: type Drops struct { SourceRefused, FlowsFull, QueueFull, TooLarge, Budget, TargetFull, Closed uint64 }
+relay/client/dgram/assoc.go: type Stats struct { Drops Flows uint64 Refused uint64 Live int Datagrams [2]uint64 Direct, Spills uint64 }
+relay/client/dgram/assoc.go: var ErrIdle
+relay/client/dgram/client.go: var ErrFlowsFull
+relay/client/dgram/client.go: type Client struct { }
+relay/client/dgram/client.go: func NewClient(stream io.ReadWriteCloser, cfg Config) *Client
+relay/client/dgram/client.go: type FlowOptions struct { Deliver func(p []byte) Closed func(Reason) Source string }
+relay/client/dgram/client.go: type Flow struct { }
+relay/client/dgram/client.go: func (c *Client) Open(o FlowOptions) (*Flow, error)
+relay/client/dgram/client.go: func (fl *Flow) Send(p []byte) bool
+relay/client/dgram/client.go: func (fl *Flow) Close() error
+relay/client/dgram/client.go: func (c *Client) Stats() Stats
+relay/client/dgram/client.go: func (c *Client) Done() <-chan struct{}
+relay/client/dgram/client.go: func (c *Client) Err() error
+relay/client/dgram/client.go: func (c *Client) Close() error
+relay/client/dgram/conn.go: type Conn struct { }
+relay/client/dgram/conn.go: func (c *Conn) Reason() Reason
+relay/client/dgram/conn.go: func (cl *Client) Dial(local, remote net.Addr) (*Conn, error)
+relay/client/dgram/conn.go: func Pipe(queue int, a, b net.Addr) (*Conn, *Conn)
+relay/client/dgram/conn.go: func (c *Conn) Read(b []byte) (int, error)
+relay/client/dgram/conn.go: func (c *Conn) Write(b []byte) (int, error)
+relay/client/dgram/conn.go: func (c *Conn) Close() error
+relay/client/dgram/conn.go: func (c *Conn) LocalAddr() net.Addr
+relay/client/dgram/conn.go: func (c *Conn) RemoteAddr() net.Addr
+relay/client/dgram/conn.go: func (c *Conn) SetDeadline(t time.Time) error
+relay/client/dgram/conn.go: func (c *Conn) SetReadDeadline(t time.Time) error
+relay/client/dgram/conn.go: func (c *Conn) SetWriteDeadline(t time.Time) error
+relay/client/dgram/conn.go: func (c *Conn) ReadFrom(b []byte) (int, net.Addr, error)
+relay/client/dgram/conn.go: func (c *Conn) WriteTo(b []byte, _ net.Addr) (int, error)
+relay/client/dgram/direct.go: type Direct interface { SendDatagram(p []byte) error OnDatagram(f func(p []byte)) }
+relay/client/dgram/direct.go: var ErrNotDirect
+relay/client/dgram/direct.go: func (c *Client) SetDirect(d Direct)
+relay/client/dgram/direct.go: func (s *Server) SetDirect(d Direct)
+relay/client/dgram/forward.go: type ForwarderConfig struct { Allow func(netip.Addr) bool Ratio, Burst int Window time.Duration Flow func(src netip.AddrPort, closed bool, why Reason) }
+relay/client/dgram/forward.go: type Forwarder struct { }
+relay/client/dgram/forward.go: func NewForwarder(cfg ForwarderConfig, dial func(context.Context) (*Client, error), write func([]byte, netip.AddrPort)) *Forwarder
+relay/client/dgram/forward.go: func (fw *Forwarder) Handle(ctx context.Context, src netip.AddrPort, p []byte)
+relay/client/dgram/forward.go: func (fw *Forwarder) Stats() Stats
+relay/client/dgram/forward.go: func (fw *Forwarder) Close() error
+relay/client/dgram/frame.go: const MaxDatagram = 65535
+relay/client/dgram/frame.go: type Reason uint64
+relay/client/dgram/frame.go: const ReasonIdle Reason = 1
+relay/client/dgram/frame.go: const ReasonBackstop Reason = 2
+relay/client/dgram/frame.go: const ReasonTarget Reason = 3
+relay/client/dgram/frame.go: const ReasonFull Reason = 4
+relay/client/dgram/frame.go: const ReasonUnreachable Reason = 5
+relay/client/dgram/frame.go: const ReasonClosed Reason = 6
+relay/client/dgram/frame.go: const ReasonRevoked Reason = 7
+relay/client/dgram/frame.go: const ReasonEnded Reason = 8
+relay/client/dgram/frame.go: var ErrProtocol
+relay/client/dgram/server.go: type Dial func() (net.Conn, error)
+relay/client/dgram/server.go: type Server struct { }
+relay/client/dgram/server.go: func Serve(ctx context.Context, stream io.ReadWriteCloser, cfg Config, dial Dial) error
+relay/client/dgram/server.go: func NewServer(stream io.ReadWriteCloser, cfg Config, dial Dial) *Server
+relay/client/dgram/server.go: func (s *Server) Stats() Stats
+relay/client/dgram/server.go: func (s *Server) Done() <-chan struct{}
+relay/client/dgram/server.go: func (s *Server) Close() error
+relay/client/dgram/server.go: func (s *Server) CloseWith(why Reason)
+relay/client/dgram/server.go: type Service struct { MaxFlows int }
+relay/client/dgram/server.go: const DefaultServiceFlows = 1024
+relay/client/dgram/server.go: func (v *Service) Stats() Stats
+relay/client/grpcclient/client.go: type ClientConn = grpc.ClientConn
+relay/client/grpcclient/client.go: type Option func(*options)
+relay/client/grpcclient/client.go: func WithDialTCP(dial func(ctx context.Context, network, addr string) (net.Conn, error)) Option
+relay/client/grpcclient/client.go: func WithConnectTimeout(d time.Duration) Option
+relay/client/grpcclient/client.go: func WithKeepalive(params keepalive.ClientParameters) Option
+relay/client/grpcclient/client.go: func KeepaliveParams() keepalive.ClientParameters
+relay/client/grpcclient/client.go: func NewClientConn(secureConn bool, serverAddress string, serverPort int, opts ...Option) (*grpc.ClientConn, error)
+relay/client/grpcclient/client.go: func NewMTLSClientConn(serverAddress string, serverPort int, tlsCfg *tls.Config, opts ...Option) (*grpc.ClientConn, error)
+relay/client/grpcclient/client.go: func RedialNow(ctx context.Context, conn *ClientConn)
+relay/client/grpcclient/client_identity.go: func ClientIdentity() []grpc.DialOption
+relay/client/grpcclient/dialconn.go: func DialConn(ctx context.Context, secure bool, tlsCfg *tls.Config, host string, port int) (net.Conn, error)
+relay/client/grpcclient/dialconn.go: func Proxied(host string, port int) bool
+relay/client/grpcclient/dialconn.go: func RelayTLS(secure bool, tlsCfg *tls.Config, host string) *tls.Config
+relay/client/grpcclient/mtls.go: func NewMTLSClientConfig(certFile, keyFile, caFile string) (*tls.Config, error)
+relay/client/grpcclient/relay_conns.go: func CloseRelayConnsNotOn(have []netip.Addr) (closed, kept int)
+relay/client/handoff/handoff.go: const Stall = 10 * time.Second
+relay/client/handoff/handoff.go: var ErrStalled
+relay/client/handoff/handoff.go: var ErrEnded
+relay/client/handoff/handoff.go: func Send[T any](ch chan<- T, v T, done <-chan struct{}, stall time.Duration) error
+relay/client/nf1/abort_js.go: func AbortDirectRequired(c net.Conn) error
+relay/client/nf1/dial.go: type Options struct { DialRelay func(ctx context.Context, relay string) (net.Conn, error) Datagram bool }
+relay/client/nf1/dial.go: func Dial(ctx context.Context, addr capaddr.Address, opt Options) (net.Conn, error)
+relay/client/nf1/dial.go: func AbortDirectRequired(c net.Conn) error
+relay/client/nf1/early.go: type AnswerConn struct { net.Conn }
+relay/client/nf1/early.go: func EarlyAnswer(conn net.Conn, addr capaddr.Address, datagram bool, answered func() error) *AnswerConn
+relay/client/nf1/early.go: func MessageAnswer(conn net.Conn, addr capaddr.Address, answered func() error) *AnswerConn
+relay/client/nf1/early.go: func CheckedAnswer(conn net.Conn, addr capaddr.Address, answered func() error, check func(hints []byte) error) *AnswerConn
+relay/client/nf1/early.go: func (a *AnswerConn) Read(p []byte) (int, error)
+relay/client/nf1/early.go: func (a *AnswerConn) Err() error
+relay/client/nf1/early.go: func (a *AnswerConn) Hints() []byte
+relay/client/nf1/early.go: func (a *AnswerConn) CloseWrite() error
+relay/client/nf1/early.go: func (a *AnswerConn) CloseWriteSyncReceived(received func()) error
+relay/client/nf1/early.go: func (a *AnswerConn) HoldEndAck()
+relay/client/nf1/early.go: func (a *AnswerConn) AckEnd()
+relay/client/nf1/early.go: func (a *AnswerConn) Reset() error
+relay/client/nf1/nf1.go: const HintDirect = "d2"
+relay/client/nf1/nf1.go: const HintResume = "r1"
+relay/client/nf1/nf1.go: const HintDatagram = "u1"
+relay/client/nf1/nf1.go: const HintAnonymous = "a1"
+relay/client/nf1/nf1.go: const HintBrowser = "b1"
+relay/client/nf1/nf1.go: const HintMessage = "w1"
+relay/client/nf1/nf1.go: const MaxMessage = 4 << 10
+relay/client/nf1/nf1.go: func TakesDirect(hints []byte) bool
+relay/client/nf1/nf1.go: func Framed(hints []byte) bool
+relay/client/nf1/nf1.go: func Anonymous(hints []byte) bool
+relay/client/nf1/nf1.go: func TakesMessages(hints []byte) bool
+relay/client/nf1/nf1.go: var ErrDirectRequired
+relay/client/nf1/nf1.go: var ErrKind
+relay/client/nf1/nf1.go: func CheckKind(hints []byte, datagram bool) error
+relay/client/nf1/nf1.go: var ErrNotServed
+relay/client/nf1/nf1.go: var ErrRefused
+relay/client/nf1/nf1.go: var ErrTooMany
+relay/client/nf1/nf1.go: var ErrUnreachable
+relay/client/nf1/nf1.go: var ErrBalance
+relay/client/nf1/nf1.go: const Admitted = 0x01
+relay/client/nf1/nf1.go: const KindPlain = 'P'
+relay/client/nf1/nf1.go: const KindFramed = 'F'
+relay/client/nf1/nf1.go: const ALPNFramed = "nf1-framed"
+relay/client/nf1/nf1.go: const MaxAnswer = 4096
+relay/client/nf1/nf1.go: const HandshakeTimeout = 10 * time.Second
+relay/client/nf1/nf1.go: var ErrAnswer
+relay/client/nf1/nf1.go: var ErrKindRefused
+relay/client/nf1/nf1.go: type Listener struct { }
+relay/client/nf1/nf1.go: func Mint(relay string) (*Listener, ed25519.PrivateKey, error)
+relay/client/nf1/nf1.go: func NewListener(addr capaddr.Address, key ed25519.PrivateKey) (*Listener, error)
+relay/client/nf1/nf1.go: func (l *Listener) Address() capaddr.Address
+relay/client/nf1/nf1.go: func (l *Listener) RegistrationProof() []byte
+relay/client/nf1/nf1.go: func (l *Listener) WithDirect() (*Listener, error)
+relay/client/nf1/nf1.go: func (l *Listener) WithResume() (*Listener, error)
+relay/client/nf1/nf1.go: func (l *Listener) WithDatagram() (*Listener, error)
+relay/client/nf1/nf1.go: func (l *Listener) WithAnonymous() (*Listener, error)
+relay/client/nf1/nf1.go: func (l *Listener) WithBrowser() (*Listener, error)
+relay/client/nf1/nf1.go: func TakesBrowser(hints []byte) bool
+relay/client/nf1/nf1.go: func (l *Listener) TakesBrowser() bool
+relay/client/nf1/nf1.go: func (l *Listener) WithMessages() (*Listener, error)
+relay/client/nf1/nf1.go: func (l *Listener) TakesMessages() bool
+relay/client/nf1/nf1.go: func (l *Listener) Datagram() bool
+relay/client/nf1/nf1.go: func (l *Listener) TakesDirect() bool
+relay/client/nf1/nf1.go: func (l *Listener) Framed() bool
+relay/client/nf1/nf1.go: func (l *Listener) Anonymous() bool
+relay/client/nf1/nf1.go: func (l *Listener) Certificate() tls.Certificate
+relay/client/nf1/nf1.go: func (l *Listener) Accept(ctx context.Context, conn net.Conn) (net.Conn, error)
+relay/client/nf1/nf1.go: func (l *Listener) WriteAnswer(conn net.Conn) error
+relay/client/nf1/nf1.go: func (l *Listener) Admit(ctx context.Context, conn net.Conn) (*tls.Conn, error)
+relay/client/nf1/nf1.go: func (l *Listener) AdmitKind(ctx context.Context, conn net.Conn) (*tls.Conn, byte, error)
+relay/client/nf1/nf1.go: func Handshake(ctx context.Context, conn net.Conn, addr capaddr.Address) (net.Conn, error)
+relay/client/nf1/nf1.go: func HandshakeDatagram(ctx context.Context, conn net.Conn, addr capaddr.Address) (net.Conn, error)
+relay/client/nf1/nf1.go: func ReadAnswer(conn net.Conn, addr capaddr.Address) ([]byte, error)
+relay/client/nf1/nf1.go: func ClientTLS(ctx context.Context, conn net.Conn, addr capaddr.Address) (*tls.Conn, error)
+relay/client/nf1/nf1.go: func ClientTLSFirst(ctx context.Context, conn net.Conn, addr capaddr.Address, first []byte) (*tls.Conn, error)
+relay/client/nf1/nf1.go: func ClientTLSFramed(ctx context.Context, conn net.Conn, addr capaddr.Address) (tc *tls.Conn, verdict func() error, err error)
+relay/client/nf1/nf1.go: func ClientTLSOffered(ctx context.Context, conn net.Conn, addr capaddr.Address, takes func() bool, first []byte) (tc *tls.Conn, framed bool, verdict func() error, err error)
+relay/client/nf1/visitor/visitor.go: const DefaultWait = 10 * time.Second
+relay/client/nf1/visitor/visitor.go: var ErrNoDirect
+relay/client/nf1/visitor/visitor.go: type Peer interface { Channel(label string) (net.Conn, error) Offer(gather time.Duration) (string, error) Accept(answer string) error Close() error }
+relay/client/nf1/visitor/visitor.go: func (d *Direct) ToHost() bool
+relay/client/nf1/visitor/visitor.go: type Config struct { Addr capaddr.Address Wait time.Duration STUN string WS func(ctx context.Context) (net.Conn, error) NewPeer func(stun string, up, lost func()) (Peer, error) }
+relay/client/nf1/visitor/visitor.go: type Direct struct { }
+relay/client/nf1/visitor/visitor.go: func Start(cfg Config) *Direct
+relay/client/nf1/visitor/visitor.go: func (d *Direct) Signalled() <-chan struct{}
+relay/client/nf1/visitor/visitor.go: func (d *Direct) Done() <-chan struct{}
+relay/client/nf1/visitor/visitor.go: func (d *Direct) Err() error
+relay/client/nf1/visitor/visitor.go: func (d *Direct) Up() bool
+relay/client/nf1/visitor/visitor.go: func (d *Direct) Close() error
+relay/client/nf1/visitor/visitor.go: func (d *Direct) Open(ctx context.Context, first []byte) (net.Conn, error)
+relay/client/nf1/websocket/websocket_js.go: var ErrReset
+relay/client/nf1/websocket/websocket_js.go: func Dial(ctx context.Context, addr capaddr.Address, wsURL string, first []byte) (c net.Conn, err error)
+relay/client/nfnet/config.go: type Config struct { Relay string AgentRelay string Agent string Token string ClientCert func() (*tls.Certificate, error) Org *orgid.Identity LoadOrg func() (*orgid.Identity, error) RelayTLS *tls.Config Plaintext bool DialRelay func(ctx context.Context, addr string) (net.Conn, error) Logger *slog.Logger Events func(Event) Remaining func() int64 Detach time.Duration PathLog *agent.PathLog }
+relay/client/nfnet/config.go: type DirectMode = agent.DirectMode
+relay/client/nfnet/config.go: const DirectOff = agent.DirectOff
+relay/client/nfnet/config.go: const DirectOn = agent.DirectOn
+relay/client/nfnet/config.go: const DirectRelayed = agent.DirectRelayed
+relay/client/nfnet/config.go: type DialOptions struct { Plain bool Direct DirectMode Early bool Extra bool MoveAfter <-chan struct{} First []byte Message bool }
+relay/client/nfnet/conn.go: type Conn struct { }
+relay/client/nfnet/conn.go: func (c *Conn) Answered(ctx context.Context) error
+relay/client/nfnet/conn.go: func (c *Conn) Read(p []byte) (int, error)
+relay/client/nfnet/conn.go: func (c *Conn) Write(p []byte) (int, error)
+relay/client/nfnet/conn.go: func (c *Conn) Message() bool
+relay/client/nfnet/conn.go: func (c *Conn) CloseWrite() error
+relay/client/nfnet/conn.go: func (c *Conn) Close() error
+relay/client/nfnet/conn.go: func (c *Conn) EndConfirmedByPeer() bool
+relay/client/nfnet/conn.go: func (c *Conn) Reset() error
+relay/client/nfnet/conn.go: func (c *Conn) Done() <-chan struct{}
+relay/client/nfnet/conn.go: func (c *Conn) SetDeadline(t time.Time) error
+relay/client/nfnet/conn.go: func (c *Conn) SetReadDeadline(t time.Time) error
+relay/client/nfnet/conn.go: func (c *Conn) SetWriteDeadline(t time.Time) error
+relay/client/nfnet/conn.go: type Addr struct { Target string Flow uint64 }
+relay/client/nfnet/conn.go: func (Addr) Network() string
+relay/client/nfnet/conn.go: func (a Addr) String() string
+relay/client/nfnet/conn.go: func (c *Conn) LocalAddr() net.Addr
+relay/client/nfnet/conn.go: func (c *Conn) RemoteAddr() net.Addr
+relay/client/nfnet/conn.go: type Info struct { Target string Session string Trace string E2EE bool Instance string Machine string Path string NoAccount bool Caller *Caller }
+relay/client/nfnet/conn.go: func (c *Conn) Info() Info
+relay/client/nfnet/conn.go: func (c *Conn) Datagrams() *agent.SessionDatagrams
+relay/client/nfnet/conn.go: type Event struct { Kind string Time time.Time Target, Session string E2EE bool Instance, Path string Reason string Peer netip.AddrPort NAT string Attempts int BytesIn, BytesOut int64 Err *Error }
+relay/client/nfnet/conn.go: const ReasonDrainDeadline = "drain_deadline"
+relay/client/nfnet/conn.go: const ReasonSessionForgotten = "session_forgotten"
+relay/client/nfnet/conn.go: const ReasonHolderGone = "holder_gone"
+relay/client/nfnet/data.go: func (d *Dialer) E2EEPolicy(ctx context.Context) (string, error)
+relay/client/nfnet/data.go: var ErrMachineRefused
+relay/client/nfnet/datagram.go: type DatagramConn = dgram.Conn
+relay/client/nfnet/datagram.go: func (d *Dialer) DialDatagram(ctx context.Context, target string, o DialOptions) (*DatagramConn, error)
+relay/client/nfnet/datagram.go: func (d *Dialer) DialAssociation(ctx context.Context, t Target, o DialOptions, cfg dgram.Config) (*dgram.Client, error)
+relay/client/nfnet/datagram.go: type PacketListener struct { }
+relay/client/nfnet/datagram.go: func ListenPacket(ctx context.Context, cfg Config, service string, o ListenOptions) (*PacketListener, error)
+relay/client/nfnet/datagram.go: func (p *PacketListener) ReadFrom(b []byte) (int, net.Addr, error)
+relay/client/nfnet/datagram.go: func (p *PacketListener) WriteTo(b []byte, addr net.Addr) (int, error)
+relay/client/nfnet/datagram.go: func (p *PacketListener) Close() error
+relay/client/nfnet/datagram.go: func (p *PacketListener) LocalAddr() net.Addr
+relay/client/nfnet/datagram.go: func (p *PacketListener) SetDeadline(t time.Time) error
+relay/client/nfnet/datagram.go: func (p *PacketListener) SetReadDeadline(t time.Time) error
+relay/client/nfnet/datagram.go: func (p *PacketListener) SetWriteDeadline(t time.Time) error
+relay/client/nfnet/dial.go: type Dialer struct { }
+relay/client/nfnet/dial.go: func NewDialer(cfg Config) (*Dialer, error)
+relay/client/nfnet/dial.go: func Dial(ctx context.Context, cfg Config, target string) (*Conn, error)
+relay/client/nfnet/dial.go: func (d *Dialer) Dial(ctx context.Context, target string, o DialOptions) (*Conn, error)
+relay/client/nfnet/dial.go: func (d *Dialer) DialTarget(ctx context.Context, t Target, o DialOptions) (*Conn, error)
+relay/client/nfnet/dial.go: func (d *Dialer) Close() error
+relay/client/nfnet/dial.go: func (d *Dialer) DirectStats() (agent.DirectStats, bool)
+relay/client/nfnet/errors.go: type Code int
+relay/client/nfnet/errors.go: const CodeUsage Code = 1
+relay/client/nfnet/errors.go: const CodeAuth Code = 2
+relay/client/nfnet/errors.go: const CodeNotFound Code = 3
+relay/client/nfnet/errors.go: const CodeRefused Code = 4
+relay/client/nfnet/errors.go: const CodeUnreachable Code = 5
+relay/client/nfnet/errors.go: const CodeReset Code = 6
+relay/client/nfnet/errors.go: const CodeE2EEPinMismatch Code = 7
+relay/client/nfnet/errors.go: const CodeBalanceExhausted Code = 9
+relay/client/nfnet/errors.go: const CodeE2EEClientRefused Code = 10
+relay/client/nfnet/errors.go: const CodeDirectRequired Code = 12
+relay/client/nfnet/errors.go: func (c Code) String() string
+relay/client/nfnet/errors.go: type Error struct { Code Code Reason string Message string Unopened bool OnPass bool Err error }
+relay/client/nfnet/errors.go: func (e *Error) Error() string
+relay/client/nfnet/errors.go: func (e *Error) Unwrap() error
+relay/client/nfnet/errors.go: func CodeOf(err error) Code
+relay/client/nfnet/listen.go: type Caller = agent.Caller
+relay/client/nfnet/listen.go: type ListenOptions struct { Publish string Direct DirectMode Address *nf1.Listener RelayCap *int64 Share bool Single bool BrowserDirect agent.BrowserDirect Parked bool Plain bool Backlog int }
+relay/client/nfnet/listen.go: type Listener struct { }
+relay/client/nfnet/listen.go: func Listen(ctx context.Context, cfg Config, service string, o ListenOptions) (*Listener, error)
+relay/client/nfnet/listen.go: var ErrNoRelayLink
+relay/client/nfnet/listen.go: func (l *Listener) Accept() (net.Conn, error)
+relay/client/nfnet/listen.go: func (l *Listener) Addr() net.Addr
+relay/client/nfnet/listen.go: func (l *Listener) Address() string
+relay/client/nfnet/listen.go: func (l *Listener) LearnAddress()
+relay/client/nfnet/listen.go: func (l *Listener) Shutdown(ctx context.Context) error
+relay/client/nfnet/listen.go: func (l *Listener) Close() error
+relay/client/nfnet/nf1_again.go: var ErrNoQUIC
+relay/client/nfnet/nf1_again.go: func (d *Dialer) QUICAgain(ctx context.Context, t Target) error
+relay/client/nfnet/nf1_again.go: func (c *Conn) OnTCPLeg() bool
+relay/client/nfnet/nf1_again.go: func (c *Conn) LeaveLeg() error
+relay/client/nfnet/nf1_ready.go: func (d *Dialer) Ready(ctx context.Context, relay string, direct DirectMode)
+relay/client/nfnet/relay_tcp.go: func (d *Dialer) RelayOnTCP(ctx context.Context, t Target) bool
+relay/client/nfnet/target.go: type TargetKind int
+relay/client/nfnet/target.go: const AgentTarget TargetKind = iota + 1
+relay/client/nfnet/target.go: const MachineTarget
+relay/client/nfnet/target.go: const GroupTarget
+relay/client/nfnet/target.go: const AddressTarget
+relay/client/nfnet/target.go: const NameTarget
+relay/client/nfnet/target.go: type Target struct { Kind TargetKind Machine string Agent string Service string Group string Address capaddr.Address Where string Org string Share bool }
+relay/client/nfnet/target.go: func ParseTarget(s string) (Target, error)
+relay/client/nfnet/target.go: func (t Target) String() string
+relay/client/relayoutage/redial.go: const RedialBase = 250 * time.Millisecond
+relay/client/relayoutage/redial.go: const RedialFlat = 8
+relay/client/relayoutage/redial.go: const FastRedialMax = time.Second
+relay/client/relayoutage/redial.go: const FastRedialWindow = time.Minute
+relay/client/relayoutage/redial.go: func RedialDelay(n int, since time.Time, ceiling time.Duration) time.Duration
+relay/client/relayoutage/share_client.go: func ShareClient() *http.Client
+relay/client/relayoutage/throttle.go: func Throttled(base http.RoundTripper) http.RoundTripper
+relay/client/relayoutage/transport.go: var Budget
+relay/client/relayoutage/transport.go: func Transport(base http.RoundTripper) http.RoundTripper
+relay/client/relaytrust/client.go: func Client(hc *http.Client) *http.Client
+relay/client/relaytrust/relaytrust.go: const PinEnv = "NFLTR_RELAY_CERT_SHA256"
+relay/client/relaytrust/relaytrust.go: func Fingerprint(der []byte) string
+relay/client/relaytrust/relaytrust.go: func ParsePin(s string) (string, error)
+relay/client/relaytrust/relaytrust.go: func WithPin(cfg *tls.Config, pin string) *tls.Config
+relay/client/relaytrust/relaytrust.go: func Transport(pin string) http.RoundTripper
+relay/client/relaytrust/relaytrust.go: func CloseIdleConnections()
+relay/client/relaytrust/relaytrust.go: func Explain(err error) error
+relay/client/rpcclient/a2a.go: type MD map[string]string
+relay/client/rpcclient/a2a.go: type Response struct { Data []byte }
+relay/client/rpcclient/a2a.go: type AgentTunnel interface { Send(*pb.TunnelFrame) error Recv() (*pb.TunnelFrame, error) }
+relay/client/rpcclient/a2a.go: type Handler func(stream ServerStream) error
+relay/client/rpcclient/a2a.go: type Agent struct { }
+relay/client/rpcclient/a2a.go: func (a *Agent) Conn() *grpc.ClientConn
+relay/client/rpcclient/a2a.go: var ErrSendUnconfirmed
+relay/client/rpcclient/a2a.go: func Dial(ctx context.Context, target string, opts ...DialOption) (*Agent, error)
+relay/client/rpcclient/a2a.go: func NewAgent(agentID string, s AgentTunnel, opts ...AgentOption) *Agent
+relay/client/rpcclient/a2a.go: func (a *Agent) Ref() string
+relay/client/rpcclient/a2a.go: func (a *Agent) Close() error
+relay/client/rpcclient/a2a.go: func (a *Agent) Done() <-chan struct{}
+relay/client/rpcclient/a2a.go: func (a *Agent) Err() error
+relay/client/rpcclient/a2a.go: func (a *Agent) EnableA2AE2EE(kr A2AE2EEKeyring) error
+relay/client/rpcclient/a2a.go: func (a *Agent) EnableA2AE2EEReplayRecord(dir string) error
+relay/client/rpcclient/a2a.go: func (a *Agent) Handle(h Handler)
+relay/client/rpcclient/a2a.go: func (a *Agent) Invoke(ctx context.Context, targetAgentID string, data []byte, opts ...CallOption) ([]byte, error)
+relay/client/rpcclient/a2a.go: func (a *Agent) WarmA2AE2EE(ctx context.Context, targetAgentID string) error
+relay/client/rpcclient/a2a.go: func (a *Agent) NewStream(ctx context.Context, targetAgentID string, opts ...CallOption) (ClientStream, error)
+relay/client/rpcclient/a2a_e2ee.go: type A2AE2EEKeyring interface { For(ref string) (id string, key []byte, err error) Valid(id string) bool Machine() bool }
+relay/client/rpcclient/a2a_e2ee.go: type A2AE2EEKeyringChanges interface { A2AE2EEKeyring OnChange(ctx context.Context, changed func()) }
+relay/client/rpcclient/a2a_e2ee.go: var ErrA2AE2EENoKey
+relay/client/rpcclient/a2a_e2ee.go: func LoadA2AE2EEPairingKey(path string) ([]byte, error)
+relay/client/rpcclient/a2a_e2ee_agent.go: const RelayAgentID = "nfltr-relay"
+relay/client/rpcclient/a2a_e2ee_agent.go: func (a *Agent) RecheckA2AE2EE()
+relay/client/rpcclient/a2a_options.go: type DialOption func(*dialOptions)
+relay/client/rpcclient/a2a_options.go: type AgentOption func(*agentOptions)
+relay/client/rpcclient/a2a_options.go: func WithAgentID(agentID string) DialOption
+relay/client/rpcclient/a2a_options.go: func WithToken(key string) DialOption
+relay/client/rpcclient/a2a_options.go: func WithA2AE2EE() DialOption
+relay/client/rpcclient/a2a_options.go: func WithA2AE2EEPairingKeyFile(path string) DialOption
+relay/client/rpcclient/a2a_options.go: func WithA2AE2EEKeyring(kr A2AE2EEKeyring) DialOption
+relay/client/rpcclient/a2a_options.go: func WithA2AE2EEReplayDir(dir string) DialOption
+relay/client/rpcclient/a2a_options.go: func CheckA2AE2EEPairingKeyFile(path string) error
+relay/client/rpcclient/a2a_options.go: func WithoutHeartbeat() AgentOption
+relay/client/rpcclient/a2a_options.go: func WithTLS(enable bool) DialOption
+relay/client/rpcclient/a2a_options.go: func WithClientCert(certFile, keyFile, caFile string) DialOption
+relay/client/rpcclient/a2a_options.go: func WithClientTLS(cfg *tls.Config) DialOption
+relay/client/rpcclient/a2a_options.go: func WithLabels(labels map[string]string) DialOption
+relay/client/rpcclient/a2a_options.go: func WithHeartbeatInterval(interval time.Duration) DialOption
+relay/client/rpcclient/a2a_options.go: type KeepaliveParams = keepalive.ClientParameters
+relay/client/rpcclient/a2a_options.go: func DefaultKeepaliveParams() keepalive.ClientParameters
+relay/client/rpcclient/a2a_options.go: func WithLiveness(l agentwire.Liveness) DialOption
+relay/client/rpcclient/a2a_options.go: func WithKeepalive(params keepalive.ClientParameters) DialOption
+relay/client/rpcclient/a2a_options.go: func WithCapabilities(caps ...string) DialOption
+relay/client/rpcclient/a2a_options.go: type CallOption func(*callOptions)
+relay/client/rpcclient/a2a_options.go: func WithMessageType(mt string) CallOption
+relay/client/rpcclient/agent_drain.go: const AgentDrainMessageType = "agent.drain"
+relay/client/rpcclient/agent_drain.go: const AgentDrainAckMessageType = "agent.drain.ack"
+relay/client/rpcclient/agent_drain.go: const AgentDrainingDetail = "target agent is draining: it takes no new call and is leaving"
+relay/client/rpcclient/agent_drain.go: func IsAgentDraining(err error) bool
+relay/client/rpcclient/agent_drain.go: func (a *Agent) Drain(ctx context.Context) error
+relay/client/rpcclient/call_credit.go: const ResponseWindow = 256
+relay/client/rpcclient/call_credit.go: const RequestWindow = 16
+relay/client/rpcclient/call_credit.go: const WindowMessageType = "a2a-window"
+relay/client/rpcclient/client_stream.go: type ClientStream interface { Send(data []byte) error CloseSend() error Recv() (*Response, error) Header() (MD, error) Context() context.Context }
+relay/client/rpcclient/reconnect_backoff.go: const DefaultReconnectBase = time.Second
+relay/client/rpcclient/reconnect_backoff.go: const DefaultReconnectMax = 30 * time.Second
+relay/client/rpcclient/reconnect_backoff.go: type ReconnectBackoff struct { }
+relay/client/rpcclient/reconnect_backoff.go: type ReconnectBackoffOption func(*ReconnectBackoff)
+relay/client/rpcclient/reconnect_backoff.go: func WithReconnectMax(d time.Duration) ReconnectBackoffOption
+relay/client/rpcclient/reconnect_backoff.go: func NewReconnectBackoff(base time.Duration, opts ...ReconnectBackoffOption) *ReconnectBackoff
+relay/client/rpcclient/reconnect_backoff.go: func (b *ReconnectBackoff) Reset()
+relay/client/rpcclient/reconnect_backoff.go: func (b *ReconnectBackoff) DelayAfterFailure() time.Duration
+relay/client/rpcclient/server_stream.go: type ServerStream interface { Recv() ([]byte, error) Send(data []byte) error SetHeader(md MD) Context() context.Context SourceAgentID() string }
+relay/client/rpcclient/server_stream.go: func SourceSession(stream ServerStream) uint64
+relay/client/rpcclient/transport_errors.go: func IsRetryableTransportError(err error) bool
+relay/client/rpcclient/transport_errors.go: func TransportStatusCode(err error) (name string, ok bool)
+relay/client/rpcclient/transport_errors.go: func IsStreamBrokenError(err error) bool
+relay/client/rpcclient/transport_errors.go: func IsTransportNotFound(err error) bool
+relay/client/rpcclient/transport_errors.go: func InvalidArgumentError(format string, args ...any) error
+relay/client/rpcclient/transport_errors.go: func FailedPreconditionError(format string, args ...any) error
+relay/client/rpcclient/transport_errors.go: func AbortedError(format string, args ...any) error
+relay/client/rpcclient/transport_errors.go: func NotFoundError(format string, args ...any) error
+relay/client/rpcclient/transport_errors.go: func UnimplementedError(format string, args ...any) error
+relay/client/rpcclient/transport_errors.go: var ErrConnectionClosed
+relay/client/tlsend/tlsend.go: var ErrTruncated
+relay/client/tlsend/tlsend.go: type Conn struct { *tls.Conn }
+relay/client/tlsend/tlsend.go: func (c *Conn) HoldReads() (release func(error))
+relay/client/tlsend/tlsend.go: func Client(raw net.Conn, cfg *tls.Config) *Conn
+relay/client/tlsend/tlsend.go: func Server(raw net.Conn, cfg *tls.Config) *Conn
+relay/client/tlsend/tlsend.go: func Wrap(raw net.Conn) (w net.Conn, bind func(*tls.Conn) *Conn)
+relay/client/tlsend/tlsend.go: func (c *Conn) Reset() error
+relay/client/tlsend/tlsend.go: func (c *Conn) AbortWith(a *link.Abort) error
+relay/client/tlsend/tlsend.go: func (c *Conn) CloseWrite() error
+relay/client/tlsend/tlsend.go: func (c *Conn) CloseWriteSync() error
+relay/client/tlsend/tlsend.go: func (c *Conn) CloseWriteSyncReceived(received func()) error
+relay/client/tlsend/tlsend.go: func (c *Conn) Close() error
+relay/client/tlsend/tlsend.go: const EndBound = 5 * time.Second
+relay/client/tlsend/tlsend.go: func (c *Conn) Read(p []byte) (int, error)
+relay/client/tlsend/tlsend.go: func (c *Conn) TakeEnd()
+relay/client/tlsend/tlsend.go: func (c *Conn) Notified() bool
+relay/client/tlsend/tlsend.go: func (c *Conn) Write(p []byte) (int, error)
+relay/client/tlsend/tlsend.go: func (c *Conn) Bytes() (read, written int64)
+relay/proto/wire/a2ahttp/a2ahttp.go: const Version = 1
+relay/proto/wire/a2ahttp/a2ahttp.go: const MaxBody = 4 << 20
+relay/proto/wire/a2ahttp/a2ahttp.go: const SourceHeader = "X-A2a-Source"
+relay/proto/wire/a2ahttp/a2ahttp.go: type Request struct { Version int `json:"a2a_http"` Method string `json:"method"` Path string `json:"path"` RawQuery string `json:"query,omitempty"` Header map[string]string `json:"header,omitempty"` Body []byte `json:"body,omitempty"` }
+relay/proto/wire/a2ahttp/a2ahttp.go: type Response struct { Status int `json:"status"` Header map[string]string `json:"header,omitempty"` Body []byte `json:"body,omitempty"` }
+relay/proto/wire/a2ahttp/a2ahttp.go: func IsRequest(data []byte) bool
+relay/proto/wire/a2ahttp/a2ahttp.go: var ErrTooLarge
+relay/proto/wire/a2ahttp/a2ahttp.go: func EncodeRequest(r *http.Request) ([]byte, error)
+relay/proto/wire/a2ahttp/a2ahttp.go: func Serve(ctx context.Context, h http.Handler, source string, data []byte) []byte
+relay/proto/wire/a2ahttp/a2ahttp.go: func DecodeResponse(data []byte, req *http.Request) (*http.Response, error)
+relay/proto/wire/a2ahttp/a2ahttp.go: type Call func(ctx context.Context, agentID string, request []byte) ([]byte, error)
+relay/proto/wire/a2ahttp/a2ahttp.go: type Transport struct { Call Call Agent string }
+relay/proto/wire/a2ahttp/a2ahttp.go: func (t Transport) RoundTrip(r *http.Request) (*http.Response, error)
+relay/proto/wire/agentservices/agentservices.go: const Header = "x-nfltr-services"
+relay/proto/wire/agentservices/agentservices.go: const RequestHeader = "X-Nfltr-Service"
+relay/proto/wire/agentservices/agentservices.go: const MaxServices = 64
+relay/proto/wire/agentservices/agentservices.go: type Kind string
+relay/proto/wire/agentservices/agentservices.go: const HTTP Kind = "http"
+relay/proto/wire/agentservices/agentservices.go: const TCP Kind = "tcp"
+relay/proto/wire/agentservices/agentservices.go: const UDP Kind = "udp"
+relay/proto/wire/agentservices/agentservices.go: func (k Kind) Sessions() bool
+relay/proto/wire/agentservices/agentservices.go: func DatagramTarget(name string) string
+relay/proto/wire/agentservices/agentservices.go: func SplitTarget(target string) (name string, udp bool)
+relay/proto/wire/agentservices/agentservices.go: func ValidTarget(target string) bool
+relay/proto/wire/agentservices/agentservices.go: func (d Decl) Target() string
+relay/proto/wire/agentservices/agentservices.go: type E2EE string
+relay/proto/wire/agentservices/agentservices.go: const E2EEDefault E2EE = ""
+relay/proto/wire/agentservices/agentservices.go: const E2EEOn E2EE = "e2ee"
+relay/proto/wire/agentservices/agentservices.go: const E2EEOff E2EE = "plain"
+relay/proto/wire/agentservices/agentservices.go: type Direct string
+relay/proto/wire/agentservices/agentservices.go: const DirectOff Direct = ""
+relay/proto/wire/agentservices/agentservices.go: const DirectOn Direct = "on"
+relay/proto/wire/agentservices/agentservices.go: const DirectPublic Direct = "public"
+relay/proto/wire/agentservices/agentservices.go: type Decl struct { Name string Kind Kind E2EE E2EE Group string Direct Direct NF1 [RIDSize]byte }
+relay/proto/wire/agentservices/agentservices.go: const RIDSize = 16
+relay/proto/wire/agentservices/agentservices.go: const HealthLabelPrefix = "nfltr.health."
+relay/proto/wire/agentservices/agentservices.go: const HealthDown = "down"
+relay/proto/wire/agentservices/agentservices.go: func HealthLabel(name string) string
+relay/proto/wire/agentservices/agentservices.go: func ValidLabel(s string) bool
+relay/proto/wire/agentservices/agentservices.go: func ValidName(name string) bool
+relay/proto/wire/agentservices/agentservices.go: func Format(decls []Decl) string
+relay/proto/wire/agentservices/agentservices.go: func Parse(v string) ([]Decl, error)
+relay/proto/wire/agentservices/agentservices.go: func FindNF1(decls []Decl, rid [RIDSize]byte) (Decl, bool)
+relay/proto/wire/agentservices/agentservices.go: func Find(decls []Decl, target string) (Decl, bool)
+relay/proto/wire/agentservices/agentservices.go: func Lookup(decls []Decl, target string) Kind
+relay/proto/wire/agentservices/agentservices.go: const RegHeader = "x-nfltr-nf1-reg"
+relay/proto/wire/agentservices/agentservices.go: const MaxRegProof = 512
+relay/proto/wire/agentservices/agentservices.go: const ParkedHeader = "x-nfltr-nf1-parked"
+relay/proto/wire/agentservices/agentservices.go: func FormatReg(rid [RIDSize]byte, proof []byte) string
+relay/proto/wire/agentservices/agentservices.go: func ParseReg(vals []string) (map[[RIDSize]byte][]byte, error)
+relay/proto/wire/agentservices/register.go: var ErrRegister
+relay/proto/wire/agentservices/register.go: const MaxRelayHost = 255
+relay/proto/wire/agentservices/register.go: func RIDOf(n [RIDSize]byte, spki []byte) [RIDSize]byte
+relay/proto/wire/agentservices/register.go: func RegisterMessage(relay string, rid [RIDSize]byte) []byte
+relay/proto/wire/agentservices/register.go: func CheckRegistration(relay string, rid [RIDSize]byte, proof []byte) error
+relay/proto/wire/agentwire/agentwire.go: const LabelsKey = "x-agent-labels"
+relay/proto/wire/agentwire/agentwire.go: const InstanceHeader = "x-agent-instance"
+relay/proto/wire/agentwire/agentwire.go: const MoveKey = "x-agent-move"
+relay/proto/wire/agentwire/agentwire.go: const ReconnectKey = "x-agent-reconnect"
+relay/proto/wire/agentwire/agentwire.go: const HeartbeatKey = "x-relay-heartbeat-ms"
+relay/proto/wire/agentwire/agentwire.go: const HeartbeatAskKey = "x-agent-heartbeat-ms"
+relay/proto/wire/agentwire/agentwire.go: const AgentRefKey = "x-nfltr-agent-ref"
+relay/proto/wire/agentwire/agentwire.go: const LinkLivenessKey = "x-relay-link-liveness"
+relay/proto/wire/agentwire/agentwire.go: const AgentRelaysKey = "x-nfltr-agent-relays"
+relay/proto/wire/agentwire/agentwire.go: func AgentRelaysPairs(ids ...string) []string
+relay/proto/wire/agentwire/agentwire.go: func NamesRelay(vals []string, id string) bool
+relay/proto/wire/agentwire/agentwire.go: func HeartbeatPairs(key string, interval time.Duration) []string
+relay/proto/wire/agentwire/agentwire.go: func Heartbeat(md map[string][]string, key string) time.Duration
+relay/proto/wire/agentwire/agentwire.go: func EncodeLabels(labels map[string]string) string
+relay/proto/wire/agentwire/agentwire.go: func ParseLabels(raw string) map[string]string
+relay/proto/wire/agentwire/agentwire.go: const LabelUpdatesKey = "x-nfltr-label-updates"
+relay/proto/wire/agentwire/agentwire.go: const MaxLabelUpdateEntries = 64
+relay/proto/wire/agentwire/agentwire.go: const MaxLabelBytes = 256
+relay/proto/wire/agentwire/agentwire.go: func CheckLabelUpdate(labels map[string]string) error
+relay/proto/wire/agentwire/agentwire.go: const HelloKey = "nfltr-hello-bin"
+relay/proto/wire/agentwire/agentwire.go: const WelcomeKey = "nfltr-welcome-bin"
+relay/proto/wire/agentwire/agentwire.go: const ProtocolVersion = 1
+relay/proto/wire/agentwire/agentwire.go: const ClientTooOld = "this nfltr is too old for this relay: it does not speak relay protocol v1; run `nfltr update`"
+relay/proto/wire/agentwire/agentwire.go: const RelayTooOld = "the relay does not speak relay protocol v1: it is older than this client; update the relay (a relay you run: install the release matching this nfltr)"
+relay/proto/wire/agentwire/agentwire.go: const MaxClientField = 64
+relay/proto/wire/agentwire/agentwire.go: type Client struct { Name string `json:"name"` Version string `json:"version,omitempty"` Build string `json:"build,omitempty"` }
+relay/proto/wire/agentwire/agentwire.go: func SetClient(name, version string)
+relay/proto/wire/agentwire/agentwire.go: func Self() Client
+relay/proto/wire/agentwire/agentwire.go: func (c Client) HelloPairs() []string
+relay/proto/wire/agentwire/agentwire.go: func ParseHello(md map[string][]string) (Client, error)
+relay/proto/wire/agentwire/agentwire.go: func WelcomePairs(relayVersion string) []string
+relay/proto/wire/agentwire/agentwire.go: func WelcomeOf(relayVersion, relayID string) []string
+relay/proto/wire/agentwire/agentwire.go: func WelcomeRelayID(md map[string][]string) string
+relay/proto/wire/agentwire/agentwire.go: func HasWelcome(md map[string][]string) bool
+relay/proto/wire/agentwire/agentwire.go: const LifetimeLabel = "nfltr.lifetime"
+relay/proto/wire/agentwire/agentwire.go: const LifetimeEphemeral = "ephemeral"
+relay/proto/wire/agentwire/basic_auth_cookie.go: const BasicAuthCookie = "_nfltr_auth"
+relay/proto/wire/agentwire/basic_auth_cookie.go: func DropBasicAuthCookie(h http.Header)
+relay/proto/wire/agentwire/generation.go: const GenerationKey = "x-nfltr-generation"
+relay/proto/wire/agentwire/generation.go: const Generation = 4
+relay/proto/wire/agentwire/generation.go: const ClientGenerationTooOld = "this nfltr is too old for this relay: run `nfltr update`"
+relay/proto/wire/agentwire/generation.go: func GenerationPairs() []string
+relay/proto/wire/agentwire/generation.go: func ParseGeneration(vals []string) int
+relay/proto/wire/agentwire/liveness.go: type Liveness = link.Liveness
+relay/proto/wire/agentwire/liveness.go: var LivenessDefault
+relay/proto/wire/agentwire/liveness.go: var LivenessFast
+relay/proto/wire/agentwire/liveness.go: var LivenessNAT
+relay/proto/wire/agentwire/liveness.go: var LivenessDatacenter
+relay/proto/wire/agentwire/liveness.go: var LivenessMobile
+relay/proto/wire/agentwire/liveness.go: var LivenessPresets
+relay/proto/wire/agentwire/liveness.go: const MinLivenessInterval = link.MinLivenessInterval
+relay/proto/wire/agentwire/liveness.go: const MaxLivenessInterval = link.MaxLivenessInterval
+relay/proto/wire/agentwire/liveness.go: func ParseLiveness(spec string) (Liveness, error)
+relay/proto/wire/carriage/carriage.go: type Type uint16
+relay/proto/wire/carriage/carriage.go: const Critical Type = 0x8000
+relay/proto/wire/carriage/carriage.go: const PlusPass Type = Critical | 1
+relay/proto/wire/carriage/carriage.go: const NF1Bind Type = Critical | 2
+relay/proto/wire/carriage/carriage.go: const NF1Address Type = Critical | 3
+relay/proto/wire/carriage/carriage.go: var Types
+relay/proto/wire/carriage/carriage.go: func (t Type) IsCritical() bool
+relay/proto/wire/carriage/carriage.go: func (t Type) String() string
+relay/proto/wire/carriage/carriage.go: const MaxSet = 16 << 10
+relay/proto/wire/carriage/carriage.go: type Token struct { Type Type Bytes []byte }
+relay/proto/wire/carriage/carriage.go: var ErrTooLarge
+relay/proto/wire/carriage/carriage.go: var ErrMalformed
+relay/proto/wire/carriage/carriage.go: var ErrUnknownCritical
+relay/proto/wire/carriage/carriage.go: func Encode(ts []Token) ([]byte, error)
+relay/proto/wire/carriage/carriage.go: func Decode(b []byte, known ...Type) ([]Token, error)
+relay/proto/wire/carriage/carriage.go: func Find(ts []Token, t Type) []byte
+relay/proto/wire/chunking/agentflow.go: type AgentFlow struct { }
+relay/proto/wire/chunking/agentflow.go: func NewAgentFlow() *AgentFlow
+relay/proto/wire/chunking/agentflow.go: func (f *AgentFlow) Handle(r *pb.HTTPRequest) bool
+relay/proto/wire/chunking/agentflow.go: type Request struct { Ctx context.Context Body *Upload Acks <-chan struct{} }
+relay/proto/wire/chunking/agentflow.go: func (f *AgentFlow) Begin(ctx context.Context, r *pb.HTTPRequest, send func(*pb.HTTPProxyResponse) error) *Request
+relay/proto/wire/chunking/agentflow.go: func (q *Request) Done()
+relay/proto/wire/chunking/agentflow.go: func (f *AgentFlow) StreamEnded()
+relay/proto/wire/chunking/agentflow.go: func AwaitAck(ctx context.Context, acks <-chan struct{}, index int) error
+relay/proto/wire/chunking/chunking.go: const HeaderIndex = "X-Chunk-Index"
+relay/proto/wire/chunking/chunking.go: const HeaderLast = "X-Chunk-Last"
+relay/proto/wire/chunking/chunking.go: const MaxPayload = 1 << 20
+relay/proto/wire/chunking/chunking.go: const MaxMessageSize = 8 << 20
+relay/proto/wire/chunking/chunking.go: func PayloadBudget(envelope proto.Message) int
+relay/proto/wire/chunking/chunking.go: func PayloadBudgetWithin(envelope proto.Message, limit int) int
+relay/proto/wire/chunking/chunking.go: type Chunk struct { Payload []byte Last bool }
+relay/proto/wire/chunking/chunking.go: func ReadChunksWithContext(ctx context.Context, r io.Reader, firstSize, restSize int) <-chan Chunk
+relay/proto/wire/chunking/chunking.go: func SetChunkHeaders(h map[string]*pb.HeaderValueList, index int, last bool)
+relay/proto/wire/chunking/chunking.go: func IsChunked(h map[string]*pb.HeaderValueList) bool
+relay/proto/wire/chunking/chunking.go: func GetChunkIndex(h map[string]*pb.HeaderValueList) int
+relay/proto/wire/chunking/chunking.go: func IsLastChunk(h map[string]*pb.HeaderValueList) bool
+relay/proto/wire/chunking/chunking.go: func StripHeaders(h map[string]*pb.HeaderValueList)
+relay/proto/wire/chunking/chunking.go: func CopyHeaders(src map[string]*pb.HeaderValueList) map[string]*pb.HeaderValueList
+relay/proto/wire/chunking/flow.go: const HeaderCancel = "X-Nfltr-Cancel"
+relay/proto/wire/chunking/flow.go: const HeaderAck = "X-Nfltr-Ack"
+relay/proto/wire/chunking/flow.go: const HeaderUploadAcks = "X-Nfltr-Upload-Acks"
+relay/proto/wire/chunking/flow.go: const ResponseWindow = 4
+relay/proto/wire/chunking/flow.go: const UploadWindow = 4
+relay/proto/wire/chunking/flow.go: func WantsUploadAcks(h map[string]*pb.HeaderValueList) bool
+relay/proto/wire/chunking/flow.go: func AckResponse(transactionID string, index int) *pb.HTTPProxyResponse
+relay/proto/wire/chunking/flow.go: func CancelRequest(agentID, transactionID string) *pb.HTTPProxyRequest
+relay/proto/wire/chunking/flow.go: func AckRequest(agentID, transactionID string, index int) *pb.HTTPProxyRequest
+relay/proto/wire/chunking/flow.go: func IsCancel(h map[string]*pb.HeaderValueList) bool
+relay/proto/wire/chunking/flow.go: func IsAck(h map[string]*pb.HeaderValueList) bool
+relay/proto/wire/chunking/flow.go: func IsControl(h map[string]*pb.HeaderValueList) bool
+relay/proto/wire/chunking/upgrade.go: const UpgradeChunkSize = 64 << 10
+relay/proto/wire/chunking/upgrade.go: func IsUpgrade(h map[string]*pb.HeaderValueList) bool
+relay/proto/wire/chunking/upgrade.go: func ReadUpgradeChunksWithContext(ctx context.Context, r io.Reader) <-chan Chunk
+relay/proto/wire/chunking/upload.go: var ErrUploadWindow
+relay/proto/wire/chunking/upload.go: type Upload struct { }
+relay/proto/wire/chunking/upload.go: func StreamedContentLength(h map[string]*pb.HeaderValueList) int64
+relay/proto/wire/chunking/upload.go: func NewUpload(ctx context.Context, ack func(index int)) *Upload
+relay/proto/wire/chunking/upload.go: func (u *Upload) Deliver(payload []byte, last bool) bool
+relay/proto/wire/chunking/upload.go: func (u *Upload) Read(p []byte) (int, error)
+relay/proto/wire/chunking/upload.go: func (u *Upload) Close() error
+relay/proto/wire/dataplane/agentlink.go: const AgentLinkHeader = "x-nfltr-agent-link"
+relay/proto/wire/dataplane/agentlink.go: const AgentLinkQUICHeader = "x-nfltr-agent-link-quic"
+relay/proto/wire/dataplane/agentlink.go: const AgentLinkTCP = "tcp"
+relay/proto/wire/dataplane/agentlink.go: const AgentLinkQUIC = "quic"
+relay/proto/wire/dataplane/agentlink.go: const AgentLinkShared = "quic-alpn"
+relay/proto/wire/dataplane/agentlink.go: const AgentLinkALPN = "nfltr-agent-link/1"
+relay/proto/wire/dataplane/agentlink.go: const AgentLinkSID = "_link"
+relay/proto/wire/dataplane/agentlink.go: const AgentLinkDial = "dial"
+relay/proto/wire/dataplane/agentlink.go: const AgentLinkMagic = "NFAL"
+relay/proto/wire/dataplane/agentlink.go: const AgentALPN = "nfltr-agent"
+relay/proto/wire/dataplane/agentlink.go: func AgentNextProtos() []string
+relay/proto/wire/dataplane/agentlink.go: func OpenHeader(open *pb.TCPData) ([]byte, error)
+relay/proto/wire/dataplane/agentlink.go: func ParseOpenHeader(header []byte) (*pb.TCPData, error)
+relay/proto/wire/dataplane/agentlink.go: const MaxExclude = 16
+relay/proto/wire/dataplane/agentlink.go: func BindToken(token string) link.Authenticator
+relay/proto/wire/dataplane/agentlink.go: var ErrLinkHelloRefused
+relay/proto/wire/dataplane/agentlink.go: func WriteLinkHello(rw io.ReadWriter, token string) error
+relay/proto/wire/dataplane/agentlink.go: func ReadLinkHello(r io.Reader) (string, error)
+relay/proto/wire/dataplane/agentlink.go: func AnswerLinkHello(w io.Writer, bound bool) error
+relay/proto/wire/dataplane/agentlink.go: type AgentLinkOffer struct { TCP, QUIC bool QUICPort int Shared bool }
+relay/proto/wire/dataplane/agentlink.go: func ParseAgentLinkOffer(link, quicPort []string) AgentLinkOffer
+relay/proto/wire/dataplane/answer.go: const AnswerHeader = "x-nfltr-session-answer"
+relay/proto/wire/dataplane/answer.go: const MaxAnswer = 512
+relay/proto/wire/dataplane/answer.go: var ErrNoAnswer
+relay/proto/wire/dataplane/answer.go: func AppendAnswer(b []byte, reason relayv1.ErrorReason, msg string) []byte
+relay/proto/wire/dataplane/answer.go: func WriteAnswer(w io.Writer, reason relayv1.ErrorReason, msg string) error
+relay/proto/wire/dataplane/answer.go: func ReadAnswer(r io.Reader) (*relayv1.SessionAnswer, error)
+relay/proto/wire/dataplane/answer.go: func AbortCode(reason relayv1.ErrorReason) uint32
+relay/proto/wire/dataplane/answer.go: func Refusal(reason relayv1.ErrorReason, msg string) *link.Abort
+relay/proto/wire/dataplane/answer.go: func AbortReason(a *link.Abort) (relayv1.ErrorReason, bool)
+relay/proto/wire/dataplane/answer.go: func AnswerAbort(a *relayv1.SessionAnswer) *link.Abort
+relay/proto/wire/dataplane/dataplane.go: const CreditHeader = "x-nfltr-tcp-credit"
+relay/proto/wire/dataplane/dataplane.go: const EndAckHeader = "x-nfltr-tcp-end-ack"
+relay/proto/wire/dataplane/dataplane.go: const EndAckSID = "_endack"
+relay/proto/wire/dataplane/dataplane.go: func EndAckFrame(sid string) *pb.TCPData
+relay/proto/wire/dataplane/dataplane.go: const EndDoneHeader = "x-nfltr-tcp-end-done"
+relay/proto/wire/dataplane/dataplane.go: const EndDoneSID = "_enddone"
+relay/proto/wire/dataplane/dataplane.go: func EndDoneFrame(sid string) *pb.TCPData
+relay/proto/wire/dataplane/dataplane.go: const HTTPSessionTarget = "nfltr:http"
+relay/proto/wire/dataplane/dataplane.go: const HTTPSessionsHeader = "x-nfltr-http-sessions"
+relay/proto/wire/dataplane/dataplane.go: const WindowSID = "_window"
+relay/proto/wire/dataplane/dataplane.go: func WindowFrame(sid string, n int) *pb.TCPData
+relay/proto/wire/dataplane/dataplane.go: func ParseWindowFrame(f *pb.TCPData) (string, int, error)
+relay/proto/wire/dataplane/dataplane.go: func ParseCreditHeader(s string) (int, error)
+relay/proto/wire/dataplane/dataplane.go: const Magic = link.Magic
+relay/proto/wire/dataplane/dataplane.go: const MaxChunk = link.MaxChunk
+relay/proto/wire/dataplane/dataplane.go: var ErrRefused
+relay/proto/wire/dataplane/instance.go: const InstanceHeader = "x-nfltr-tcp-instance"
+relay/proto/wire/dataplane/instance.go: const DrainHeader = "x-nfltr-tcp-drain"
+relay/proto/wire/dataplane/instance.go: const DrainForHeader = "x-nfltr-tcp-drain-for"
+relay/proto/wire/dataplane/instance.go: const ReplacedWait = 30 * time.Second
+relay/proto/wire/dataplane/instance.go: func DrainForPairs(d time.Duration) []string
+relay/proto/wire/dataplane/instance.go: func DrainFor(vals []string) time.Duration
+relay/proto/wire/dataplane/instance.go: const InstanceSize = 16
+relay/proto/wire/dataplane/instance.go: type Instance [InstanceSize]byte
+relay/proto/wire/dataplane/instance.go: func NewInstance() Instance
+relay/proto/wire/dataplane/instance.go: func InstanceOf(b []byte) (i Instance, ok bool)
+relay/proto/wire/dataplane/instance.go: func ParseInstance(values []string) Instance
+relay/proto/wire/dataplane/instance.go: func (i Instance) IsZero() bool
+relay/proto/wire/dataplane/instance.go: func (i Instance) Header() string
+relay/proto/wire/dataplane/instance.go: func (i Instance) Bytes() []byte
+relay/proto/wire/dataplane/instance.go: func (i Instance) String() string
+relay/proto/wire/dataplane/mux.go: type Session = link.Session
+relay/proto/wire/dataplane/mux.go: type OwnedWriter = link.OwnedWriter
+relay/proto/wire/dataplane/mux.go: type Mux struct { }
+relay/proto/wire/dataplane/mux.go: func NewMux(c *link.Conn) *Mux
+relay/proto/wire/dataplane/mux.go: func (m *Mux) Open(open *pb.TCPData) (*Session, error)
+relay/proto/wire/dataplane/mux.go: func (m *Mux) Serve(accept func(open *pb.TCPData, s *Session)) error
+relay/proto/wire/dataplane/mux.go: func (m *Mux) Drain(ctx context.Context) error
+relay/proto/wire/dataplane/mux.go: func (m *Mux) Close() error
+relay/proto/wire/dataplane/upgrade.go: const UpgradePath = "/connect/"
+relay/proto/wire/dataplane/upgrade.go: const UpgradeToken = "nfdp/2"
+relay/proto/wire/dataplane/upgrade.go: const OldUpgradeToken = "nfdp/1"
+relay/proto/wire/dataplane/upgrade.go: const ConnectALPN = "nfltr-connect/1"
+relay/proto/wire/dataplane/upgrade.go: const ConnectProto = UpgradeToken
+relay/proto/wire/dataplane/upgrade.go: type NoUpgradeError struct { Status int Body string }
+relay/proto/wire/dataplane/upgrade.go: const MaxRefusalBody = 1024
+relay/proto/wire/dataplane/upgrade.go: func (e *NoUpgradeError) Error() string
+relay/proto/wire/dataplane/upgrade.go: func IsUpgrade(r *http.Request) bool
+relay/proto/wire/dataplane/upgrade.go: func IsOldUpgrade(r *http.Request) bool
+relay/proto/wire/dataplane/upgrade.go: const E2EEPolicyHeader = "X-Nfltr-E2EE-Policy"
+relay/proto/wire/dataplane/upgrade.go: const ExtraHeader = "X-Nfltr-Nf1-Extra"
+relay/proto/wire/dataplane/upgrade.go: func UpgradeExtra(ctx context.Context, nc net.Conn, host string, window int) (*Mux, http.Header, error)
+relay/proto/wire/dataplane/upgrade.go: func Upgrade(ctx context.Context, nc net.Conn, host, token string, window int) (*Mux, http.Header, error)
+relay/proto/wire/dataplane/upgrade.go: func RequestUpgrade(nc net.Conn, host, token string) (http.Header, error)
+relay/proto/wire/dataplane/upgrade.go: func ClientConfig(window int) link.Config
+relay/proto/wire/dataplane/upgrade.go: func Accept(ctx context.Context, nc net.Conn, window int, e2eePolicy string) (*Mux, error)
+relay/proto/wire/grpccodec/codec.go: func NewLargeMessage() encoding.CodecV2
+relay/proto/wire/grpccodec/pool.go: var Pool mem.BufferPool
+relay/proto/wire/hookwire/hookwire.go: const PadBucket = 1024
+relay/proto/wire/hookwire/hookwire.go: const MaxKeyID = 64
+relay/proto/wire/hookwire/hookwire.go: type Binding struct { Owner, Mailbox, WebhookID, KeyID string }
+relay/proto/wire/hookwire/hookwire.go: var ErrMalformed
+relay/proto/wire/hookwire/hookwire.go: func ValidKeyID(id string) bool
+relay/proto/wire/hookwire/hookwire.go: func ParseRecipient(raw []byte) (*ecdh.PublicKey, error)
+relay/proto/wire/hookwire/hookwire.go: func Seal(pub *ecdh.PublicKey, b Binding, contentType string, body []byte) ([]byte, error)
+relay/proto/wire/hookwire/hookwire.go: func KeyID(row []byte) (string, error)
+relay/proto/wire/hookwire/hookwire.go: func Open(priv *ecdh.PrivateKey, b Binding, row []byte) (contentType string, body []byte, err error)
+relay/proto/wire/tlsbatch/tlsbatch.go: type Conn struct { net.Conn }
+relay/proto/wire/tlsbatch/tlsbatch.go: func (c *Conn) Write(p []byte) (int, error)
+relay/proto/wire/tlsbatch/tlsbatch.go: func (c *Conn) Close() error
+relay/proto/wire/tlsbatch/tlsbatch.go: func (c *Conn) CloseWrite() error
+relay/proto/wire/tlsbatch/tlsbatch.go: func (c *Conn) ConnectionState() tls.ConnectionState
+relay/proto/wire/tlsbatch/tlsbatch.go: func (c *Conn) HandshakeContext(ctx context.Context) error
+relay/proto/wire/tlsbatch/tlsbatch.go: func Server(conn net.Conn, cfg *tls.Config) *Conn
+relay/proto/wire/tlsbatch/tlsbatch.go: func Client(conn net.Conn, cfg *tls.Config) *Conn
+relay/proto/wire/tlsbatch/tlsbatch.go: func NewListener(inner net.Listener, cfg *tls.Config) net.Listener
+relay/proto/wire/tlsbatch/tlsbatch.go: func NewHTTPListener(inner net.Listener, cfg *tls.Config) net.Listener
+relay/proto/wire/tlsbatch/tlsbatch.go: func Batched(c net.Conn) net.Conn
+relay/proto/wire/tlsbatch/tlsbatch.go: func ClientCredentials(creds credentials.TransportCredentials) credentials.TransportCredentials
+relay/proto/wire/turnwire/turnwire.go: type ICEServer struct { URLs []string `json:"urls"` Username string `json:"username,omitempty"` Credential string `json:"credential,omitempty"` }
+relay/proto/wire/turnwire/turnwire.go: const MinTURNCredentialTTL = time.Minute
+relay/proto/wire/turnwire/turnwire.go: const MaxTURNCredentialTTL = 24 * time.Hour
+relay/proto/wire/turnwire/turnwire.go: func TURNRESTCredential(secret []byte, id string, ttl time.Duration, now time.Time) (username, password string, expires time.Time, err error)
+relay/proto/wire/turnwire/turnwire.go: func ValidateTURNSecret(secret string) error
+relay/proto/wire/turnwire/turnwire.go: func ValidateICEServers(servers []ICEServer) error
+relay/proto/wire/wsframe/wsframe.go: type Header struct { Fin bool RSV byte Op byte Masked bool Key [4]byte Len int64 }
+relay/proto/wire/wsframe/wsframe.go: func ReadFrame(r *bufio.Reader, max int64) (Header, []byte, error)
+relay/proto/wire/wsframe/wsframe.go: func AppendHeader(dst []byte, op byte, n int, key *[4]byte) []byte
+relay/proto/wire/wsframe/wsframe.go: func AppendFrame(dst []byte, op byte, payload []byte, key *[4]byte) []byte
+relay/proto/wire/wsframe/wsframe.go: const CloseNormal uint16 = 1000
+relay/proto/wire/wsframe/wsframe.go: const CloseProtocolError uint16 = 1002
+relay/proto/wire/wsframe/wsframe.go: const CloseInvalidPayload uint16 = 1007
+relay/proto/wire/wsframe/wsframe.go: const CloseTooBig uint16 = 1009
+relay/proto/wire/wsframe/wsframe.go: type CloseError struct { Code uint16 Reason string }
+relay/proto/wire/wsframe/wsframe.go: func (e *CloseError) Error() string
+relay/proto/wire/wsframe/wsframe.go: type MessageReader struct { }
+relay/proto/wire/wsframe/wsframe.go: func (m *MessageReader) ReadMessage(r *bufio.Reader, max int64) (byte, []byte, error)
+relay/proto/wire/wsframe/wsframe.go: func ClosePayload(code uint16) []byte
+relaycore/broker/broker.go: type Message interface { Payload() []byte RawObject() proto.Message Ack() error }
+relaycore/broker/broker.go: type Consumer interface { Ack(Message) error Chan() <-chan Message Close() Unsubscribe() error }
+relaycore/broker/broker.go: type ConsumerType int
+relaycore/broker/broker.go: const ConsumerTypeExclusive ConsumerType = 0
+relaycore/broker/broker.go: type ConsumerOptions struct { Topic string Type ConsumerType SubscriptionName string }
+relaycore/broker/broker.go: type ProducerOptions struct { Topic string }
+relaycore/broker/broker.go: type Producer interface { SendBytes(ctx context.Context, data []byte) (string, error) SendProto(ctx context.Context, msg proto.Message) (string, error) Close() }
+relaycore/broker/broker.go: type MessageBroker interface { CreateProducer(options ProducerOptions) (Producer, error) Subscribe(options ConsumerOptions) (Consumer, error) CreateTopic(completeTopicName string, partitions int, suppressAlreadyExistsErr bool) error Close() }
+relaycore/broker/broker.go: type FullBroker interface { MessageBroker SetTopicAutoCreation(namespace string, allow bool) error }
+relaycore/broker/factory.go: type Cacheable interface { string }
+relaycore/broker/factory.go: type Producers[C Cacheable] struct { }
+relaycore/broker/factory.go: func DefaultOnEvict[C Cacheable](_ C, producer Producer)
+relaycore/broker/factory.go: func NewProducers[C Cacheable](cacheSize int, expiryDuration time.Duration, onEvict func(C, Producer)) *Producers[C]
+relaycore/broker/factory.go: func (p *Producers[C]) AddToCache(key C, producer Producer)
+relaycore/broker/factory.go: func (p *Producers[C]) Remove(key C)
+relaycore/broker/factory.go: func (p *Producers[C]) Get(key C, b MessageBroker, producerOpts ProducerOptions) (Producer, func(), error)
+relaycore/broker/inmemory_broker.go: var ErrBrokerClosed
+relaycore/broker/inmemory_broker.go: var ErrProducerExists
+relaycore/broker/inmemory_broker.go: var ErrProducerClosed
+relaycore/broker/inmemory_broker.go: var ErrTopicExists
+relaycore/broker/inmemory_broker.go: var ErrTopicNotExists
+relaycore/broker/inmemory_broker.go: var ErrSubscriptionExists
+relaycore/broker/inmemory_broker.go: var ErrNoConsumer
+relaycore/broker/inmemory_broker.go: func NewInMemoryMessageBroker() FullBroker
+relaycore/broker/util.go: func DecodeBrokerMessage[T proto.Message](msg Message, zero T) (T, error)
+relaycore/compose/agents.go: type AgentPort struct { Core *session.Core Logger *slog.Logger Auth *identity.Authenticator PeerCertificates bool Listener net.Listener QUIC net.PacketConn QUICTLS *tls.Config Connect http.Handler Fanout func(context.Context) error Grace time.Duration WaitClients func(bound time.Duration) time.Duration GRPC func(*grpc.Server) }
+relaycore/compose/agents.go: func (p AgentPort) Serve(ctx context.Context) error
+relaycore/compose/compose.go: type Ports struct { Proxy, GRPC, Internal, Metrics net.Listener Ports map[string]net.Listener QUIC net.PacketConn QUICTLS *tls.Config }
+relaycore/compose/compose.go: func Serve(ctx context.Context, logger *slog.Logger, ls Ports, frontends []frontend.Frontend, providers ...identity.Provider) error
+relaycore/compose/compose.go: var ErrNoProviders
+relaycore/compose/composition.go: type Composition struct { Core *session.Core Logger *slog.Logger Internal net.Listener InternalHandler http.Handler Metrics net.Listener Clients *connect.Clients Start func(ctx context.Context, run func(func() error)) error Agents func() *AgentPort Serve []func(ctx context.Context) error After func() }
+relaycore/compose/composition.go: func (c *Composition) Run(ctx context.Context) error
+relaycore/compose/listen.go: func Listen(muxOnGRPC bool) (listeners map[string]net.Listener, forget func(), err error)
+relaycore/compose/listen.go: func BoundPorts(muxOnGRPC bool) map[string]string
+relaycore/compose/listen.go: func PortNumbers(muxOnGRPC bool) []string
+relaycore/compose/listen.go: func InheritedListeners() bool
+relaycore/compose/listen.go: func InheritedListener(port string) net.Listener
+relaycore/compose/metrics.go: func Metrics() http.Handler
+relaycore/compose/oneport.go: func SplitAgents(public net.Listener, e2ee func(sni string) bool, logger *slog.Logger) (agents, web net.Listener)
+relaycore/core/directory/directory.go: var ErrNotFound
+relaycore/core/directory/directory.go: const Pong = "PONG"
+relaycore/core/directory/directory.go: type Value struct { PodIP string `json:"PodIP"` Env string `json:"Env"` Labels map[string]string `json:"Labels,omitempty"` Capabilities []string `json:"Capabilities,omitempty"` Since int64 `json:"Since,omitempty"` Seq int64 `json:"Seq,omitempty"` Credential string `json:"Owner,omitempty"` Account string `json:"Account,omitempty"` Services string `json:"Services,omitempty"` }
+relaycore/core/directory/directory.go: type Cache interface { Ping(ctx context.Context) (string, error) Get(ctx context.Context, key string) (*Value, error) Set(ctx context.Context, key string, value any, expiration time.Duration) (string, error) Del(ctx context.Context, keys ...string) (int64, error) Incr(ctx context.Context, key string, by int64, ttl time.Duration) (int64, error) SAdd(ctx context.Context, key string, members ...string) (int64, error) SRem(ctx context.Context, key string, members ...string) (int64, error) SInter(ctx context.Context, keys ...string) ([]string, error) SetAddIf(ctx context.Context, key, ctr string, match func(cur *Value, n int64) bool, value Value, expiration time.Duration, member string, sets ...string) (bool, error) DelIf(ctx context.Context, key string, match func(*Value) bool, member string, sets ...string) (bool, error) }
+relaycore/core/directory/instance_index.go: type InstanceIndex interface { PutInstance(ctx context.Context, i dataplane.Instance, agentID string, ttl time.Duration) error InstanceHolder(ctx context.Context, i dataplane.Instance) (podIP, agentID string, err error) DeleteInstance(ctx context.Context, i dataplane.Instance) error }
+relaycore/core/directory/ip_inventory.go: var ErrAgentNotConnected
+relaycore/core/directory/ip_inventory.go: var ErrUnavailable
+relaycore/core/directory/ip_inventory.go: type IPInventory interface { GetIP(ctx context.Context, agentID string) (string, error) ListAgentIDs(ctx context.Context) ([]string, error) ListAgentRecords(ctx context.Context) ([]AgentRecord, error) SetIP(ctx context.Context, agentID string, expiration time.Duration) error SetIPWithLabels(ctx context.Context, agentID string, labels map[string]string, expiration time.Duration) error SetIPWithAgentInfo(ctx context.Context, agentID string, labels map[string]string, capabilities []string, expiration time.Duration) error DeleteIPs(ctx context.Context, agentIDs ...string) error }
+relaycore/core/directory/ip_inventory.go: type AgentRecord struct { AgentID string PodIP string Labels map[string]string Capabilities []string }
+relaycore/core/directory/ip_inventory.go: func NewNoOpInventory() IPInventory
+relaycore/core/directory/ip_inventory.go: type Option func(*ipInventory)
+relaycore/core/directory/ip_inventory.go: func WithPodIP(pod string) Option
+relaycore/core/directory/ip_inventory.go: func NewIPInventory(logger *slog.Logger, cache Cache, opTimeout time.Duration, loopbackAddr string, cacheKeyFn func(string) string, opts ...Option) (IPInventory, error)
+relaycore/core/directory/ip_inventory.go: func GetDispatcherCacheKey(agentID string) string
+relaycore/core/directory/ip_inventory.go: func GetStreamerCacheKey(agentID string) string
+relaycore/core/directory/ip_inventory.go: func GetPodIP() string
+relaycore/core/directory/machine_index.go: type MachineIndex interface { MachineAgents(ctx context.Context, machine identity.MachineID) ([]string, error) }
+relaycore/core/directory/memory.go: type MemoryCache struct { }
+relaycore/core/directory/memory.go: func NewMemoryCache() *MemoryCache
+relaycore/core/directory/memory.go: func NewMemoryCacheClock(now func() time.Time) *MemoryCache
+relaycore/core/directory/memory.go: func (m *MemoryCache) Ping(context.Context) (string, error)
+relaycore/core/directory/memory.go: func (m *MemoryCache) Set(_ context.Context, key string, value any, expiration time.Duration) (string, error)
+relaycore/core/directory/memory.go: func (m *MemoryCache) Get(_ context.Context, key string) (*Value, error)
+relaycore/core/directory/memory.go: func (m *MemoryCache) Del(_ context.Context, keys ...string) (int64, error)
+relaycore/core/directory/memory.go: func (m *MemoryCache) Incr(_ context.Context, key string, by int64, ttl time.Duration) (int64, error)
+relaycore/core/directory/memory.go: func (m *MemoryCache) SetAddIf(_ context.Context, key, ctr string, match func(*Value, int64) bool, value Value, expiration time.Duration, member string, sets ...string) (bool, error)
+relaycore/core/directory/memory.go: func (m *MemoryCache) DelIf(_ context.Context, key string, match func(*Value) bool, member string, sets ...string) (bool, error)
+relaycore/core/directory/memory.go: func (m *MemoryCache) SAdd(_ context.Context, key string, members ...string) (int64, error)
+relaycore/core/directory/memory.go: func (m *MemoryCache) SRem(_ context.Context, key string, members ...string) (int64, error)
+relaycore/core/directory/memory.go: func (m *MemoryCache) SInter(_ context.Context, keys ...string) ([]string, error)
+relaycore/core/directory/nf1_index.go: type NF1Index interface { NF1Agents(ctx context.Context, rid [agentservices.RIDSize]byte) ([]string, error) }
+relaycore/core/directory/process_index.go: type ProcessIndex interface { Replaced(ctx context.Context, agentID, credential string, i dataplane.Instance) (bool, error) PutProcess(ctx context.Context, agentID string, i dataplane.Instance, s Session, again bool) error }
+relaycore/core/directory/relay_id.go: type SetNXCache interface { SetNX(ctx context.Context, key, value string, expiration time.Duration) (bool, error) }
+relaycore/core/directory/relay_id.go: func RelayID(ctx context.Context, c Cache) (string, error)
+relaycore/core/directory/relay_id.go: func (m *MemoryCache) SetNX(_ context.Context, key, value string, expiration time.Duration) (bool, error)
+relaycore/core/directory/service_index.go: type ServiceIndex interface { ServiceAgents(ctx context.Context, account, group, service string) ([]string, error) }
+relaycore/core/directory/session.go: var ErrSuperseded
+relaycore/core/directory/session.go: type Session struct { Since time.Time Seq int64 Credential string Account string Services string }
+relaycore/core/directory/session.go: type SessionStore interface { GetSession(ctx context.Context, agentID string) (podIP string, s Session, err error) PutSession(ctx context.Context, agentID string, s Session, renew bool, labels map[string]string, capabilities []string, expiration time.Duration) error ClaimSession(ctx context.Context, agentID string, s Session, labels map[string]string, capabilities []string, expiration time.Duration) (Session, error) }
+relaycore/core/directory/session.go: func (a Session) Newer(b Session) bool
+relaycore/core/frontend/frontend.go: type Frontend interface { Name() string Settings() []Setting Attach(ctx context.Context, h Host) error }
+relaycore/core/frontend/frontend.go: type Setting struct { Name, Usage string Default any }
+relaycore/core/frontend/frontend.go: type Host interface { Core() *session.Core Logger() *slog.Logger WrapGRPCListener(wrap func(raw net.Listener) net.Listener) bool Listener(key string) net.Listener Go(fn func() error) Grants() GrantVerifier MountHTTP(AgentHTTP) Registered(ctx context.Context, agentID string) bool RelayCookie(name string) bool }
+relaycore/core/frontend/frontend.go: type AgentHTTP struct { Serve http.Handler Peer http.Handler Fanout func(ctx context.Context) error AgentGone func(agentID string) }
+relaycore/core/frontend/frontend.go: type Grant struct { AgentID, Service string Policy SharePolicy }
+relaycore/core/frontend/frontend.go: type SharePolicy struct { BasicAuth string `json:"basic_auth,omitempty"` AllowedIPs []string `json:"allowed_ips,omitempty"` BearerToken string `json:"bearer_token,omitempty"` RequiredHeaders map[string]string `json:"required_headers,omitempty"` Preset string `json:"preset,omitempty"` ExpiresAt string `json:"expires_at,omitempty"` Login bool `json:"login,omitempty"` LoginAllow []string `json:"login_allow,omitempty"` RelayTLS bool `json:"relay_tls,omitempty"` }
+relaycore/core/frontend/frontend.go: func (p SharePolicy) Gated() bool
+relaycore/core/frontend/frontend.go: func (p SharePolicy) Admits(ip net.IP) bool
+relaycore/core/frontend/frontend.go: var ErrNoGrant
+relaycore/core/frontend/frontend.go: type GrantVerifier interface { IsCode(s string) bool Grant(code string) (Grant, error) }
+relaycore/core/frontend/grants.go: const ShareReadTTL = time.Minute
+relaycore/core/frontend/grants.go: const ShareMissTTL = 5 * time.Second
+relaycore/core/frontend/grants.go: const ShareReadMax = 4096
+relaycore/core/frontend/grants.go: type ShareLookup func(code string) (subject string, policy SharePolicy, err error)
+relaycore/core/frontend/grants.go: type CachedGrants struct { UsedEnd func(code string, end time.Time) Now func() time.Time }
+relaycore/core/frontend/grants.go: func NewCachedGrants(lookup ShareLookup, used func(string)) *CachedGrants
+relaycore/core/frontend/grants.go: func (r *CachedGrants) IsCode(s string) bool
+relaycore/core/frontend/grants.go: func (r *CachedGrants) Grant(code string) (Grant, error)
+relaycore/core/frontend/grants.go: func (r *CachedGrants) ForgetID(id string)
+relaycore/core/frontend/grants.go: func (r *CachedGrants) ForgetAll()
+relaycore/core/frontend/grants.go: type ShareUses struct { Send func(ctx context.Context, used []sharecode.Used) error Reserve func() time.Duration After time.Duration Log func(msg string, args ...any) }
+relaycore/core/frontend/grants.go: func (u *ShareUses) Used(code string)
+relaycore/core/frontend/grants.go: func (u *ShareUses) UsedEnding(code string, end time.Time)
+relaycore/core/frontend/grants.go: func (u *ShareUses) Flush()
+relaycore/core/frontend/grants.go: func ServiceShareUses(client *http.Client, base string) func(context.Context, []sharecode.Used) error
+relaycore/core/frontend/grants.go: func ServiceGrantLookup(client *http.Client, base string) ShareLookup
+relaycore/core/frontend/host.go: type CoreHost struct { C *session.Core Log *slog.Logger Ports map[string]net.Listener Run func(fn func() error) Shares GrantVerifier }
+relaycore/core/frontend/host.go: func (h *CoreHost) Attach(ctx context.Context, frontends ...Frontend) error
+relaycore/core/frontend/host.go: func (h *CoreHost) HTTP() AgentHTTP
+relaycore/core/frontend/host.go: func (h *CoreHost) Core() *session.Core
+relaycore/core/frontend/host.go: func (h *CoreHost) Logger() *slog.Logger
+relaycore/core/frontend/host.go: func (h *CoreHost) WrapGRPCListener(func(net.Listener) net.Listener) bool
+relaycore/core/frontend/host.go: func (h *CoreHost) Listener(key string) net.Listener
+relaycore/core/frontend/host.go: func (h *CoreHost) Go(fn func() error)
+relaycore/core/frontend/host.go: func (h *CoreHost) Grants() GrantVerifier
+relaycore/core/frontend/host.go: func (h *CoreHost) MountHTTP(a AgentHTTP)
+relaycore/core/frontend/host.go: func (h *CoreHost) Registered(context.Context, string) bool
+relaycore/core/frontend/host.go: func (h *CoreHost) RelayCookie(string) bool
+relaycore/core/frontend/request.go: func WithBrowsePrefix(ctx context.Context, prefix string) context.Context
+relaycore/core/frontend/request.go: func BrowsePrefix(ctx context.Context) string
+relaycore/core/frontend/request.go: func WithSiteRequest(ctx context.Context) context.Context
+relaycore/core/frontend/request.go: func SiteRequest(ctx context.Context) bool
+relaycore/core/frontend/request.go: func WithShare(ctx context.Context, share string) context.Context
+relaycore/core/frontend/request.go: func Share(ctx context.Context) string
+relaycore/core/frontend/share_policy.go: const DefaultRealm = "relay"
+relaycore/core/frontend/share_policy.go: func (policy SharePolicy) Enforce(w http.ResponseWriter, r *http.Request, matches func(sealed, presented string) bool) bool
+relaycore/core/frontend/share_policy.go: func (policy SharePolicy) EnforceRealm(w http.ResponseWriter, r *http.Request, realm string, matches func(sealed, presented string) bool) bool
+relaycore/core/relaychain/relaychain.go: const MaxHops = 2
+relaycore/core/relaychain/relaychain.go: const DefaultConns = 4
+relaycore/core/relaychain/relaychain.go: const DefaultHolderPerHour = 3000
+relaycore/core/relaychain/relaychain.go: type Config struct { Self int Key ed25519.PrivateKey List func() relaylist.List RV *anonshare.Rendezvous PacketConn net.PacketConn Addr func(r relaylist.Relay) string DialQUIC func(ctx context.Context, addr string, tc *tls.Config, qc *quic.Config) (*quic.Conn, error) Conns int HolderPerHour int Claimed func() Carried func(read, written int) }
+relaycore/core/relaychain/relaychain.go: type Chain struct { }
+relaycore/core/relaychain/relaychain.go: func New(cfg Config) (*Chain, error)
+relaycore/core/relaychain/relaychain.go: func (c *Chain) Serve() error
+relaycore/core/relaychain/relaychain.go: func (c *Chain) Drain(ctx context.Context) error
+relaycore/core/relaychain/relaychain.go: func (c *Chain) ServeClaim(w http.ResponseWriter, r *http.Request, ip netip.Addr, claimed func())
+relaycore/core/relaychain/relaychain.go: func (c *Chain) ServeCarrier(w http.ResponseWriter, r *http.Request)
+relaycore/core/relaylist/identity.go: func CreateIdentity(path string) (key ed25519.PrivateKey, created bool, err error)
+relaycore/core/relaylist/identity.go: func LoadIdentity(path string) (ed25519.PrivateKey, error)
+relaycore/core/relaylist/plans.go: const PlansDomain = "nfltr-plans-v1\n"
+relaycore/core/relaylist/plans.go: type Plans struct { Version int64 `json:"version"` Epoch int64 `json:"epoch"` Expires time.Time `json:"expires"` Tiers []Tier `json:"tiers"` }
+relaycore/core/relaylist/plans.go: type Tier struct { Tier string `json:"tier"` Cap int64 `json:"cap"` Allowance int64 `json:"allowance"` Days int `json:"days,omitempty"` }
+relaycore/core/relaylist/plans.go: func ParsePlans(b []byte) (Plans, error)
+relaycore/core/relaylist/plans.go: func SignPlans(fleet ed25519.PrivateKey, delegation, plans []byte) ([]byte, error)
+relaycore/core/relaylist/plans.go: func VerifyPlans(f []byte, roots []ed25519.PublicKey) (Plans, Delegation, error)
+relaycore/core/relaylist/plans.go: var ErrPlansExpired
+relaycore/core/relaylist/plans.go: var ErrPlansRollback
+relaycore/core/relaylist/plans.go: func AcceptPlans(f []byte, roots []ed25519.PublicKey, held *Plans, now time.Time) (Plans, error)
+relaycore/core/relaylist/plans.go: func (p Plans) Expired(now time.Time) bool
+relaycore/core/relaylist/plans.go: func (p Plans) Within(bounds []Tier) error
+relaycore/core/relaylist/relaylist.go: const DelegationDomain = "nfltr-relay-delegation-v2\n"
+relaycore/core/relaylist/relaylist.go: const Domain = "nfltr-relay-list-v2\n"
+relaycore/core/relaylist/relaylist.go: const MaxID = 999999
+relaycore/core/relaylist/relaylist.go: const MaxCodeRelayDigits = 6
+relaycore/core/relaylist/relaylist.go: const MaxChannel = 999999
+relaycore/core/relaylist/relaylist.go: const MaxWeight = 1000
+relaycore/core/relaylist/relaylist.go: type Relay struct { ID int `json:"id"` URL string `json:"url"` Region string `json:"region"` Weight int `json:"weight"` STUN int `json:"stun,omitempty"` Chain int `json:"chain,omitempty"` Pin string `json:"pin"` }
+relaycore/core/relaylist/relaylist.go: func (r Relay) ChainAddr() string
+relaycore/core/relaylist/relaylist.go: func (r Relay) STUNAddr() string
+relaycore/core/relaylist/relaylist.go: func (r Relay) Host() string
+relaycore/core/relaylist/relaylist.go: const ProofHeader = "Nfltr-Relay-Proof"
+relaycore/core/relaylist/relaylist.go: const RoleRelay = "relay"
+relaycore/core/relaylist/relaylist.go: const RoleChain = "chain"
+relaycore/core/relaylist/relaylist.go: type ErrPin struct { Relay string }
+relaycore/core/relaylist/relaylist.go: func (e ErrPin) Error() string
+relaycore/core/relaylist/relaylist.go: func Prove(id ed25519.PrivateKey, cs *tls.ConnectionState, role string) (string, error)
+relaycore/core/relaylist/relaylist.go: func CheckProof(pin, host string, cs *tls.ConnectionState, role, proof string) error
+relaycore/core/relaylist/relaylist.go: func PinOf(id ed25519.PublicKey) string
+relaycore/core/relaylist/relaylist.go: type Delegation struct { FleetKey ed25519.PublicKey `json:"fleet_key"` Epoch int64 `json:"epoch"` Expires time.Time `json:"expires"` }
+relaycore/core/relaylist/relaylist.go: type List struct { Seq int64 `json:"seq"` Epoch int64 `json:"epoch"` Expires time.Time `json:"expires"` Relays []Relay `json:"relays"` CodeRelayDigits int `json:"code_relay_digits"` PrevCodeRelayDigits int `json:"prev_code_relay_digits,omitempty"` PlusKeys []pluspass.Key `json:"plus_keys,omitempty"` MinAppWire int `json:"min_app_wire,omitempty"` Off []string `json:"off,omitempty"` }
+relaycore/core/relaylist/relaylist.go: const FeatureLocalNetwork = "local-network"
+relaycore/core/relaylist/relaylist.go: const FeatureCopyBehind = "copy-behind"
+relaycore/core/relaylist/relaylist.go: func Features() []string
+relaycore/core/relaylist/relaylist.go: func (l List) IsOff(feature string) bool
+relaycore/core/relaylist/relaylist.go: var ErrSignature
+relaycore/core/relaylist/relaylist.go: func Parse(b []byte) (List, error)
+relaycore/core/relaylist/relaylist.go: func ParseDelegation(b []byte) (Delegation, error)
+relaycore/core/relaylist/relaylist.go: func (l List) Validate() error
+relaycore/core/relaylist/relaylist.go: func SignDelegation(root ed25519.PrivateKey, d Delegation) ([]byte, error)
+relaycore/core/relaylist/relaylist.go: func SignList(fleet ed25519.PrivateKey, delegation, list []byte) ([]byte, error)
+relaycore/core/relaylist/relaylist.go: func Verify(f []byte, roots []ed25519.PublicKey) (List, Delegation, error)
+relaycore/core/relaylist/relaylist.go: var ErrExpired
+relaycore/core/relaylist/relaylist.go: var ErrRollback
+relaycore/core/relaylist/relaylist.go: func (l List) Newer(held List) bool
+relaycore/core/relaylist/relaylist.go: func Accept(f []byte, roots []ed25519.PublicKey, held *List, now time.Time) (List, error)
+relaycore/core/relaylist/relaylist.go: func (l List) Expired(now time.Time) bool
+relaycore/core/relaylist/relaylist.go: func (l List) Lookup(id int) (Relay, bool)
+relaycore/core/relaylist/relaylist.go: func (l List) Number(relay, channel int) (string, error)
+relaycore/core/relaylist/relaylist.go: func Split(number string, digits int) (relay, channel int, ok bool)
+relaycore/core/relaylist/relaylist.go: func Nines(digits int) int
+relaycore/core/relaylist/relaylist.go: type Hop struct { Relay Relay Channel int Digits int }
+relaycore/core/relaylist/relaylist.go: func (l List) Resolve(number string) []Hop
+relaycore/core/relaylist/relaylist.go: func (l List) Pick(region string, rnd func(n int) int) (Relay, bool)
+relaycore/core/relaylist/relaylist.go: var ProbeTimeout
+relaycore/core/relaylist/relaylist.go: type Dial func(ctx context.Context, addr string) error
+relaycore/core/relaylist/relaylist.go: func Nearest(ctx context.Context, l List, dial Dial) string
+relaycore/core/relaylist/relaylist.go: var Builtin
+relaycore/core/relaylist/relaylist.go: const FerryR1Pin = "z6q80ZD9lVrxb0mtu91gmnUxSMCV9dp/Us3lb1mLJyo="
+relaycore/core/relaystatus/machine.go: func MachineReason(err error) (relayv1.ErrorReason, bool)
+relaycore/core/relaystatus/relaystatus.go: const Domain = "relay.nfltr.xyz"
+relaycore/core/relaystatus/relaystatus.go: func New(code codes.Code, reason relayv1.ErrorReason, msg string) *status.Status
+relaycore/core/relaystatus/relaystatus.go: func WriteHTTP(w http.ResponseWriter, httpStatus int, code codes.Code, reason relayv1.ErrorReason, msg string)
+relaycore/core/session/across.go: const AcrossRefusedMsg = "refused: no grant in force of that organisation names this machine's organisation and that machine"
+relaycore/core/session/across.go: func (c *Core) RecheckAcross(org string) int
+relaycore/core/session/agent_address.go: type AgentAddress struct { Ref identity.AgentRef Machine string Group string Service string Own bool }
+relaycore/core/session/agent_address.go: func ParseAgentAddress(s string) (AgentAddress, bool)
+relaycore/core/session/agent_address.go: type NameResolver interface { ResolveMachine(p identity.Principal, name string) (identity.MachineID, error) }
+relaycore/core/session/agent_address.go: func (d *Dispatcher) ResolveAgent(p identity.Principal, address string) (string, *Refusal)
+relaycore/core/session/agent_drain.go: func (d *Dispatcher) DrainedAway(agentID string) bool
+relaycore/core/session/agent_http_link.go: func (d *TCPDispatcher) HTTPRoute(agentID string) uint64
+relaycore/core/session/agent_http_link.go: func (d *TCPDispatcher) DialHTTP(ctx context.Context, agentID string) (net.Conn, error)
+relaycore/core/session/agent_link.go: func (d *TCPDispatcher) AgentLinkQUIC(pc net.PacketConn, tc *tls.Config) (serve func(context.Context) error, err error)
+relaycore/core/session/agent_link.go: func (d *TCPDispatcher) LinkUp(agentID string) bool
+relaycore/core/session/agent_link.go: func CloseWrite(c net.Conn)
+relaycore/core/session/agent_link_share.go: type ShareLink struct { }
+relaycore/core/session/agent_link_share.go: func (s *ShareLink) Peer(q *quic.Conn) (string, error)
+relaycore/core/session/agent_link_share.go: func (s *ShareLink) Offer(node *quiclink.Node, port int)
+relaycore/core/session/agent_move.go: func (d *Dispatcher) Leaving() bool
+relaycore/core/session/agent_move.go: func (d *Dispatcher) RouteHere(agentID string) (release func(), ok bool)
+relaycore/core/session/agent_move.go: type ReplicaMover struct { D *Dispatcher }
+relaycore/core/session/agent_move.go: func (m *ReplicaMover) Move(agentID string) bool
+relaycore/core/session/agent_move.go: func (m *ReplicaMover) Rebalance(total, replicas int) int
+relaycore/core/session/agent_move.go: func (m *ReplicaMover) ReannounceAll()
+relaycore/core/session/agent_origin.go: const BrowseLabelPrefix = "b-"
+relaycore/core/session/agent_origin.go: const BrowseGrantParam = "nfltr_browse"
+relaycore/core/session/agent_origin.go: const BrowseGrantHandoffTTL = time.Minute
+relaycore/core/session/agent_origin.go: const AgentContentSecurityPolicy = "frame-ancestors 'self'"
+relaycore/core/session/agent_origin.go: func IsBrowseLabel(label string) bool
+relaycore/core/session/agent_reach.go: type Action = identity.Action
+relaycore/core/session/agent_reach.go: const Dial = identity.Dial
+relaycore/core/session/agent_reach.go: const List = identity.List
+relaycore/core/session/agent_reach.go: type Policy interface { Allowed(p identity.Principal, agent identity.AgentRef, a Action) (bool, error) }
+relaycore/core/session/agent_reach.go: type CrossPolicy interface { ResolveAcross(p identity.Principal, org, name string) (identity.MachineID, error) AllowedAcross(p identity.Principal, agent identity.AgentRef, owner, org string) (bool, error) AcrossUntil(p identity.Principal, agent identity.AgentRef, org string) time.Time }
+relaycore/core/session/agent_reach.go: func (d *Dispatcher) Reach(p identity.Principal, agentID string, a Action) (bool, error)
+relaycore/core/session/agent_reach.go: func (d *Dispatcher) ReachAcross(p identity.Principal, agentID, org string) (bool, error)
+relaycore/core/session/agent_reach.go: func (d *Dispatcher) DialReaches(p identity.Principal) func(agentID string) (bool, error)
+relaycore/core/session/agent_reach.go: func (d *Dispatcher) A2AReaches(source, target string) (bool, error)
+relaycore/core/session/agent_reach.go: type AccountIsOneGroup struct { }
+relaycore/core/session/agent_reach.go: func (AccountIsOneGroup) Allowed(identity.Principal, identity.AgentRef, Action) (bool, error)
+relaycore/core/session/agent_rebalance.go: func (d *Dispatcher) AgentsHere() int
+relaycore/core/session/agent_services.go: func (d *Dispatcher) AgentServices(agentID string) ([]agentservices.Decl, bool)
+relaycore/core/session/agent_table.go: type AgentTable struct { util.SyncMap[string, *HTTPStream] }
+relaycore/core/session/agent_table.go: func (t *AgentTable) Store(agentID string, s *HTTPStream)
+relaycore/core/session/agent_table.go: func (t *AgentTable) Delete(agentID string)
+relaycore/core/session/agent_table.go: func (t *AgentTable) CompareAndDelete(agentID string, s *HTTPStream) bool
+relaycore/core/session/connect_e2ee.go: func CheckServicesE2EE(decls []agentservices.Decl, policy string) error
+relaycore/core/session/connect_e2ee.go: func ServiceE2EE(d agentservices.Decl, policy string, def bool) bool
+relaycore/core/session/connect_e2ee.go: func ResolveServicesE2EE(decls []agentservices.Decl, policy string, def bool) []agentservices.Decl
+relaycore/core/session/connect_target.go: type TargetRules struct { TargetHost string E2EEPolicy string E2EEDefault bool Managed func(ctx context.Context, agentID, port string) string }
+relaycore/core/session/connect_target.go: func (d *Dispatcher) ResolveTarget(ctx context.Context, caller identity.Principal, reaches func(string) (bool, error), t Target, rules TargetRules) (string, string, error)
+relaycore/core/session/connect_target.go: func (d *Dispatcher) KeyReach(rules func() TargetRules) Reach
+relaycore/core/session/connect_target.go: func (d *Dispatcher) ConnectTarget(ctx context.Context, reaches func(string) (bool, error), agentID, port string, rules TargetRules) (string, string, *Refusal)
+relaycore/core/session/connect_target.go: func SessionE2EEAnswer(e2ee bool, svc *agentservices.Decl, policy string, def bool) (relayv1.ErrorReason, string)
+relaycore/core/session/core.go: type Core struct { PodID string PublishedDispatcher atomic.Pointer[Dispatcher] Dispatcher *Dispatcher TCPDispatcher *TCPDispatcher Directory directory.Cache DispatcherIPInventory directory.IPInventory StreamerIPInventory directory.IPInventory PeerLinks ReplicaLink DrainBy func() time.Time HoldMissesUntil time.Time MissHold time.Duration Broker broker.MessageBroker PodIDTopicSubscriber broker.Consumer PodIDTopicProducer broker.Producer PresenceBus PresenceBus AgentLinkUDP net.PacketConn AgentLinkTLS *tls.Config ShareLink *ShareLink Reach Reach DialPolicy DialPolicy }
+relaycore/core/session/core.go: func (c *Core) PublishDispatcher()
+relaycore/core/session/core.go: func (c *Core) NF1Anon() *nf1anon.Registry
+relaycore/core/session/core_run.go: func (c *Core) WireTCP(ctx context.Context, logger *slog.Logger, grace time.Duration, clientsDrained <-chan struct{})
+relaycore/core/session/core_run.go: func (c *Core) RoutedAgents() int
+relaycore/core/session/core_run.go: func (c *Core) WaitAgentsMoved(deadline time.Time)
+relaycore/core/session/core_run.go: type GRPCStopper interface { GracefulStop() Stop() }
+relaycore/core/session/core_run.go: func (c *Core) StopGRPC(logger *slog.Logger, s GRPCStopper, grace time.Duration, waitClients func(bound time.Duration) time.Duration)
+relaycore/core/session/core_run.go: func (c *Core) ServeAgents(ctx context.Context, logger *slog.Logger, s GRPCStopper, serve func(net.Listener) error, l net.Listener, fanout func(context.Context) error, grace time.Duration, waitClients func(bound time.Duration) time.Duration) error
+relaycore/core/session/dispatcher.go: type DispatcherConfig struct { ConnectedAgentsThreshold int HeartbeatRecvThreshold time.Duration HeartbeatSendDuration time.Duration HeartbeatEnabled bool RecvBufferSize int SyncMapClearTimeout time.Duration DropAgentOnDownstreamErr bool LoopbackAddr string AdminMessage string AdminMessageSet bool E2EEPolicy string E2EEDefault bool NF1Hosts []string Uncounted func(agentID string) bool Reserved Reserved }
+relaycore/core/session/dispatcher.go: type Dispatcher struct { pb.UnimplementedDispatcherServer Agents *AgentTable Upstreams *util.SyncMap[string, Streamer] NumberOfAgentsConnected atomic.Int64 IPInventory directory.IPInventory StreamerIPInventory directory.IPInventory RelayID string Logger *slog.Logger TxnRegistry *txnregistry.TransactionRegistry[*pb.TunnelFrame] Config DispatcherConfig AgentsGo <-chan struct{} ServicesGo <-chan struct{} OnAgentDisconnect func(agentID string) OnAgentConnect func(agentID, tlsFingerprint string) OnAgentMetadata func(info AgentInfo) OnAgentHeartbeat func(agentID string) DurableRegistration func(agentID string) bool OnEphemeralAgentGone func(agentID string) TCPDispatcher *TCPDispatcher PodDialer PodDialer Replicas ClusterRelayPeers bool SingleTenant bool AgentOwners *util.SyncMap[string, string] Policy Policy Cross CrossPolicy MachineOwner func(identity.MachineID) (string, error) PrimaryProvider string InventoryRefreshByAgentID sync.Map RecordWriteFailed atomic.Bool UpstreamRegMu sync.Mutex UpstreamRegCond *sync.Cond Presence presenceFeed }
+relaycore/core/session/dispatcher.go: func NewDispatcherConfig() DispatcherConfig
+relaycore/core/session/dispatcher.go: func NewDispatcher(globalContext context.Context, logger *slog.Logger, msgBroker broker.MessageBroker, podIDTopicProducer broker.Producer, dispatcherIPInventory, streamerIPInventory directory.IPInventory, gracefulShutdownTimeout time.Duration, cfg ...DispatcherConfig) *Dispatcher
+relaycore/core/session/dispatcher.go: func (d *Dispatcher) RegisterAgent(agentID, owner, tlsFingerprint string)
+relaycore/core/session/dispatcher.go: func (d *Dispatcher) DeregisterAgent(agentID string, s *HTTPStream, streamCtxErr error)
+relaycore/core/session/dispatcher.go: func (d *Dispatcher) UpdateAgentLabels(agentID string, session uint64, labels map[string]string, patch bool) (map[string]string, bool)
+relaycore/core/session/dispatcher.go: func (d *Dispatcher) DeregisterUpstreamAgent(agentID string, agentStream *GRPCStream, streamCtxErr error) bool
+relaycore/core/session/dispatcher.go: func (d *Dispatcher) NotifyAgentHeartbeat(agentID string)
+relaycore/core/session/dispatcher.go: func (d *Dispatcher) GetAllConnectedAgents() []string
+relaycore/core/session/dispatcher.go: type AgentInfo struct { AgentID string `json:"agent_id"` TunnelType string `json:"tunnel_type"` Capabilities []string `json:"capabilities,omitempty"` Routes []string `json:"routes,omitempty"` Labels map[string]string `json:"labels,omitempty"` ConnectedAt time.Time `json:"connected_at"` BytesSent int64 `json:"bytes_sent"` BytesRecv int64 `json:"bytes_recv"` RequestCount int64 `json:"request_count"` Client agentwire.Client `json:"client,omitzero"` }
+relaycore/core/session/dispatcher.go: func (d *Dispatcher) GetAllAgentInfo() []AgentInfo
+relaycore/core/session/dispatcher.go: func (d *Dispatcher) GetAllUpstreamAgentInfo() []AgentInfo
+relaycore/core/session/dispatcher.go: func (d *Dispatcher) GetTCPAgentAgentIDs() []string
+relaycore/core/session/dispatcher.go: func (d *Dispatcher) AgentCount() int64
+relaycore/core/session/dispatcher_agent_routing.go: func (d *Dispatcher) OwnerForAgent(agentID string) (string, error)
+relaycore/core/session/dispatcher_grpc.go: func (d *Dispatcher) RelayTunnel(incomingStream relayTunnelStream) (retErr error)
+relaycore/core/session/dispatcher_grpc.go: func (d *Dispatcher) AgentTunnel(stream pb.Dispatcher_AgentTunnelServer) error
+relaycore/core/session/dispatcher_http_inflight.go: func IsAgentGone(r *pb.HTTPResponse) bool
+relaycore/core/session/dispatcher_session_watch.go: func (d *Dispatcher) WatchAgentSession(ctx context.Context, agentID string, tracker HeartbeatTracker, inv directory.IPInventory, received <-chan error) error
+relaycore/core/session/dispatcher_stale_agents.go: func (d *Dispatcher) RunStaleAgentReaper(ctx context.Context)
+relaycore/core/session/dispatcher_subscribe.go: func (d *Dispatcher) ConnectHTTP(stream pb.Dispatcher_ConnectHTTPServer) error
+relaycore/core/session/dispatcher_tcp.go: var TCPRelayBufPool
+relaycore/core/session/dispatcher_tcp.go: type TCPEndpoint struct { ListenAddr string AgentID string TargetAddr string E2EE bool Share string Answer bool ClientAddr string Caller identity.Principal Org string NF1 [agentservices.RIDSize]byte NF1Control, NF1Reattach bool Instance dataplane.Instance Replica string }
+relaycore/core/session/dispatcher_tcp.go: type TCPDispatcher struct { Mu sync.RWMutex Streams map[string]*tcpAgentStream All map[string][]*tcpAgentStream AuxIdle time.Duration Link *agentLink Visitors *connlimit.Accounts VisitorRefused func(owner, agentID, reason string) DrainBy func() time.Time ConnectQUIC http.Handler ShareLink *ShareLink Links TCPLinkOpener }
+relaycore/core/session/dispatcher_tcp.go: func NewTCPDispatcher(logger *slog.Logger, podDialer PodDialer, inv directory.IPInventory) *TCPDispatcher
+relaycore/core/session/dispatcher_tcp.go: func (d *TCPDispatcher) ConfigureHeartbeats(interval time.Duration, onHeartbeat func(agentID string))
+relaycore/core/session/dispatcher_tcp.go: func (d *TCPDispatcher) ConfigureRenew(interval time.Duration, renew func(agentID string, s directory.Session) error, now func() <-chan struct{})
+relaycore/core/session/dispatcher_tcp.go: func (d *TCPDispatcher) ConfigureDrain(leaving <-chan struct{}, window time.Duration)
+relaycore/core/session/dispatcher_tcp.go: func (d *TCPDispatcher) ConnectedAgentIDs() []string
+relaycore/core/session/dispatcher_tcp.go: func (d *TCPDispatcher) ServeEndpoint(ctx context.Context, ep TCPEndpoint) error
+relaycore/core/session/dispatcher_tcp.go: func (d *TCPDispatcher) HandleConn(ctx context.Context, conn net.Conn, ep TCPEndpoint)
+relaycore/core/session/dispatcher_tcp.go: func (d *TCPDispatcher) RouteConnection(ctx context.Context, conn net.Conn, agentID, service, share string)
+relaycore/core/session/dispatcher_tcp.go: func (d *Dispatcher) ConnectTCP(stream pb.Dispatcher_ConnectTCPServer) error
+relaycore/core/session/dispatcher_tcp.go: func (d *TCPDispatcher) OnwardWithRetry(ctx context.Context, ep TCPEndpoint, maxRetries int, baseInterval time.Duration) (peerlink.Session, func(), error)
+relaycore/core/session/dispatcher_tcp.go: func (d *TCPDispatcher) DialAgent(ctx context.Context, agentID, targetAddr string) (net.Conn, error)
+relaycore/core/session/dispatcher_tcp_dataplane.go: const TCPDataWindow = 4 << 20
+relaycore/core/session/dispatcher_tcp_dataplane.go: const DataPlaneSniffTimeout = 20 * time.Second
+relaycore/core/session/dispatcher_tcp_dataplane.go: func (d *TCPDispatcher) DataPlaneListener(inner net.Listener) net.Listener
+relaycore/core/session/dispatcher_tcp_streams.go: const TCPBindHeader = "x-nfltr-tcp-bind"
+relaycore/core/session/dispatcher_tcp_streams.go: func NewTCPAgentStream() *tcpAgentStream
+relaycore/core/session/dispatcher_tcp_streams.go: func (d *TCPDispatcher) RegisterStream(agentID string, stream pb.Dispatcher_ConnectTCPServer, s directory.Session, onControl func(*pb.TCPData)) error
+relaycore/core/session/dispatcher_tcp_streams.go: func (d *TCPDispatcher) RegisterAuxStream(agentID, token string, stream pb.Dispatcher_ConnectTCPServer) error
+relaycore/core/session/dispatcher_worker_liveness.go: func (d *Dispatcher) AgentLastSeen(agentID string) (time.Time, bool)
+relaycore/core/session/dispatcher_worker_liveness.go: func (d *Dispatcher) WorkerPresent(workerID string) (present, known bool)
+relaycore/core/session/drain.go: func (d *Dispatcher) ConfigureTCPRenew(t *TCPDispatcher)
+relaycore/core/session/drain.go: func (d *TCPDispatcher) UnmovedStreams() int
+relaycore/core/session/identity.go: func PrincipalOwner(ctx context.Context) string
+relaycore/core/session/incoming_metadata.go: func FirstMD(md metadata.MD, key string) string
+relaycore/core/session/instances.go: const ReattachService = "nfltr-direct"
+relaycore/core/session/instances.go: const InstanceGone = "the relay has no connection of the process that holds this session"
+relaycore/core/session/internal_agent_loopback.go: type InternalAgentLoopback struct { }
+relaycore/core/session/internal_agent_loopback.go: func NewInternalAgentLoopback(parent context.Context, agentID string) *InternalAgentLoopback
+relaycore/core/session/internal_agent_loopback.go: func (l *InternalAgentLoopback) AgentID() string
+relaycore/core/session/internal_agent_loopback.go: func (l *InternalAgentLoopback) Close()
+relaycore/core/session/internal_agent_loopback.go: func (l *InternalAgentLoopback) DispatcherSide() Streamer
+relaycore/core/session/internal_agent_loopback.go: func (l *InternalAgentLoopback) AgentSide() AgentTunnelSide
+relaycore/core/session/internal_agent_loopback.go: type AgentTunnelSide interface { Send(*pb.TunnelFrame) error Recv() (*pb.TunnelFrame, error) }
+relaycore/core/session/internal_agent_register.go: func (d *Dispatcher) RegisterInternalAgent(parent context.Context, agentID string, streamer Streamer) (cleanup func())
+relaycore/core/session/internal_agent_register.go: func (d *Dispatcher) IsInternalAgent(agentID string) bool
+relaycore/core/session/name_resolve.go: func (d *Dispatcher) ResolveName(ctx context.Context, caller identity.Principal, reaches func(string) (bool, error), t Target) (agentID, target string, refusal *Refusal)
+relaycore/core/session/nf1.go: const NF1NotServed = "no nf1 service at this address"
+relaycore/core/session/open.go: var ErrRefused
+relaycore/core/session/open.go: var ErrOffline
+relaycore/core/session/open.go: var ErrUnknownService
+relaycore/core/session/open.go: var ErrDraining
+relaycore/core/session/open.go: var ErrDirectoryUnavailable
+relaycore/core/session/open.go: var ErrReplicaUnreachable
+relaycore/core/session/open.go: type Target struct { Agent string Service string E2EE bool Answer bool Hold bool Exclude []string Name string Org string NF1 [agentservices.RIDSize]byte NF1Control, NF1Reattach bool Instance dataplane.Instance Admit func(agentID string) (release func(), err error) }
+relaycore/core/session/open.go: type Reach func(ctx context.Context, caller identity.Principal, t Target) (agentID, targetAddr string, err error)
+relaycore/core/session/open.go: type Refusal struct { Reason relayv1.ErrorReason Msg string AgentID string }
+relaycore/core/session/open.go: func (r *Refusal) Error() string
+relaycore/core/session/open.go: func (r *Refusal) Is(target error) bool
+relaycore/core/session/open.go: type DialError struct { AgentID, TargetAddr string Err error }
+relaycore/core/session/open.go: func (e *DialError) Error() string
+relaycore/core/session/open.go: func (e *DialError) Unwrap() error
+relaycore/core/session/open.go: func (e *DialError) Is(target error) bool
+relaycore/core/session/open.go: type Opened struct { peerlink.Session AgentID string Release func() Payer string }
+relaycore/core/session/open.go: func (c *Core) Open(ctx context.Context, caller identity.Principal, t Target) (Opened, error)
+relaycore/core/session/open.go: type DialPolicy func() (retries int, interval time.Duration)
+relaycore/core/session/peer_link_tcp.go: type PodDialer interface { DialRelay(ctx context.Context, agentID string, logger *slog.Logger) (*PodRelayStream, error) }
+relaycore/core/session/peer_link_tcp.go: type PodRelayStream struct { }
+relaycore/core/session/peer_link_tcp.go: func NewPodRelayStream(stream Streamer, targetPodIP string, cleanup func()) *PodRelayStream
+relaycore/core/session/peer_link_tcp.go: func (d *TCPDispatcher) ServeLinkTCP(s PeerSession, ep TCPEndpoint)
+relaycore/core/session/presence.go: type PresenceBus interface { Publish(ctx context.Context, payload []byte) error Subscribe(ctx context.Context) <-chan []byte }
+relaycore/core/session/presence.go: func PresenceServices(decls []agentservices.Decl, labels map[string]string) []*presencev1.Service
+relaycore/core/session/proxy.go: func IsUploadAck(r *pb.HTTPResponse) bool
+relaycore/core/session/relay_status.go: const RelayErrorDomain = relaystatus.Domain
+relaycore/core/session/relay_status.go: func RelayStatus(code codes.Code, reason relayv1.ErrorReason, msg string) *status.Status
+relaycore/core/session/replicas.go: type Replicas struct { Owner Owner Mover Mover }
+relaycore/core/session/replicas.go: type Owner interface { OwnerOf(ctx context.Context, agentID string) (replica string, local bool, err error) }
+relaycore/core/session/replicas.go: type TCPLinkOpener interface { OpenAgent(ctx context.Context, ep TCPEndpoint) (PeerSession, error) }
+relaycore/core/session/replicas.go: type Mover interface { Move(agentID string) bool Rebalance(total, replicas int) int ReannounceAll() }
+relaycore/core/session/replicas.go: type PeerSession = peerlink.Session
+relaycore/core/session/replicas.go: var ErrPeerLinkOff
+relaycore/core/session/replicas.go: type PeerLinkCaller struct { }
+relaycore/core/session/replicas.go: type ReplicaLink interface { Advertise(ctx context.Context, c directory.Cache, host string, ttl time.Duration) HTTPDial(linkPort string, dial func(context.Context, string, string) (net.Conn, error)) func(context.Context, string, string) (net.Conn, error) }
+relaycore/core/session/replicas.go: func LinkOffHTTPDial(linkPort string, dial func(context.Context, string, string) (net.Conn, error)) func(context.Context, string, string) (net.Conn, error)
+relaycore/core/session/replicas.go: func PassCloseWrite(c net.Conn) error
+relaycore/core/session/replicas.go: var ErrPeerUnreachable
+relaycore/core/session/reserved_names.go: type Reserved struct { }
+relaycore/core/session/reserved_names.go: func NewReserved(siteLabels ...string) Reserved
+relaycore/core/session/reserved_names.go: func (r Reserved) Set(siteLabels ...string)
+relaycore/core/session/reserved_names.go: func (r Reserved) Label(label string) bool
+relaycore/core/session/reserved_names.go: func (r Reserved) AgentName(name string) bool
+relaycore/core/session/reserved_names.go: func (r Reserved) RefuseAgentName(agentID string) error
+relaycore/core/session/route_arriving.go: func (d *Dispatcher) AddHTTPSession(agentID string, s *HTTPStream)
+relaycore/core/session/route_arriving.go: func (d *Dispatcher) RouteArriving(ctx context.Context, agentID string) (release func(), ok bool)
+relaycore/core/session/server_peer_link.go: type SessionListener struct { }
+relaycore/core/session/server_peer_link.go: func NewSessionListener(addr net.Addr) *SessionListener
+relaycore/core/session/server_peer_link.go: func (l *SessionListener) Push(c net.Conn)
+relaycore/core/session/server_peer_link.go: func (l *SessionListener) Accept() (net.Conn, error)
+relaycore/core/session/server_peer_link.go: func (l *SessionListener) Close() error
+relaycore/core/session/server_peer_link.go: func (l *SessionListener) Addr() net.Addr
+relaycore/core/session/server_peer_link.go: func (l *SessionListener) Done() <-chan struct{}
+relaycore/core/session/service_conn.go: const ServiceProvider = "relay-service-route"
+relaycore/core/session/service_conn.go: func (c *Core) ServiceConn(ctx context.Context, agentID, service string) (net.Conn, error)
+relaycore/core/session/service_resolve.go: func (d *Dispatcher) ResolveService(ctx context.Context, caller identity.Principal, reaches func(string) (bool, error), a AgentAddress, exclude []string) (string, *Refusal)
+relaycore/core/session/service_resolve.go: func (d *Dispatcher) AgentLabels(ctx context.Context, agentID string) map[string]string
+relaycore/core/session/session_chain.go: const ChainConnect = "connect"
+relaycore/core/session/session_chain.go: func Forward(logger *slog.Logger, path string, in peerlink.Session, route chainRoute)
+relaycore/core/session/session_chain.go: func MeterChain(ctx context.Context, m *metrics.Meter)
+relaycore/core/session/session_chain.go: func AnswersNatively(s peerlink.Session) bool
+relaycore/core/session/session_chain.go: type SessionConn struct { peerlink.Session }
+relaycore/core/session/session_chain.go: func (c *SessionConn) Write(p []byte) (int, error)
+relaycore/core/session/session_chain.go: func (c *SessionConn) CloseWrite() error
+relaycore/core/session/session_chain.go: func (c *SessionConn) WriteTo(w io.Writer) (int64, error)
+relaycore/core/session/session_chain.go: func (c *SessionConn) OnGrant(f func(n int)) bool
+relaycore/core/session/session_chain.go: func ErrFor(err error, reason relayv1.ErrorReason, format string, args ...any) error
+relaycore/core/session/sni.go: const SNIPeekTimeout = 5 * time.Second
+relaycore/core/session/sni.go: type PrefixConn struct { net.Conn Prefix []byte }
+relaycore/core/session/sni.go: func (c *PrefixConn) CloseWrite() error
+relaycore/core/session/sni.go: func (c *PrefixConn) NetConn() net.Conn
+relaycore/core/session/sni.go: func (c *PrefixConn) Reset() error
+relaycore/core/session/sni.go: func (c *PrefixConn) Read(b []byte) (int, error)
+relaycore/core/session/sni.go: func ExtractSNI(conn net.Conn) (sni string, peeked []byte, err error)
+relaycore/core/session/types.go: const ProtocolHTTP = "http"
+relaycore/core/session/types.go: const AgentIDKey = "Agent_id"
+relaycore/core/session/types.go: const TransactionIDHeader = "X-Nfltr-Hop-Id"
+relaycore/core/session/types.go: const RequestAtProxyHeader = "X-Nfltr-Hop-Start"
+relaycore/core/session/types.go: const MetadataHeader = "X-Nfltr-Hop-Meta"
+relaycore/core/session/types.go: const BrowsePathPrefix = "/browse/"
+relaycore/core/session/types.go: const BrowsePrefixHeader = "X-Browse-Prefix"
+relaycore/core/session/types.go: const SharePathPrefix = "/share/"
+relaycore/core/session/types.go: type StreamIO[S, R proto.Message] interface { Send(S) error Recv() (R, error) }
+relaycore/core/session/types.go: type Streamer interface { StreamIO[*pb.TunnelFrame, *pb.TunnelFrame] Context() context.Context }
+relaycore/core/session/types.go: type HeartbeatTracker interface { AgentID() string Heartbeats() chan proto.Message HeartbeatsRecvThresholdTicker() *time.Ticker }
+relaycore/core/session/types.go: type HTTPStreamer = StreamIO[*pb.HTTPProxyRequest, *pb.HTTPProxyResponse]
+relaycore/core/session/types.go: type Stream[S, R proto.Message] struct { ID string Services []agentservices.Decl IO StreamIO[S, R] }
+relaycore/core/session/types.go: type GRPCStream = Stream[*pb.TunnelFrame, *pb.TunnelFrame]
+relaycore/core/session/types.go: type HTTPStream = Stream[*pb.HTTPProxyRequest, *pb.HTTPProxyResponse]
+relaycore/core/session/types.go: func NewGRPCStream(agentID string, stream Streamer, ctx context.Context, heartbeats chan proto.Message, heartbeatsRecvThresholdTicker *time.Ticker) *GRPCStream
+relaycore/core/session/types.go: func NewHTTPStream(agentID string, stream HTTPStreamer, ctx context.Context, heartbeats chan proto.Message, heartbeatsRecvThresholdTicker *time.Ticker) *HTTPStream
+relaycore/core/session/usage.go: func (d *Dispatcher) OpenMeter(p metrics.Path, agentID string) *metrics.Meter
+relaycore/core/session/usage.go: func (d *Dispatcher) OpenShareMeter(p metrics.Path, agentID, share string) *metrics.Meter
+relaycore/core/session/usage.go: func (t *TCPDispatcher) OpenMeter(p metrics.Path, agentID string) *metrics.Meter
+relaycore/core/session/usage.go: func (t *TCPDispatcher) OpenShareMeter(p metrics.Path, agentID, share string) *metrics.Meter
+relaycore/core/session/usage.go: func (d *Dispatcher) OpenPayerMeter(p metrics.Path, agentID, payer string) *metrics.Meter
+relaycore/core/session/visitors.go: func (d *TCPDispatcher) AdmitVisitor(agentID string, ip net.IP) (release func(), reason string)
+relaycore/core/session/visitors.go: func (d *TCPDispatcher) AdmitControl(agentID string, ip net.IP) (release func(), reason string)
+relaycore/core/stunserve/stunserve.go: func Serve(pc net.PacketConn) error
+relaycore/core/stunserve/stunserve.go: type NonQUIC interface { ReadNonQUICPacket(ctx context.Context, b []byte) (int, net.Addr, error) WriteTo(b []byte, addr net.Addr) (int, error) }
+relaycore/core/stunserve/stunserve.go: func ServeNonQUIC(ctx context.Context, t NonQUIC)
+relaycore/core/stunserve/stunserve.go: func Answer(req []byte, addr net.Addr) []byte
+relaycore/frontend/connect/connect.go: const Path = "/connect/"
+relaycore/frontend/connect/connect.go: type Config struct { Enabled bool MinClientGeneration int E2EEPolicy string NF1 bool }
+relaycore/frontend/connect/connect.go: type Frontend struct { Core *session.Core Logger *slog.Logger Config func() Config Caller func(r *http.Request) (identity.Principal, error) Hold func(ctx context.Context, caller identity.Principal) (held context.Context, release func(), ok bool) Audit func(r *http.Request, agentID string, open *pb.TCPData, result, why string) Clients Clients }
+relaycore/frontend/connect/connect.go: func (f *Frontend) ServeHTTP(w http.ResponseWriter, r *http.Request)
+relaycore/frontend/connect/connect.go: func Status(reason relayv1.ErrorReason) int
+relaycore/frontend/connect/connect.go: func AuditDetail(open *pb.TCPData, why string) string
+relaycore/frontend/connect/connect.go: var ErrNoCredential
+relaycore/frontend/connect/connect.go: func RequestPrincipal(a *identity.Authenticator, r *http.Request, c identity.Credential) (p identity.Principal, header string, err error)
+relaycore/frontend/connect/drain.go: type Clients struct { }
+relaycore/frontend/connect/drain.go: func (c *Clients) Drained() <-chan struct{}
+relaycore/frontend/connect/drain.go: func (c *Clients) WaitDrained(bound time.Duration) time.Duration
+relaycore/frontend/connect/drain.go: func (c *Clients) Drain(deadline time.Time)
+relaycore/frontend/connect/nf1ws.go: const NF1WebSocketPath = "/nf1/v1"
+relaycore/frontend/connect/nf1ws.go: const NF1Subprotocol = "nf1.v1"
+relaycore/frontend/connect/stream.go: var HTTP2
+relaycore/frontend/http/frontend.go: type Frontend struct { }
+relaycore/frontend/http/frontend.go: func (Frontend) Name() string
+relaycore/frontend/http/frontend.go: func (Frontend) Settings() []frontend.Setting
+relaycore/frontend/http/frontend.go: func (Frontend) Attach(ctx context.Context, h frontend.Host) error
+relaycore/frontend/http/hop_headers.go: func WithoutHopByHop(next http.Handler) http.Handler
+relaycore/frontend/http/shares.go: type Shares struct { Grants frontend.GrantVerifier Verified *sharesecret.VerifiedCache Misses *ratelimit.Limiter Log *slog.Logger Direct func(r *http.Request, label string) (agentID string, ok bool) Path func(w http.ResponseWriter, r *http.Request, agentID string, policy frontend.SharePolicy, path string) (proxyPath, publicPrefix string, handled bool) Context func(ctx context.Context, agentID string) context.Context Realm string RobotsTag string Refuse func(agentID string) error SignIn func(w http.ResponseWriter, r *http.Request, code string, g frontend.Grant) bool }
+relaycore/frontend/http/shares.go: func (s *Shares) Serve(w http.ResponseWriter, r *http.Request, next http.Handler, code string)
+relaycore/frontend/http/shares.go: func NewShareVerified() *sharesecret.VerifiedCache
+relaycore/frontend/sni/frontend.go: type Frontend struct { }
+relaycore/frontend/sni/frontend.go: func (Frontend) Name() string
+relaycore/frontend/sni/frontend.go: func (Frontend) Settings() []frontend.Setting
+relaycore/frontend/sni/frontend.go: func (Frontend) Attach(ctx context.Context, h frontend.Host) error
+relaycore/frontend/sni/mux.go: func NewMux( ctx context.Context, inner net.Listener, e2eeSuffix string, grants frontend.GrantVerifier, d *session.TCPDispatcher, logger *slog.Logger, ) net.Listener
+relaycore/frontend/sni/mux.go: func E2EEName(sni, e2eeSuffix string, grants frontend.GrantVerifier) bool
+relaycore/frontend/sni/router.go: type Router struct { }
+relaycore/frontend/sni/router.go: func NewRouter(baseDomain string, grants frontend.GrantVerifier, d *session.TCPDispatcher, logger *slog.Logger) *Router
+relaycore/frontend/sni/router.go: func (s *Router) Serve(ctx context.Context, ln net.Listener) error
+relaycore/platform/buildinfo/buildinfo.go: var Version
+relaycore/platform/buildinfo/buildinfo.go: var GitSHA
+relaycore/platform/buildinfo/buildinfo.go: var BuildDate
+relaycore/platform/buildinfo/buildinfo.go: type Info struct { Version string `json:"version"` GoVersion string `json:"go"` VCSRevision string `json:"vcs"` VCSTime string `json:"vcs_time,omitempty"` VCSModified string `json:"vcs_modified,omitempty"` GitSHA string `json:"git_sha,omitempty"` BuildDate string `json:"build_date,omitempty"` }
+relaycore/platform/buildinfo/buildinfo.go: func Current() Info
+relaycore/platform/clientgen/clientgen.go: const Key = "security.min_client_generation"
+relaycore/platform/clientgen/clientgen.go: func Min() int
+relaycore/platform/clientgen/clientgen.go: func Admit(min, gen int, transport, client string) bool
+relaycore/platform/config/config.go: const ProxyServerPort = "proxy-port"
+relaycore/platform/config/config.go: const SNIRouterPort = "e2ee.tls_passthrough.port"
+relaycore/platform/config/config.go: const InMemoryCache = "inmemory"
+relaycore/platform/config/config.go: const RedisCache = "redis"
+relaycore/platform/config/config.go: const NoCache = "nocache"
+relaycore/platform/config/config.go: const RedisStandalone = "standalone"
+relaycore/platform/config/config.go: const RedisReplication = "replication"
+relaycore/platform/config/config.go: const EnvLocal = "local"
+relaycore/platform/config/config.go: const EnvStandalone = "standalone"
+relaycore/platform/config/config.go: const EnvCI = "CI"
+relaycore/platform/config/config.go: const EnvK8s = "k8s"
+relaycore/platform/config/config.go: const DefaultGRPCMaxMessageSize = 8 << 20
+relaycore/platform/config/config.go: func IsLocalEnv(env string) bool
+relaycore/platform/config/config.go: func IsK8sMultiPodEnv(env string) bool
+relaycore/platform/config/config.go: func GRPCMaxMessageSizeBytes() int
+relaycore/platform/config/config.go: func SetDefaultFlags()
+relaycore/platform/config/config.go: func CheckRenamed(more ...string) error
+relaycore/platform/config/config.go: const E2EERequire = "require"
+relaycore/platform/config/config.go: const E2EEAllow = "allow"
+relaycore/platform/config/config.go: const E2EEForbid = "forbid"
+relaycore/platform/config/config.go: func NF1Hosts() []string
+relaycore/platform/config/config.go: func CheckNF1() error
+relaycore/platform/config/config.go: func ValidE2EEPolicy(p string) bool
+relaycore/platform/config/watcher.go: type RuntimeConfig struct { LogLevel string `yaml:"logLevel"` }
+relaycore/platform/config/watcher.go: type ChangeFunc func(prev, curr RuntimeConfig)
+relaycore/platform/config/watcher.go: type ConfigWatcher struct { }
+relaycore/platform/config/watcher.go: func NewConfigWatcher(path string, logger *slog.Logger) (*ConfigWatcher, error)
+relaycore/platform/config/watcher.go: func (w *ConfigWatcher) OnChange(fn ChangeFunc)
+relaycore/platform/config/watcher.go: func (w *ConfigWatcher) ApplyCurrent()
+relaycore/platform/config/watcher.go: func (w *ConfigWatcher) Current() RuntimeConfig
+relaycore/platform/config/watcher.go: func (w *ConfigWatcher) Run(ctx context.Context) error
+relaycore/platform/config/watcher.go: func ApplyLogLevel(level *slog.LevelVar, logger *slog.Logger) ChangeFunc
+relaycore/platform/connectquic/connectquic.go: type Server struct { }
+relaycore/platform/connectquic/connectquic.go: func New(h http.Handler) *Server
+relaycore/platform/connectquic/connectquic.go: func (s *Server) Peer(q *quic.Conn) (string, bool)
+relaycore/platform/connectquic/connectquic.go: func (s *Server) Session(peer string, header []byte, sess peerlink.Session) bool
+relaycore/platform/connectquic/connectquic.go: func (s *Server) Close()
+relaycore/platform/connlimit/account.go: const ReasonAccountConns = "account_conns"
+relaycore/platform/connlimit/account.go: const ReasonAccountRate = "account_rate"
+relaycore/platform/connlimit/account.go: const ReasonAccountSourceConns = "account_source_conns"
+relaycore/platform/connlimit/account.go: const ReasonAccountSourceRate = "account_source_rate"
+relaycore/platform/connlimit/account.go: type Limits struct { Max int Rate float64 Burst int SourceMax int SourceRate float64 SourceBurst int }
+relaycore/platform/connlimit/account.go: type Accounts struct { }
+relaycore/platform/connlimit/account.go: func NewAccounts(def Limits) *Accounts
+relaycore/platform/connlimit/account.go: func (a *Accounts) SetPlan(l *Limits)
+relaycore/platform/connlimit/account.go: func (a *Accounts) Limits() Limits
+relaycore/platform/connlimit/account.go: func SourceKey(a netip.Addr) netip.Addr
+relaycore/platform/connlimit/account.go: func (a *Accounts) Admit(account string, ip net.IP) (release func(), reason string)
+relaycore/platform/connlimit/account.go: func (a *Accounts) AdmitSpare(account string, ip net.IP) (release func(), reason string)
+relaycore/platform/connlimit/connlimit.go: const ReasonPerIPConns = "per_ip_conns"
+relaycore/platform/connlimit/connlimit.go: const ReasonPerIPRate = "per_ip_rate"
+relaycore/platform/connlimit/connlimit.go: const ReasonTotalConns = "total_conns"
+relaycore/platform/connlimit/connlimit.go: type Config struct { Listener string MaxPerIP int Max int Rate float64 Burst int ExemptLoopback bool }
+relaycore/platform/connlimit/connlimit.go: func Wrap(l net.Listener, cfg Config) net.Listener
+relaycore/platform/connlimit/connlimit.go: func SourceText(ip net.IP) string
+relaycore/platform/connlimit/packet.go: const ReasonPerIPPackets = "per_ip_packets"
+relaycore/platform/connlimit/packet.go: type PacketConfig struct { Listener string Rate float64 Burst int HandshakeRate float64 HandshakeBurst int ExemptLoopback bool }
+relaycore/platform/connlimit/packet.go: func WrapPacketConn(pc net.PacketConn, cfg PacketConfig) net.PacketConn
+relaycore/platform/filewatch/filewatch.go: const Settle = 300 * time.Millisecond
+relaycore/platform/filewatch/filewatch.go: func Watch(ctx context.Context, path string, changed func(), failed func(error)) error
+relaycore/platform/handshakes/handshakes.go: type Open struct { }
+relaycore/platform/handshakes/handshakes.go: func (o *Open) ConnContext(ctx context.Context, _ *quic.ClientInfo) (context.Context, error)
+relaycore/platform/handshakes/handshakes.go: func (o *Open) Verify(net.Addr) bool
+relaycore/platform/handshakes/handshakes.go: func Done(q *quic.Conn)
+relaycore/platform/httpbody/httpbody.go: const Incomplete = "incomplete request body: the client sent fewer bytes than its Content-Length"
+relaycore/platform/httpbody/httpbody.go: var ErrTooLarge
+relaycore/platform/httpbody/httpbody.go: type Body struct { io.ReadCloser }
+relaycore/platform/httpbody/httpbody.go: func (b *Body) Unwrap() io.ReadCloser
+relaycore/platform/httpbody/httpbody.go: func (b *Body) Read(p []byte) (int, error)
+relaycore/platform/httpbody/httpbody.go: func (b *Body) Failed() error
+relaycore/platform/httpbody/httpbody.go: func Mark(r *http.Request) *http.Request
+relaycore/platform/httpbody/httpbody.go: func IncompleteError(r *http.Request) bool
+relaycore/platform/httpbody/httpbody.go: func TooLargeMessage(limit int64) string
+relaycore/platform/metrics/metrics.go: func IncrQueuedRequests()
+relaycore/platform/metrics/metrics.go: func IncrDequeuedRequests()
+relaycore/platform/metrics/metrics.go: func RegisterRequestsReceived()
+relaycore/platform/metrics/metrics.go: func RegisterRequestsSentToAgents()
+relaycore/platform/metrics/metrics.go: func RegisterResponsesReceivedFromAgents()
+relaycore/platform/metrics/metrics.go: func RegisterRequestsTotal(method, status, apiType string)
+relaycore/platform/metrics/metrics.go: func RegisterTimeoutRequests()
+relaycore/platform/metrics/metrics.go: func RegisterLatencyIntroduced(method, status string, duration float64)
+relaycore/platform/metrics/metrics.go: func RegisterRequestsFailedDueToAgentNotConnected()
+relaycore/platform/metrics/metrics.go: func RegisterRPCRequestPayloadSize(method string, size float64)
+relaycore/platform/metrics/metrics.go: func RegisterRPCResponsePayloadSize(method, status string, size float64)
+relaycore/platform/metrics/metrics_a2a.go: func RegisterA2ARequest(routeType, status string)
+relaycore/platform/metrics/metrics_a2a.go: func RegisterA2ALatency(routeType string, durationMs float64)
+relaycore/platform/metrics/metrics_a2a.go: func RegisterA2AError(errorType string)
+relaycore/platform/metrics/metrics_a2a.go: func IncrA2AActiveSessions()
+relaycore/platform/metrics/metrics_a2a.go: func DecrA2AActiveSessions()
+relaycore/platform/metrics/metrics_a2a.go: func A2AResponse(first bool, began time.Time)
+relaycore/platform/metrics/metrics_agent_link.go: func RecordAgentLinkConnection(transport, result string)
+relaycore/platform/metrics/metrics_agent_link.go: func RecordAgentLinkSession(transport, kind string)
+relaycore/platform/metrics/metrics_agent_link.go: func RecordAgentLinkTransport(requested, bound string)
+relaycore/platform/metrics/metrics_agent_link.go: func AddAgentLinkOpenSessions(transport string, delta int)
+relaycore/platform/metrics/metrics_agent_link.go: func AddAgentLinkTCPBytes(sent, received int)
+relaycore/platform/metrics/metrics_agent_link.go: func TrackAgentLinkQUIC(stats func() (sent, received uint64)) (done func())
+relaycore/platform/metrics/metrics_agents.go: const ServesHTTP = "http"
+relaycore/platform/metrics/metrics_agents.go: const ServesTCP = "tcp"
+relaycore/platform/metrics/metrics_agents.go: const ServesHTTPTCP = "http_tcp"
+relaycore/platform/metrics/metrics_agents.go: const ServesNone = "none"
+relaycore/platform/metrics/metrics_agents.go: type AgentSource func(each func(serves string)) bool
+relaycore/platform/metrics/metrics_agents.go: func TrackAgents(src AgentSource)
+relaycore/platform/metrics/metrics_broker_registry.go: func RegisterBrokerPublishDuration(durationMs float64)
+relaycore/platform/metrics/metrics_broker_registry.go: func SetTxnRegistrySize(n int)
+relaycore/platform/metrics/metrics_broker_registry.go: func IncrActiveRemoteRelays()
+relaycore/platform/metrics/metrics_broker_registry.go: func DecrActiveRemoteRelays()
+relaycore/platform/metrics/metrics_chain.go: func RecordChainAnswer(path string, refused bool, code string, hops uint8, latency time.Duration)
+relaycore/platform/metrics/metrics_chain.go: func RecordChainEnded(path string, m *Meter, in, out int64)
+relaycore/platform/metrics/metrics_chain.go: func RecordChainFirstByte(path string, d time.Duration)
+relaycore/platform/metrics/metrics_chain.go: func RecordChainAbort(path, code string, hops uint8)
+relaycore/platform/metrics/metrics_client_generation.go: func RecordGenerationRefusal()
+relaycore/platform/metrics/metrics_client_generation.go: func RecordOldGenerationClient(transport string)
+relaycore/platform/metrics/metrics_client_generation.go: func RecordAgentHTTPRequest(path string)
+relaycore/platform/metrics/metrics_client_generation.go: func RecordDataConnection(version int, kind string)
+relaycore/platform/metrics/metrics_client_streams.go: func TrackClientStream(method, name, version string) func()
+relaycore/platform/metrics/metrics_client_streams.go: func RecordProtocolRefusal()
+relaycore/platform/metrics/metrics_edge.go: func ObserveHTTPRequest(route, method, statusClass string, d time.Duration)
+relaycore/platform/metrics/metrics_edge.go: func IncrUploadRefusals(reason string)
+relaycore/platform/metrics/metrics_edge.go: func SetUploadBufferReservedBytes(n int64)
+relaycore/platform/metrics/metrics_edge.go: func SetTLSCertExpiry(name string, unixSeconds int64)
+relaycore/platform/metrics/metrics_edge.go: func SetTLSCertLastFailure(name string, unixSeconds int64)
+relaycore/platform/metrics/metrics_edge.go: func IncrTLSCertRenewals(name, result string)
+relaycore/platform/metrics/metrics_edge.go: func IncrConnRefusals(listener, reason string)
+relaycore/platform/metrics/metrics_edge.go: func AddConnRefusals(listener, reason string, n int)
+relaycore/platform/metrics/metrics_grpc_relay.go: func RegisterGRPCDownstreamRequest(status, route string)
+relaycore/platform/metrics/metrics_grpc_relay.go: func RegisterGRPCDownstreamDuration(route string, durationMs float64)
+relaycore/platform/metrics/metrics_grpc_relay.go: func IncrGRPCDownstreamMessagesSent()
+relaycore/platform/metrics/metrics_grpc_relay.go: func IncrGRPCDownstreamMessagesReceived()
+relaycore/platform/metrics/metrics_integrations.go: func IncrShareCodesIssued()
+relaycore/platform/metrics/metrics_integrations.go: func RegisterShareCodeValidation(valid bool)
+relaycore/platform/metrics/metrics_integrations.go: func RegisterEndpointRegistry503()
+relaycore/platform/metrics/metrics_integrations.go: func IncrEndpointRegistry404()
+relaycore/platform/metrics/metrics_nf1anon.go: const NF1ParkedRegistered = "registered"
+relaycore/platform/metrics/metrics_nf1anon.go: const NF1ParkedRefused = "refused_limit"
+relaycore/platform/metrics/metrics_nf1anon.go: const NF1ParkedIdle = "idle"
+relaycore/platform/metrics/metrics_nf1anon.go: func NF1Parked(event string)
+relaycore/platform/metrics/metrics_nf1anon.go: func NF1ParkedLeft()
+relaycore/platform/metrics/metrics_nf1anon.go: func NF1ParkedRelayed(n int)
+relaycore/platform/metrics/metrics_nf1anon.go: func NF1ParkedCut(reason string)
+relaycore/platform/metrics/metrics_nf1anon.go: const NF1AnonRegistered = "registered"
+relaycore/platform/metrics/metrics_nf1anon.go: const NF1AnonRefusedLimit = "refused_limit"
+relaycore/platform/metrics/metrics_nf1anon.go: const NF1AnonRefusedProof = "refused_proof"
+relaycore/platform/metrics/metrics_nf1anon.go: const NF1AnonExpired = "expired"
+relaycore/platform/metrics/metrics_nf1anon.go: const NF1AnonCutBytes = "bytes"
+relaycore/platform/metrics/metrics_nf1anon.go: const NF1AnonCutTime = "time"
+relaycore/platform/metrics/metrics_nf1anon.go: func NF1AnonRegistration(event string)
+relaycore/platform/metrics/metrics_nf1anon.go: func NF1AnonLeft()
+relaycore/platform/metrics/metrics_nf1anon.go: func NF1AnonRelayed(n int)
+relaycore/platform/metrics/metrics_nf1anon.go: func NF1AnonCut(reason string)
+relaycore/platform/metrics/metrics_nf1anon.go: func NF1AnonMonth(f func() (used, budget, free int64))
+relaycore/platform/metrics/metrics_nf1cap.go: const NF1CapAtOpen = "open"
+relaycore/platform/metrics/metrics_nf1cap.go: const NF1CapCut = "cut"
+relaycore/platform/metrics/metrics_nf1cap.go: func NF1CapRelayed(n int)
+relaycore/platform/metrics/metrics_nf1cap.go: func NF1CapRefused(at string)
+relaycore/platform/metrics/metrics_peer_link.go: func SetPeerLinkPeerConns(peer string, n int)
+relaycore/platform/metrics/metrics_peer_link.go: func RegisterPeerLinkPeerConn(peer, event string)
+relaycore/platform/metrics/metrics_peer_link.go: func ObservePeerLinkPing(peer string, d time.Duration)
+relaycore/platform/metrics/metrics_peer_link.go: func RegisterPeerLinkCreditWait(peer string, d time.Duration)
+relaycore/platform/metrics/metrics_peer_link.go: func PeerLinkPeerBytes(peer string) (sent, received prometheus.Counter)
+relaycore/platform/metrics/metrics_peer_link.go: func AddPeerLinkPeerSessions(peer string, delta int)
+relaycore/platform/metrics/metrics_peer_link.go: func DeletePeerLinkPeer(peer string)
+relaycore/platform/metrics/metrics_peer_link.go: func RegisterPeerLinkSession(kind, path string)
+relaycore/platform/metrics/metrics_peer_link.go: func SetPeerLinkTransport(transport string)
+relaycore/platform/metrics/metrics_peer_link.go: func RegisterPeerLinkConn(event string)
+relaycore/platform/metrics/metrics_rate_limit.go: func IncrRateLimitRejections()
+relaycore/platform/metrics/metrics_rate_limit.go: func IncrRateLimitEvictions()
+relaycore/platform/metrics/metrics_reliability.go: func RegisterPodToPodConnectionFailure()
+relaycore/platform/metrics/metrics_reliability.go: func RegisterBrokerMessageDecodeError()
+relaycore/platform/metrics/metrics_reliability.go: func RegisterFanoutResponseDrop(reason string)
+relaycore/platform/metrics/metrics_reliability.go: func RegisterBrokerAckFailure()
+relaycore/platform/metrics/metrics_reliability.go: func RegisterDownstreamTransactionTimeout()
+relaycore/platform/metrics/metrics_transfer.go: type Path uint8
+relaycore/platform/metrics/metrics_transfer.go: const PathHTTPLink Path = iota
+relaycore/platform/metrics/metrics_transfer.go: const PathHTTPGRPC
+relaycore/platform/metrics/metrics_transfer.go: const PathSNI
+relaycore/platform/metrics/metrics_transfer.go: const PathConnect
+relaycore/platform/metrics/metrics_transfer.go: const PathSSH
+relaycore/platform/metrics/metrics_transfer.go: const PathTCPLink
+relaycore/platform/metrics/metrics_transfer.go: const PathTCPQUIC
+relaycore/platform/metrics/metrics_transfer.go: const PathTCPDataConn
+relaycore/platform/metrics/metrics_transfer.go: const PathTCPGRPC
+relaycore/platform/metrics/metrics_transfer.go: const PathA2A
+relaycore/platform/metrics/metrics_transfer.go: const PathReplica
+relaycore/platform/metrics/metrics_transfer.go: const PathP2PRelay
+relaycore/platform/metrics/metrics_transfer.go: const PathMailbox
+relaycore/platform/metrics/metrics_transfer.go: const PathAccounts
+relaycore/platform/metrics/metrics_transfer.go: func (p Path) String() string
+relaycore/platform/metrics/metrics_transfer.go: func PathNames() []string
+relaycore/platform/metrics/metrics_transfer.go: const TransferDeadPeer = "dead_peer"
+relaycore/platform/metrics/metrics_transfer.go: const TransferStalled = "stalled"
+relaycore/platform/metrics/metrics_transfer.go: const TransferReset = "reset"
+relaycore/platform/metrics/metrics_transfer.go: const TransferTimeout = "timeout"
+relaycore/platform/metrics/metrics_transfer.go: const TransferDrain = "drain"
+relaycore/platform/metrics/metrics_transfer.go: const TransferLimit = "limit"
+relaycore/platform/metrics/metrics_transfer.go: var SecondsBuckets
+relaycore/platform/metrics/metrics_transfer.go: func TransferOpened(p Path, result string)
+relaycore/platform/metrics/metrics_transfer.go: func TransferBegin(p Path) (began time.Time)
+relaycore/platform/metrics/metrics_transfer.go: func TransferEnd(p Path, began time.Time)
+relaycore/platform/metrics/metrics_transfer.go: func ObserveTransferFirstByte(p Path, d time.Duration)
+relaycore/platform/metrics/metrics_transfer.go: func TransferError(p Path, reason string)
+relaycore/platform/metrics/metrics_transfer.go: func TransferAbort(p Path, code uint32)
+relaycore/platform/metrics/metrics_transfer.go: func AddTransferBytes(p Path, toAgent, fromAgent int)
+relaycore/platform/metrics/metrics_transfer.go: func TrackTransferConn(p Path, stats func() link.ConnStats) (done func())
+relaycore/platform/metrics/metrics_transfer.go: func TransferObserver(p Path, creditWaits bool) link.Observer
+relaycore/platform/metrics/metrics_transfer_conn.go: func CountConn(c net.Conn, p Path, m *Meter, began time.Time, agentSide, bytes bool) net.Conn
+relaycore/platform/metrics/metrics_transfer_conn.go: func CountHTTP(w http.ResponseWriter, r *http.Request, p Path, m *Meter, began time.Time) http.ResponseWriter
+relaycore/platform/metrics/metrics_tunnels.go: func RecordConnectSession(e2ee bool, result string)
+relaycore/platform/metrics/metrics_upstream_pool.go: func RegisterUpstreamConnection(mode string)
+relaycore/platform/metrics/metrics_upstream_pool.go: func RegisterUpstreamConnectionDuration(disconnectReason string, durationSec float64)
+relaycore/platform/metrics/metrics_upstream_pool.go: func RegisterUpstreamMessageProcessed(messageType string)
+relaycore/platform/metrics/metrics_upstream_pool.go: func RegisterUpstreamHeartbeatFailure(failureType string)
+relaycore/platform/metrics/metrics_usage.go: type Usage struct { Account, AgentID string Share string Path Path ToAgent, FromAgent uint64 AgentSeconds uint64 ShareVisits uint64 }
+relaycore/platform/metrics/metrics_usage.go: type Meter struct { }
+relaycore/platform/metrics/metrics_usage.go: func EnableUsage()
+relaycore/platform/metrics/metrics_usage.go: func UsageEnabled() bool
+relaycore/platform/metrics/metrics_usage.go: func OpenMeter(p Path, account, agentID string) *Meter
+relaycore/platform/metrics/metrics_usage.go: func OpenShareMeter(p Path, account, agentID, share string) *Meter
+relaycore/platform/metrics/metrics_usage.go: func AddBytes(p Path, m *Meter, toAgent, fromAgent int)
+relaycore/platform/metrics/metrics_usage.go: func (m *Meter) Live(moved func() (toAgent, fromAgent int64))
+relaycore/platform/metrics/metrics_usage.go: func (m *Meter) End()
+relaycore/platform/metrics/metrics_usage.go: func AgentUp(account, agentID string)
+relaycore/platform/metrics/metrics_usage.go: func AgentDown(agentID string)
+relaycore/platform/metrics/metrics_usage.go: func TakeUsage(f func(Usage))
+relaycore/platform/ratelimit/ratelimit.go: const DefaultMaxKeys = 100_000
+relaycore/platform/ratelimit/ratelimit.go: type Limiter struct { }
+relaycore/platform/ratelimit/ratelimit.go: type Option func(*Limiter)
+relaycore/platform/ratelimit/ratelimit.go: func WithNowFunc(fn func() time.Time) Option
+relaycore/platform/ratelimit/ratelimit.go: func WithMaxKeys(n int) Option
+relaycore/platform/ratelimit/ratelimit.go: func New(r float64, burst int, cleanupInterval, ttl time.Duration, opts ...Option) *Limiter
+relaycore/platform/ratelimit/ratelimit.go: func (l *Limiter) Allow(key string) bool
+relaycore/platform/ratelimit/ratelimit.go: func (l *Limiter) AllowN(key string, n int) bool
+relaycore/platform/ratelimit/ratelimit.go: func (l *Limiter) Blocked(key string) bool
+relaycore/platform/ratelimit/ratelimit.go: func (l *Limiter) Ready(key string, r float64, b int) bool
+relaycore/platform/ratelimit/ratelimit.go: func (l *Limiter) ReadyN(key string, r float64, b, n int) bool
+relaycore/platform/ratelimit/ratelimit.go: func (l *Limiter) Len() int
+relaycore/platform/readahead/readahead.go: const Size = 64 << 10
+relaycore/platform/readahead/readahead.go: type Conn struct { net.Conn }
+relaycore/platform/readahead/readahead.go: func New(c net.Conn) *Conn
+relaycore/platform/readahead/readahead.go: func (c *Conn) Read(p []byte) (int, error)
+relaycore/platform/readahead/readahead.go: func (c *Conn) NetConn() net.Conn
+relaycore/platform/readahead/readahead.go: func Listen(l net.Listener) net.Listener
+relaycore/platform/util/responsewriter.go: type ResponseWriter struct { }
+relaycore/platform/util/responsewriter.go: func NewResponseWriter(rw http.ResponseWriter, headersToRemove []string) *ResponseWriter
+relaycore/platform/util/responsewriter.go: func (rw *ResponseWriter) Header() http.Header
+relaycore/platform/util/responsewriter.go: func (rw *ResponseWriter) Write(buf []byte) (int, error)
+relaycore/platform/util/responsewriter.go: func (rw *ResponseWriter) WriteHeader(statusCode int)
+relaycore/platform/util/responsewriter.go: func (rw *ResponseWriter) Finish()
+relaycore/platform/util/responsewriter.go: func (rw *ResponseWriter) GetRemovedHeaders() http.Header
+relaycore/platform/util/responsewriter.go: func (rw *ResponseWriter) GetStatusCode() int
+relaycore/platform/util/responsewriter.go: func (rw *ResponseWriter) GetSize() int
+relaycore/platform/util/responsewriter.go: func (rw *ResponseWriter) Flush()
+relaycore/platform/util/responsewriter.go: func (rw *ResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error)
+relaycore/platform/util/responsewriter.go: func (rw *ResponseWriter) Unwrap() http.ResponseWriter
+relaycore/platform/util/sync_map.go: type SyncMap[K comparable, T any] struct { }
+relaycore/platform/util/util.go: type SkipHeaderIf func(header string) bool
+relaycore/platform/util/util.go: func SkipHeaderAlways(_ string) bool
+relaycore/platform/util/util.go: func HeadersToProto(header http.Header, skipHeaders map[string]SkipHeaderIf) map[string]*pb.HeaderValueList
+relaycore/platform/util/util.go: func CopyProtoHeadersToHTTPHeaders(headers map[string]*pb.HeaderValueList, resHeader http.Header)
+relaycore/platform/util/util.go: func GetListeners(ports []string, hostFor func(port string) string) (map[string]net.Listener, error)
+relaycore/platform/util/util.go: func IsPortListening(port string) bool
+relaycore/platform/util/util.go: func BytesToTunnelFrame(buf []byte, messageType, agentID string, eom bool) *pb.TunnelFrame
+relaycore/platform/util/worker_pool.go: type WorkerPool[T any] struct { }
+relaycore/platform/util/worker_pool.go: func NewWorkerPool[T any](inputs <-chan T, concurrencyLimit int, worker func(context.Context, T) error) *WorkerPool[T]
+relaycore/platform/util/worker_pool.go: func (pool *WorkerPool[T]) Run(ctx context.Context) error
+relaycore/platform/writeprogress/writeprogress.go: func Handler(d time.Duration, quietBody func(*http.Request) bool, next http.Handler) http.Handler
+relaycore/core/anonshare/altpath.go: type AltPath struct { Kind string `json:"kind"` URL string `json:"url"` }
+relaycore/core/anonshare/altpath.go: const AltRelay = "relay"
+relaycore/core/anonshare/altpath.go: func (m *HTTPMailbox) AltPaths() []AltPath
+relaycore/core/anonshare/proof.go: func Prove(id ed25519.PrivateKey, h http.Handler) http.Handler
+relaycore/core/anonshare/quic.go: const QUICHeadStart = 100 * time.Millisecond
+relaycore/core/anonshare/quic.go: type QUICCarriers struct { }
+relaycore/core/anonshare/quic.go: type QUICConfig struct { PacketConn net.PacketConn TLS *tls.Config Other map[string]func(*quic.Conn) ALPNs []string Peer func(*quic.Conn) (name string, ok bool) Session func(peer string, header []byte, s peerlink.Session) bool Named map[string]func(*quic.Conn) (name string, err error) Budget int64 }
+relaycore/core/anonshare/quic.go: func ListenQUIC(cfg QUICConfig) (*QUICCarriers, error)
+relaycore/core/anonshare/quic.go: func (q *QUICCarriers) Node() *quiclink.Node
+relaycore/core/anonshare/quic.go: func (q *QUICCarriers) Room() bool
+relaycore/core/anonshare/quic.go: func (q *QUICCarriers) Serve(h http.Handler) error
+relaycore/core/anonshare/quic.go: func (q *QUICCarriers) Close(ctx context.Context) error
+relaycore/core/anonshare/quic_js.go: type QUICCarriers struct { }
+relaycore/core/anonshare/quic_js.go: func (*QUICCarriers) Room() bool
+relaycore/core/anonshare/relaygone.go: var ErrRelayGone
+relaycore/core/anonshare/resume.go: const ResumeHeader = "Carrier-Resume"
+relaycore/core/anonshare/select.go: const SelectHeader = "Carrier-Select"
+relaycore/core/anonshare/serve.go: const CarrierProto = "nfltr-share/1"
+relaycore/core/anonshare/serve.go: const PingEvery = 15 * time.Second
+relaycore/core/anonshare/serve.go: const NotsentLowat = 128 << 10
+relaycore/core/anonshare/serve.go: func ServeCarrier(w http.ResponseWriter, r *http.Request, e *RelayEnd)
+relaycore/core/anonshare/serve.go: const RaceHeader = "Carrier-Race"
+relaycore/core/anonshare/serve.go: const DrainHeader = "Carrier-Drain"
+relaycore/core/anonshare/serve.go: func ServeStream(conn net.Conn, e *RelayEnd, resume bool)
+relaycore/core/anonshare/serve.go: func TakeSwitch(stream io.Reader) error
+relaycore/core/anonshare/serve.go: func HTTPStatus(err error) int
+relaycore/core/anonshare/serve.go: func WriteError(w http.ResponseWriter, err error)
+relaycore/core/anonshare/serve.go: const MaxOpenBody = 32 << 10
+relaycore/core/anonshare/serve.go: func ServeOpen(w http.ResponseWriter, r *http.Request, rv *Rendezvous, kind Kind, ip netip.Addr)
+relaycore/core/anonshare/wire.go: const FrameEnd FrameKind = "END"
+relaycore/core/anonshare/wire.go: const FrameNotice FrameKind = "NOTICE"
+relaycore/core/anonshare/wire.go: const FrameBind FrameKind = "BIND"
+relaycore/core/anonshare/wire.go: const FrameClaimed FrameKind = "CLAIMED"
+relaycore/core/anonshare/wire.go: const FramePark FrameKind = "PARK"
+relaycore/core/anonshare/wire.go: const FrameBack FrameKind = "BACK"
+relaycore/core/anonshare/wire.go: const MaxFrame = maxWordFrame
+relaycore/core/anonshare/wire.go: const RecordVersion = 1
+relaycore/core/anonshare/wire.go: var ErrFrame
+relaycore/core/anonshare/wire.go: func WriteFrame(w io.Writer, f Frame) error
+relaycore/core/anonshare/wire.go: func ReadFrame(r io.Reader) (Frame, error)
+relaycore/core/anonshare/wire.go: type Notice byte
+relaycore/core/anonshare/wire.go: const NoticePing Notice = 0
+relaycore/core/anonshare/wire.go: const NoticeClosed Notice = 1
+relaycore/core/anonshare/wire.go: const NoticeExpired Notice = 2
+relaycore/core/anonshare/wire.go: const NoticeCap Notice = 3
+relaycore/core/anonshare/wire.go: const NoticePeerGone Notice = 4
+relaycore/core/anonshare/wire.go: const NoticeNoProgress Notice = 5
+relaycore/core/anonshare/wire.go: const NoticeStalled Notice = 6
+relaycore/core/anonshare/wire.go: const NoticeFrame Notice = 7
+relaycore/core/anonshare/wire.go: const NoticeUpdate Notice = 8
+relaycore/core/anonshare/wire.go: const NoticeUsed Notice = 9
+relaycore/core/anonshare/wire.go: const NoticeBusy Notice = 10
+relaycore/core/anonshare/wire.go: const NoticeBroke Notice = 11
+relaycore/core/anonshare/wire.go: const NoticeStripped Notice = 12
+relaycore/core/anonshare/wire.go: const NoticePass Notice = 13
+relaycore/core/anonshare/wire.go: const NoticeDrain Notice = 14
+relaycore/core/anonshare/wire.go: const NoticeAck Notice = 15
+relaycore/core/anonshare/wire.go: const NoticeFrom Notice = 16
+relaycore/core/anonshare/wire.go: const NoticeLost Notice = 17
+relaycore/core/anonshare/wire.go: const NoticePeerUpdate Notice = 18
+relaycore/core/anonshare/wire.go: const NoticeNotHere Notice = 19
+relaycore/core/anonshare/wire.go: const NoticeIssuerDown Notice = 20
+relaycore/core/anonshare/wire.go: const NoticePaused Notice = 21
+relaycore/core/anonshare/wire.go: const NoticeMigrate Notice = 22
+relaycore/core/anonshare/wire.go: const NoticePeerDetached Notice = 23
+relaycore/core/anonshare/wire.go: const NoticePeerAttached Notice = 24
+relaycore/core/anonshare/wire.go: const NoticeBound Notice = 25
+relaycore/core/anonshare/wire.go: const NoticeParked Notice = 26
+relaycore/core/anonshare/wire.go: const NoticeParkFull Notice = 27
+relaycore/core/anonshare/wire.go: const NoticeWords Notice = 28
+relaycore/core/anonshare/wire.go: const NoticePauseOver Notice = 29
+relaycore/core/anonshare/wire.go: const NoticePeerPaused Notice = 30
+relaycore/core/anonshare/wire.go: func EndFrame(err error) Frame
+relaycore/core/anonshare/ws.go: const WSProto = "nfltr-share.1"
+relaycore/core/anonshare/ws.go: const WSProtoResume = "nfltr-share.1.resume"
+relaycore/core/anonshare/ws.go: func CarrierToken(r *http.Request) string
+relaycore/core/anonshare/ws.go: func DialUpgrade(ctx context.Context, c *Client, kind Kind, tok string) (rwc io.ReadWriteCloser, broke bool, err error)
+relaycore/core/anonshare/ws.go: func DialWebSocket(ctx context.Context, c *Client, kind Kind, tok string) (rwc io.ReadWriteCloser, broke bool, err error)

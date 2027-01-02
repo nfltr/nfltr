@@ -1,0 +1,27 @@
+# Planted bugs of nfltr ssh add's entries (MUTANTS_PKG=cmd/nfltr/internal/sshhosts
+# scripts/orgpki-mutants.sh, make test-orgpki-mutants), in the format of
+# orgpki's testdata/mutants.txt.
+# ~/.ssh/config: one Include line, above every Host, by a rename that keeps
+# the mode, and no write to a file that is not the user's own plain one.
+include-last | config.go | 	return old, append([]byte(s.IncludeLine()+"\n"), rest...), false, nil | 	return old, append(rest, []byte(s.IncludeLine()+"\n")...), false, nil | TestAddPutsOneIncludeAboveEveryHost
+include-doubled | config.go | 				continue // read for some hosts only: moved up | 				_ = top | TestAddMovesAnIncludeBelowAHost
+include-below-a-host-counts | config.go | 				if top { | 				if top || true { | TestAddMovesAnIncludeBelowAHost
+config-mode-lost | config.go | 		mode = fi.Mode().Perm() | 		_ = fi | TestAddPutsOneIncludeAboveEveryHost
+config-symlink-written | config.go | 	case fi.Mode()&fs.ModeSymlink != 0: | 	case false: | TestAddRefusesASettingsFileItDoesNotWrite
+name-taken-unseen | config.go | 			if strings.EqualFold(h, name) { | 			if strings.EqualFold(h, name) && false { | TestAddRefusesANameTheSettingsHave
+name-include-unread | config.go | 					if err := s.scan(f, dir, name, depth+1); err != nil { | 					if err := s.scan(f, dir, name, depth+1); err != nil && false { | TestAddRefusesANameTheSettingsHave
+name-include-guessed | config.go | 	if strings.HasPrefix(p, "~") || strings.Contains(p, "%") { | 	if false { | TestAddRefusesAnIncludeItCannotFollow
+# The address is in its own 0600 file only; rm takes it and nothing else.
+address-readable | sshhosts.go | 		if err := atomicfile.Write(s.AddressFile(e.Name), []byte(address+"\n"), 0o600); err != nil { | 		if err := atomicfile.Write(s.AddressFile(e.Name), []byte(address+"\n"), 0o644); err != nil { | TestAnAddressIsOnlyInItsOwnFile
+address-in-settings | sshhosts.go | 	line("HostName", e.Name) | 	b0, _ := os.ReadFile(s.AddressFile(e.Name)); line("HostName", e.Name); line("#", string(b0)) | TestAnAddressIsOnlyInItsOwnFile
+rm-keeps-the-address | sshhosts.go | 	for _, f := range []string{s.AddressFile(name), s.entryFile(name)} { | 	for _, f := range []string{s.entryFile(name)} { | TestAnAddressIsOnlyInItsOwnFile
+add-replaces-another | sshhosts.go | 	case err == nil && (old.Target != e.Target || old.Org != e.Org || old.Machine != e.Machine || old.Address != e.Address): | 	case err == nil && old.Name == "": | TestAddNeverReplacesAnotherMachinesEntry
+unproven-entry-kept | sshhosts.go | 		if isNew { // one that was there keeps its address | 		if isNew && false { | TestAddUndoesAnEntrySSHDoesNotTake
+# Host keys are checked as strictly as nfltr ssh does, or as the user set.
+org-host-key-asked | sshhosts.go | 		line("StrictHostKeyChecking", "yes") | 		line("StrictHostKeyChecking", "ask") | TestAddPutsOneIncludeAboveEveryHost
+address-host-key-unasked | sshhosts.go | 	line("ProxyCommand", s.proxy(e)) | 	line("ProxyCommand", s.proxy(e)); line("StrictHostKeyChecking", "accept-new") | TestAnAddressIsOnlyInItsOwnFile
+# One plain word each: a name, a user, an alias; the path of nfltr quoted.
+name-any-text | sshhosts.go | 	if !svcname.ValidLabel(name) { | 	if name == "" { | TestNoInjection
+user-any-text | sshhosts.go | 	if user != "" && !userForm.MatchString(user) { | 	if user != "" && !userForm.MatchString(user) && false { | TestNoInjection
+stored-entry-unchecked | sshhosts.go | 		err = e.check() | 		_ = e.check() | TestNoInjection
+nfltr-path-unquoted | sshhosts.go | 	return strings.ReplaceAll(cliutil.ShellQuote(s.Nfltr), "%", "%%") + " ssh proxy " + e.Name | 	_ = cliutil.ShellQuote; return strings.ReplaceAll(s.Nfltr, "%", "%%") + " ssh proxy " + e.Name | TestAnAddressIsOnlyInItsOwnFile

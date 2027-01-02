@@ -1,0 +1,255 @@
+(* Copyright 2026 nfltr
+   SPDX-License-Identifier: Apache-2.0
+
+   passon.pv: access that its holder passes on (client/orgid pass.go). What the signatures of a
+   chain prove to the serving machine. Ends, revokes, losses and the count of
+   steps over time are state: spec/passon/PassOn.tla. spec/proverif/README.md.
+
+   The attacker owns the relay, carries, drops and replays everything, and
+   sees every chain. It runs the serving machine m2 (key kM2, public): a
+   member's session there gives it the chain and the proof the member made.
+   It holds kX, a member's key with no rule, and kZ, a key of no
+   organisation, and signs with them what it likes.
+   Honest: the root kr; ana (kA) and dan (kD), whom a rule with passing on
+   lets use sv1 and sv2 on m1, and who sign the steps they are asked for;
+   ben (kB) and cem (kC), members with no rule: ben, and dan too, sign
+   steps under the steps they are shown, for whom they are asked to; the serving machine m1.
+
+   - A member: (lMember, key), signed by the root (the member log).
+   - The rule: (lRule, key, machine, service, steps), signed by the root.
+   - A step: (lStep, machine, service, key it names, end, steps that may
+     follow, up, whose key it is), signed by the key before: mem, a member's,
+     or run, a key its signer made for one run of a command, in no
+     organisation. up: nostep for a first step, else the hash of the step before AND of the key that signed it.
+     A body does not say who signed it, so its hash alone lets another
+     giver sign the same words and take over what was signed below them
+     (up-body-only).
+   - The session: the client proves its key over the machine's own key, the
+     machine's challenge and the service (TLS 1.3's CertificateVerify covers
+     the server's certificate and the service's ALPN name).
+   - The machine takes a chain of one or two steps for exactly its own name,
+     the service opened and the session's key.
+   - A run: ana's nfltr makes a key, signs a step for it and opens with it.
+     Such a key passes nothing on, whatever its step says.
+   A session that moves to a direct path carries no chain again: the machine
+   takes the connection of a key that has a session here, and the session's
+   own token binds what moves (e2ee_tcp.pv 21-29, direct_once.pv). *)
+
+free c: channel.
+
+type skey.
+fun pk(skey): bitstring.
+fun sign(bitstring, skey): bitstring.
+reduc forall m: bitstring, s: skey; checksign(sign(m, s), pk(s)) = m.
+reduc forall m: bitstring, s: skey; getmsg(sign(m, s)) = m.
+fun aenc(bitstring, bitstring): bitstring.
+reduc forall m: bitstring, s: skey; adec(aenc(m, pk(s)), s) = m.
+fun h(bitstring): bitstring.
+(* steps that may follow *)
+const zero, one, two: bitstring.
+reduc less(one) = zero; less(two) = one.
+
+const lMember, lRule, lStep, lGrant, lSess, nostep, mem, run: bitstring.
+const sv1, sv2: bitstring.
+
+free kr, kA, kD, kB, kC, kM1: skey [private].
+free kM2, kX, kZ: skey.               (* the hostile serving machine's, a member's with no rule, a key of no organisation *)
+
+(* signer, machine, service, key named, end, steps that may follow, what it
+   was signed under: nostep, or the giver and the step the holder was shown,
+   and whose key it is *)
+event Signed(bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring).
+event RunKey(bitstring).                               (* made for a run by an honest giver *)
+event Asked(bitstring, bitstring, bitstring).          (* key, machine, service: its holder opened *)
+event Allowed(bitstring, bitstring, bitstring, bitstring). (* key, machine, service, steps: the root's rule *)
+event Member(bitstring).
+event Admitted1(bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring).  (* giver, machine, service, key, end, more, whose *)
+event Admitted2(bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring). (* giver, machine, service, holder, end, more, key, end, more, whose *)
+event ByGrant(bitstring, bitstring).
+event Approved(bitstring, bitstring).
+event SessKey(bitstring, bitstring).
+event RunSess(bitstring, bitstring).
+
+(* What a step's up says of the step x signed by key k. *)
+letfun upof(k: bitstring, x: bitstring) =
+  h((k, x))                                                               (* NOT:up-body-only *)
+  (* ONLY:up-body-only *) h(x)
+  .
+
+(* A member opens service s on the machine whose key is pm. *)
+let Client(k: skey) =
+  !(in(c, (pm: bitstring, ch: bitstring, s: bitstring));
+    event Asked(pk(k), pm, s);
+    let to = pm in                                                        (* NOT:proof-names-no-machine *)
+    (* ONLY:proof-names-no-machine *) let to = lSess in
+    out(c, sign((lSess, to, ch, s), k));
+    in(c, x: bitstring); let sk = adec(x, k) in 0).
+
+(* A giver signs a first step for whom, what and how long it is asked. *)
+let Giver(k: skey) =
+  !(in(c, (m: bitstring, s: bitstring, to: bitstring, u: bitstring, n: bitstring));
+    event Signed(pk(k), m, s, to, u, n, nostep, mem);
+    out(c, sign((lStep, m, s, to, u, n, nostep, mem), k))).
+(* ... and starts a command: a new key, a step for it, and its session. The
+   attacker chooses the place and the end, and sees the step. *)
+let Run(k: skey) =
+  !(in(c, (m: bitstring, s: bitstring, u: bitstring));
+    new kr1: skey;
+    event RunKey(pk(kr1));
+    (* ONLY:run-key-shown *) out(c, kr1);
+    out(c, pk(kr1));
+    event Signed(pk(k), m, s, pk(kr1), u, zero, nostep, run);
+    out(c, sign((lStep, m, s, pk(kr1), u, zero, nostep, run), k));
+    Client(kr1)).
+(* A holder signs the next one under a first step it is shown (a third is a
+   second below another first: the machine here takes two). It may name
+   another machine or service than that step: wider, and worth nothing. *)
+let Holder(k: skey) =
+  !(in(c, (g: bitstring, st: bitstring, m: bitstring, s: bitstring, to: bitstring, u: bitstring, n: bitstring));
+    let (=lStep, m0: bitstring, s0: bitstring, =pk(k), u0: bitstring, n0: bitstring, =nostep, w0: bitstring) = checksign(st, g) in
+    let up = upof(g, getmsg(st)) in
+    event Signed(pk(k), m, s, to, u, n, (g, getmsg(st)), mem);
+    out(c, sign((lStep, m, s, to, u, n, up, mem), k))).
+
+(* ... or starts a command on what it holds. *)
+let RunUnder(k: skey) =
+  !(in(c, (g: bitstring, st: bitstring, m: bitstring, s: bitstring, u: bitstring));
+    let (=lStep, m0: bitstring, s0: bitstring, =pk(k), u0: bitstring, n0: bitstring, =nostep, w0: bitstring) = checksign(st, g) in
+    let up = upof(g, getmsg(st)) in
+    new kr1: skey;
+    event RunKey(pk(kr1));
+    (* ONLY:run-key-shown *) out(c, kr1);
+    out(c, pk(kr1));
+    event Signed(pk(k), m, s, pk(kr1), u, zero, (g, getmsg(st)), run);
+    out(c, sign((lStep, m, s, pk(kr1), u, zero, up, run), k));
+    Client(kr1)).
+
+(* ana also approves grants of sv2 (approvedirect.pv): the same machine
+   takes one, and a step she signed is never one. *)
+let Approver =
+  !(in(c, (m: bitstring, to: bitstring, u: bitstring));
+    event Approved(to, m);
+    out(c, sign((lGrant, m, sv2, to, u, zero, nostep, mem), kA))).
+
+let Machine(km: skey) =
+  !(new ch: bitstring; out(c, ch);
+    in(c, (s: bitstring, pkp: bitstring, pf: bitstring, mb0: bitstring));
+    let to = pk(km) in                                                    (* NOT:proof-names-no-machine *)
+    (* ONLY:proof-names-no-machine *) let to = lSess in
+    if checksign(pf, pkp) = (lSess, to, ch, s) then                       (* NOT:no-session-proof *)
+    new sk: bitstring;
+    ( (* one step *)
+      (in(c, (a: bitstring, rule: bitstring, s1: bitstring));
+       let (=lRule, =a, =pk(km), =s, r: bitstring) = checksign(rule, pk(kr)) in (* NOT:stranger-starts *)
+       (* ONLY:stranger-starts *) let r = two in
+       let r1 = less(r) in
+       let (=lStep, m1: bitstring, t1: bitstring, k1: bitstring, u1: bitstring, n1: bitstring, up1: bitstring, w1: bitstring) = checksign(s1, a) in
+       if m1 = pk(km) then                                                (* NOT:any-machine *)
+       if t1 = s then                                                     (* NOT:any-service *)
+       if k1 = pkp then                                                   (* NOT:any-holder *)
+       if up1 = nostep then                                               (* NOT:first-has-parent *)
+       if w1 = run then
+         (event Admitted1(a, pk(km), s, pkp, u1, n1, run);
+          event RunSess(pkp, sk);
+          out(c, aenc(sk, pkp)))
+       else
+       let (=lMember, =pkp) = checksign(mb0, pk(kr)) in                   (* NOT:holder-unchecked *)
+       event Admitted1(a, pk(km), s, pkp, u1, n1, mem);
+       event SessKey(pkp, sk);
+       out(c, aenc(sk, pkp)))
+    | (* two *)
+      (in(c, (a: bitstring, rule: bitstring, s1: bitstring, s2: bitstring, mb: bitstring));
+       let (=lRule, =a, =pk(km), =s, r: bitstring) = checksign(rule, pk(kr)) in
+       let r1 = less(r) in
+       let r2 = less(r1) in                                               (* NOT:rule-steps-ignored *)
+       let (=lStep, =pk(km), =s, b: bitstring, u1: bitstring, n1: bitstring, =nostep, w1: bitstring) = checksign(s1, a) in
+       let n0 = less(n1) in                                               (* NOT:steps-unchecked *)
+       let (=lMember, =b) = checksign(mb, pk(kr)) in                      (* NOT:middle-unchecked *)
+       let step2 = checksign(s2, b) in                                    (* NOT:link-unchecked *)
+       (* ONLY:link-unchecked *) let step2 = getmsg(s2) in
+       let (=lStep, m2: bitstring, t2: bitstring, =pkp, u2: bitstring, n2: bitstring, up2: bitstring, w2: bitstring) = step2 in
+       if (m2, t2) = (pk(km), s) then                                     (* NOT:last-service-only *)
+       if up2 = upof(a, getmsg(s1)) then                                  (* NOT:up-unchecked *)
+       if w2 = run then
+         (event Admitted2(a, pk(km), s, b, u1, n1, pkp, u2, n2, run);
+          event RunSess(pkp, sk);
+          out(c, aenc(sk, pkp)))
+       else
+       let (=lMember, =pkp) = checksign(mb0, pk(kr)) in                   (* NOT:holder-unchecked *)
+       event Admitted2(a, pk(km), s, b, u1, n1, pkp, u2, n2, mem);
+       event SessKey(pkp, sk);
+       out(c, aenc(sk, pkp)))
+    | (* a grant's approval, for sv2 *)
+      (in(c, g: bitstring);
+       let (=lMember, =pkp) = checksign(mb0, pk(kr)) in
+       let (=lGrant, =pk(km), =s, =pkp, u: bitstring, n: bitstring, up: bitstring, w: bitstring) = checksign(g, pk(kA)) in (* NOT:one-prefix *)
+       (* ONLY:one-prefix *) let (l: bitstring, =pk(km), =s, =pkp, u: bitstring, n: bitstring, up: bitstring, w: bitstring) = checksign(g, pk(kA)) in
+       event ByGrant(pkp, pk(km));
+       event SessKey(pkp, sk);
+       out(c, aenc(sk, pkp)))
+    )).
+
+(* 1. one step: only what a giver signed for that key, machine, service, end
+   and further steps, and as a member's key or a run's, under the root's rule *)
+query a: bitstring, m: bitstring, s: bitstring, k: bitstring, u: bitstring, n: bitstring, r: bitstring, w: bitstring;
+  event(Admitted1(a, m, s, k, u, n, w)) ==> event(Signed(a, m, s, k, u, n, nostep, w)) && event(Allowed(a, m, s, r)).
+(* 2. two steps, whoever is in the middle: the first is the giver's, let two
+   follow by the root's rule and at least one by the giver's word *)
+query a: bitstring, m: bitstring, s: bitstring, b: bitstring, u1: bitstring, n1: bitstring, k: bitstring, u2: bitstring, n2: bitstring, w1: bitstring, w: bitstring;
+  event(Admitted2(a, m, s, b, u1, n1, k, u2, n2, w)) ==> event(Signed(a, m, s, b, u1, n1, nostep, w1)) && event(Allowed(a, m, s, two)).
+query a: bitstring, m: bitstring, s: bitstring, b: bitstring, u1: bitstring, k: bitstring, u2: bitstring, n2: bitstring, w: bitstring;
+  event(Admitted2(a, m, s, b, u1, zero, k, u2, n2, w)).
+(* 4. ... and ben's step is one he signed under exactly that first step of
+   exactly that giver: none is moved under another *)
+query a: bitstring, m: bitstring, s: bitstring, u1: bitstring, n1: bitstring, k: bitstring, u2: bitstring, n2: bitstring, w1: bitstring, w: bitstring;
+  event(Admitted2(a, m, s, pk(kB), u1, n1, k, u2, n2, w)) ==> event(Signed(pk(kB), m, s, k, u2, n2, (a, (lStep, m, s, pk(kB), u1, n1, nostep, w1)), w)).
+(* 5-6. the session is the last key's own, for that machine and service: a
+   hostile machine opens nothing elsewhere with what it saw *)
+query a: bitstring, m: bitstring, s: bitstring, u: bitstring, n: bitstring, w: bitstring;
+  event(Admitted1(a, m, s, pk(kC), u, n, w)) ==> event(Asked(pk(kC), m, s)).
+query a: bitstring, m: bitstring, s: bitstring, b: bitstring, u1: bitstring, n1: bitstring, u2: bitstring, n2: bitstring, w: bitstring;
+  event(Admitted2(a, m, s, b, u1, n1, pk(kC), u2, n2, w)) ==> event(Asked(pk(kC), m, s)).
+(* 7-8. every holder is a member, but the last one on a run's step *)
+query a: bitstring, m: bitstring, s: bitstring, k: bitstring, u: bitstring, n: bitstring;
+  event(Admitted1(a, m, s, k, u, n, mem)) ==> event(Member(k)).
+query a: bitstring, m: bitstring, s: bitstring, b: bitstring, u1: bitstring, n1: bitstring, k: bitstring, u2: bitstring, n2: bitstring;
+  event(Admitted2(a, m, s, b, u1, n1, k, u2, n2, mem)) ==> event(Member(b)) && event(Member(k)).
+(* 9. a step is never an approver's grant *)
+query k: bitstring, m: bitstring; event(ByGrant(k, m)) ==> event(Approved(k, m)).
+(* 10. secrecy: an honest holder's session secret is never the attacker's *)
+query x: bitstring; event(SessKey(pk(kC), x)) && attacker(x).
+(* 11-13. witnesses (read false): cem on ana's step, on ben's under ana's,
+   on a grant *)
+query s: bitstring, u: bitstring, n: bitstring; event(Admitted1(pk(kA), pk(kM1), s, pk(kC), u, n, mem)).
+query s: bitstring, u1: bitstring, n1: bitstring, u2: bitstring, n2: bitstring; event(Admitted2(pk(kA), pk(kM1), s, pk(kB), u1, n1, pk(kC), u2, n2, mem)).
+query event(ByGrant(pk(kC), pk(kM1))).
+(* 14. a run on a giver's step: the key that giver's nfltr made, which opened
+   it itself for that machine and service *)
+query a: bitstring, m: bitstring, s: bitstring, k: bitstring, u: bitstring, n: bitstring;
+  event(Admitted1(a, m, s, k, u, n, run)) ==> event(RunKey(k)) && event(Asked(k, m, s)).
+(* 15. ... and on ben's under it; whoever is in the middle is a member (a
+   run's key passes nothing on) *)
+query a: bitstring, m: bitstring, s: bitstring, u1: bitstring, n1: bitstring, k: bitstring, u2: bitstring, n2: bitstring;
+  event(Admitted2(a, m, s, pk(kB), u1, n1, k, u2, n2, run)) ==> event(RunKey(k)) && event(Asked(k, m, s)).
+query a: bitstring, m: bitstring, s: bitstring, b: bitstring, u1: bitstring, n1: bitstring, k: bitstring, u2: bitstring, n2: bitstring;
+  event(Admitted2(a, m, s, b, u1, n1, k, u2, n2, run)) ==> event(Member(b)).
+(* 17. the session secret of an honest giver's run is never the attacker's *)
+query k: bitstring, x: bitstring;
+  event(RunSess(k, x)) && event(RunKey(k)) && attacker(x).
+(* 18-19. witnesses: a run on ana's step, on ben's under ana's *)
+query s: bitstring, k: bitstring, u: bitstring, n: bitstring; event(Admitted1(pk(kA), pk(kM1), s, k, u, n, run)).
+query s: bitstring, u1: bitstring, n1: bitstring, k: bitstring, u2: bitstring, n2: bitstring; event(Admitted2(pk(kA), pk(kM1), s, pk(kB), u1, n1, k, u2, n2, run)).
+
+process
+  out(c, pk(kr)); out(c, pk(kA)); out(c, pk(kD)); out(c, pk(kB)); out(c, pk(kC)); out(c, pk(kM1));
+  event Member(pk(kA)); out(c, sign((lMember, pk(kA)), kr));
+  event Member(pk(kD)); out(c, sign((lMember, pk(kD)), kr));
+  event Member(pk(kB)); out(c, sign((lMember, pk(kB)), kr));
+  event Member(pk(kC)); out(c, sign((lMember, pk(kC)), kr));
+  event Member(pk(kX)); out(c, sign((lMember, pk(kX)), kr));
+  (* ana: two steps for both; dan: two for sv1, one for sv2 *)
+  event Allowed(pk(kA), pk(kM1), sv1, two); out(c, sign((lRule, pk(kA), pk(kM1), sv1, two), kr));
+  event Allowed(pk(kA), pk(kM1), sv2, two); out(c, sign((lRule, pk(kA), pk(kM1), sv2, two), kr));
+  event Allowed(pk(kD), pk(kM1), sv1, two); out(c, sign((lRule, pk(kD), pk(kM1), sv1, two), kr));
+  event Allowed(pk(kD), pk(kM1), sv2, one); out(c, sign((lRule, pk(kD), pk(kM1), sv2, one), kr));
+  (Client(kB) | Client(kC) | Giver(kA) | Giver(kD) | Holder(kB) | Holder(kD) | Run(kA) | RunUnder(kB) | Approver | Machine(kM1))

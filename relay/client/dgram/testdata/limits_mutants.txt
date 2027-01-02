@@ -1,0 +1,6 @@
+# Mutants of the answers an association holds (limits.go). Each line:
+# <mutant> | <file> | <exact line> | <replacement> | <test that must fail>.
+# scripts/go-mutants.sh; make test-go-mutants.
+answers-unbounded | limits.go | func (a *assoc) answersFull() bool { return a.control >= max(a.cfg.MaxFlows, minAnswers) } | func (a *assoc) answersFull() bool { return a.control >= 1<<30 } | TestHostileAgentControlQueueIsBounded
+answers-never-sent-count | assoc.go | 		a.control = 0 | 		_ = a.control | TestDatagramAnswersAreCountedWhileTheyWait
+small-table-loses-answers | limits.go | func (a *assoc) answersFull() bool { return a.control >= max(a.cfg.MaxFlows, minAnswers) } | func (a *assoc) answersFull() bool { return a.control >= a.cfg.MaxFlows } | TestDatagramSmallTableAnswersABurst

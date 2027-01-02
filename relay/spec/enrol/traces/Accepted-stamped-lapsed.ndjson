@@ -1,0 +1,5 @@
+{"ev":"take","v":"v1","k":"k1","num":1,"next":100,"t":20,"rev":[],"ok":true,"stamp":true}
+{"ev":"check","v":"v1","k":"k1","s":"01","exp":1000,"t":30,"ok":true,"why":""}
+{"ev":"take","v":"v1","k":"k1","num":2,"next":100,"t":200,"rev":[],"ok":true,"stamp":true}
+{"ev":"check","v":"v1","k":"k1","s":"01","exp":1000,"t":210,"ok":false,"why":"lapsed"}
+{"ev":"check","v":"v1","k":"k1","s":"02","exp":1000,"t":210,"ok":true,"why":"","hosted":true}
